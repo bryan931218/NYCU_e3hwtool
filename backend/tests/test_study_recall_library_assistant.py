@@ -763,6 +763,7 @@ n!\le n^n,\qquad n!\ge\left\frac{n!}{2}\right^{n/2}
                 storage._engine.dispose()
 
     def test_natural_rebalance_request_builds_exact_confirmable_plan_without_ai_guessing(self):
+        self.enterContext(patch("e3_tracker.study.application._study_plan_business_date", return_value=date(2026, 11, 20)))
         with tempfile.TemporaryDirectory() as temp_dir:
             app = self.build_app(temp_dir)
             storage = app.extensions["e3_storage"]
