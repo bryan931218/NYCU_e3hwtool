@@ -8,6 +8,7 @@ from e3_tracker.assignments.services.course_insights import CourseInsightService
 from e3_tracker.assignments.routes.course_insights import register_course_insight_routes
 from e3_tracker.assignments.routes.course_files import register_course_file_routes
 from e3_tracker.assignments.services.course_mail import CourseMailService
+from e3_tracker.assignments.services.message_translation import MessageTranslation
 from e3_tracker.assignments.services.notifications import NotificationService
 from e3_tracker.assignments.services.assignment_actions import AssignmentActions
 from e3_tracker.assignments.domain.assignment_actions import effective_result
@@ -912,10 +913,11 @@ def register_assignment_site(
     notification_service.course_message_services = {'announcements': course_news, 'mail': course_mail}
     course_files = CourseFileService(storage, base_url, course_news, notification_service.course_message_services)
     app.extensions['e3_course_files'] = course_files
+    message_translation = MessageTranslation(storage, admin_user_id)
     register_course_announcement_routes(app, storage, current_user, login_required,
-        course_files.catalog, course_news, record_activity)
+        course_files.catalog, course_news, record_activity, translation=message_translation)
     register_course_announcement_routes(app, storage, current_user, login_required,
-        course_files.catalog, course_mail, record_activity, kind='mail')
+        course_files.catalog, course_mail, record_activity, kind='mail', translation=message_translation)
     register_course_message_entry(app, login_required, current_user, course_files.catalog,
         notification_service.course_message_services)
     register_course_file_routes(app, storage, current_user, login_required, course_files, record_activity)

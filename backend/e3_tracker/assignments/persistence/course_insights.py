@@ -47,6 +47,15 @@ class CourseInsightStorage(CourseFileStorage):
                 ).where(insight_settings.c.user_id == self._user(conn, username))).mappings().first()
         return dict(row) if row else None
 
+    def api_key(self, username):
+        with self.owner._lock, self.owner._engine.connect() as conn:
+            uid = self._user(conn, username)
+            if not uid:
+                return ''
+            secret = conn.execute(select(insight_settings.c.secret).where(
+                insight_settings.c.user_id == uid)).scalar()
+        return self.owner._credential_cipher.decrypt(secret, f'course-ai-key:{uid}') if secret else ''
+
     def configure(self, username, key):
         with self.owner._lock, self.owner._engine.begin() as conn:
             uid = self._user(conn, username, True)

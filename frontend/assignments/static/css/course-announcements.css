@@ -45,6 +45,9 @@
 .news-reader-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); }
 .news-reader-actions { margin-top: 18px; gap: 8px; }
 .news-reader-actions .btn { padding: 8px 12px; font-size: 13px; }
+.news-reader-actions button[aria-disabled="true"] { opacity: .62; cursor: wait; }
+.news-translation-status { margin: 9px 0 0; color: var(--muted); font-size: 12px; }
+.news-translation-status[data-error="true"] { color: var(--err-fg); }
 .news-reader .news-content { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.95; font-size: 16px; margin: 0; }
 .news-content[data-error="true"] { color: var(--err-fg); }
 .news-loading { color: var(--muted); }

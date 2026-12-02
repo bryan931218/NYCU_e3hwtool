@@ -7,6 +7,10 @@ from flask import render_template, request, url_for
 
 from e3_tracker.assignments.services.collector import normalize_semester_selection
 from e3_tracker.assignments.services.course_announcements import AnnouncementSessionExpired
+from e3_tracker.assignments.services.course_insights import CourseAIError
+
+
+MESSAGE_KEY = re.compile(r'[1-9][0-9]{0,9}:[1-9][0-9]{0,9}')
 
 
 def register_course_message_entry(app, login_required, current_user, catalog, sources):
@@ -53,11 +57,13 @@ def register_course_message_entry(app, login_required, current_user, catalog, so
         return {'ok': True}, 200, {'Cache-Control': 'no-store'}
 
 
-def register_course_announcement_routes(app, storage, current_user, login_required, course_catalog, service, record_activity, *, kind='announcements'):
+def register_course_announcement_routes(app, storage, current_user, login_required, course_catalog, service,
+                                        record_activity, *, translation, kind='announcements'):
     is_mail = kind == 'mail'
     noun = '信件' if is_mail else '公告'
     prefix = 'course_mail' if is_mail else 'course_announcements'
     item_endpoint = 'course_mail_item' if is_mail else 'course_announcement_item'
+    translate_endpoint = f'{prefix}_translate'
     api_path = '/api/course-mail' if is_mail else '/api/course-announcements'
     cache_storage = service.storage
     def catalog(user):
@@ -74,6 +80,15 @@ def register_course_announcement_routes(app, storage, current_user, login_requir
             return None, []
         return semester, courses
 
+    def resolve_message(user, payload):
+        semester, courses = selected_courses(user, payload.get('semester'))
+        if not semester:
+            return None, None
+        valid_ids = {int(course['id']) for course in courses}
+        item = next((item for item in cache_storage.load_course_announcements(user['username'], semester)['items']
+                     if item['key'] == payload['key'] and item['course_id'] in valid_ids), None)
+        return semester, item
+
     @app.get('/courses/mail' if is_mail else '/courses/announcements', endpoint=f'{prefix}_page')
     @login_required
     def course_announcements_page():
@@ -84,12 +99,14 @@ def register_course_announcement_routes(app, storage, current_user, login_requir
         if selected not in {semester['key'] for semester in semesters}:
             selected = (result.get('selected_semesters') or [''])[0]
         item_key = request.args.get('item', '')
-        if not re.fullmatch(r'[1-9][0-9]{0,9}:[1-9][0-9]{0,9}', item_key):
+        if not MESSAGE_KEY.fullmatch(item_key):
             item_key = ''
         return render_template('assignments/pages/course_announcements.html', user=user, message_noun=noun, message_kind=kind,
             semesters=semesters, selected_semester=selected,
             announcement_config={'dataUrl': url_for(f'{prefix}_data'), 'unreadUrl': url_for('course_messages_unread'), 'seenUrl': url_for('course_messages_seen'), 'refreshUrl': url_for(f'{prefix}_refresh'),
-                'itemUrl': url_for(item_endpoint), 'kind': kind, 'noun': noun, 'itemKey': item_key, 'autoOpen': not is_mail, 'guest': bool(user.get('is_guest'))})
+                'itemUrl': url_for(item_endpoint),
+                'translateUrl': url_for(translate_endpoint) if not user.get('is_guest') and translation.available() else '',
+                'kind': kind, 'noun': noun, 'itemKey': item_key, 'autoOpen': not is_mail, 'guest': bool(user.get('is_guest'))})
 
     @app.get(api_path, endpoint=f'{prefix}_data')
     @login_required
@@ -141,15 +158,10 @@ def register_course_announcement_routes(app, storage, current_user, login_requir
             return {'ok': False, 'error': f'訪客模式無法讀取課程{noun}。'}, 403
         payload = request.get_json(silent=True)
         if (not isinstance(payload, dict) or not isinstance(payload.get('key'), str)
-            or not re.fullmatch(r'[1-9][0-9]{0,9}:[1-9][0-9]{0,9}', payload['key'])
+            or not MESSAGE_KEY.fullmatch(payload['key'])
             or type(payload.get('read')) is not bool or type(payload.get('load_content', True)) is not bool):
             return {'ok': False, 'error': f'{noun}資料無效。'}, 400
-        semester, courses = selected_courses(user, payload.get('semester'))
-        if not semester:
-            return {'ok': False, 'error': f'{noun}不存在。'}, 404
-        valid_ids = {int(course['id']) for course in courses}
-        item = next((item for item in cache_storage.load_course_announcements(user['username'], semester)['items']
-                     if item['key'] == payload['key'] and item['course_id'] in valid_ids), None)
+        semester, item = resolve_message(user, payload)
         if not item:
             return {'ok': False, 'error': f'{noun}不存在。'}, 404
         content = None
@@ -173,3 +185,34 @@ def register_course_announcement_routes(app, storage, current_user, login_requir
         if actions and 'content' in updated:
             updated = {**updated, 'deadline_proposals': actions.proposals(user['username'], kind, semester, updated, notify=True)}
         return {'ok': True, 'item': updated}
+
+    @app.post(api_path + '/translate', endpoint=translate_endpoint)
+    @login_required
+    def course_message_translate():
+        user = current_user()
+        if user.get('is_guest'):
+            return {'ok': False, 'error': '訪客模式無法翻譯課程訊息。'}, 403
+        payload = request.get_json(silent=True)
+        if (not isinstance(payload, dict) or not isinstance(payload.get('key'), str)
+                or not MESSAGE_KEY.fullmatch(payload['key'])):
+            return {'ok': False, 'error': f'{noun}資料無效。'}, 400
+        _, item = resolve_message(user, payload)
+        if not item:
+            return {'ok': False, 'error': f'{noun}不存在。'}, 404
+        if 'content' not in item:
+            return {'ok': False, 'error': f'請先讀取{noun}原文。'}, 409
+        try:
+            result = translation.translate(user['username'], item)
+        except CourseAIError as error:
+            messages = {
+                'quota': ('翻譯用量已達上限，請稍後再試。', 429),
+                'busy': ('翻譯使用人數較多，請稍後再試。', 429),
+                'key': ('Gemini 目前無法驗證翻譯服務的金鑰。', 503),
+                'unavailable': ('翻譯服務尚未啟用。', 503),
+            }
+            message, status = messages.get(str(error), ('暫時無法翻譯，請稍後再試。', 502))
+            return {'ok': False, 'error': message}, status
+        except Exception as error:
+            app.logger.warning('Course message translation unavailable (%s)', type(error).__name__)
+            return {'ok': False, 'error': '暫時無法翻譯，請稍後再試。'}, 502
+        return {'ok': True, 'translation': result}, 200, {'Cache-Control': 'no-store'}

@@ -47,6 +47,7 @@ function initialize(config) {
   const mobile = matchMedia('(max-width: 680px)');
   const colors = createCourseColorRegistry();
   const state = { items: [], courses: [], running: false, active: '', loadError: '', requested: config.itemKey || '', attempted: new Set(), generation: 0, errors: new Map(), pending: new Set() };
+  const translations = new Map();
   const tabs = [...document.querySelectorAll('[data-message-kind]')];
   const refreshUnread = createUnreadUpdater(config.unreadUrl, () => semester.value, counts => {
     for (const tab of tabs) updateUnreadIndicator(tab, counts.unseen?.[tab.dataset.messageKind] || 0, tab.dataset.messageKind === 'mail' ? '課程信件' : '課程公告');
@@ -118,6 +119,33 @@ function initialize(config) {
     } finally { if (acknowledgingGeneration === generation) acknowledgingGeneration = -1; }
   };
   const activeItem = () => state.items.find(item => item.key === state.active);
+  const translationState = item => {
+    const entry = translations.get(item.key);
+    return entry?.title === item.title && entry?.content === item.content ? entry : null;
+  };
+  async function toggleTranslation(item) {
+    const previous = translationState(item);
+    if (previous?.pending) return;
+    if (previous?.result) {
+      previous.show = !previous.show;
+      renderReader();
+      return;
+    }
+    const entry = {title: item.title, content: item.content, pending: true, show: false};
+    translations.set(item.key, entry);
+    renderReader();
+    try {
+      const data = await post(config.translateUrl, {semester: semester.value, key: item.key});
+      entry.result = data.translation;
+      entry.show = true;
+    } catch (error) {
+      entry.error = error.message;
+    } finally {
+      entry.pending = false;
+      const current = activeItem();
+      if (current?.key === item.key && translationState(current) === entry) renderReader();
+    }
+  }
   const requestKey = key => `${state.generation}:${key}`;
   const applyUpdate = incoming => {
     itemRevision++;
@@ -147,7 +175,9 @@ function initialize(config) {
     back.id = 'newsReaderBack';
     back.prepend(icon('news-back'));
     const heading = element('header', 'news-reader-heading');
-    const title = element('h2', '', item.title);
+    const translation = translationState(item);
+    const translated = translation?.show ? translation.result : null;
+    const title = element('h2', '', translated?.title ?? item.title);
     title.tabIndex = -1;
     title.id = 'newsReaderTitle';
     heading.append(element('div', 'news-course', item.course_title), title);
@@ -168,6 +198,15 @@ function initialize(config) {
       original.append(icon('news-external'));
       actions.append(original);
     }
+    if (config.translateUrl && typeof item.content === 'string') {
+      const translate = button(translation?.pending ? '翻譯中…' : translated ? '查看原文' :
+        translation?.result ? '查看繁中譯文' : '翻譯成繁中', () => toggleTranslation(item));
+      translate.id = 'newsReaderTranslate';
+      translate.setAttribute('aria-pressed', String(!!translated));
+      translate.setAttribute('aria-disabled', String(!!translation?.pending));
+      translate.setAttribute('aria-describedby', 'newsTranslationStatus');
+      actions.append(translate);
+    }
     const error = state.errors.get(item.key);
     if (error) {
       const retry = button('重新讀取', () => openItem(item.key, true));
@@ -176,7 +215,19 @@ function initialize(config) {
       actions.append(retry);
     }
     heading.append(actions);
-    const body = element('p', 'news-content', item.content !== undefined ? item.content || `此${noun}沒有文字內文。` : error ?? '讀取內文中…');
+    if (config.translateUrl && typeof item.content === 'string') {
+      const status = element('p', 'news-translation-status',
+        translation?.error || (translation?.pending ? '正在翻譯標題與內文。' :
+          translated ? (translated.partial ? 'Gemini 譯文 · 內文過長，顯示前段翻譯。' : 'Gemini 譯文') :
+            '點選翻譯會將此則標題和內文送至 Google Gemini。'));
+      status.id = 'newsTranslationStatus';
+      status.setAttribute('role', 'status');
+      status.dataset.error = String(!!translation?.error);
+      heading.append(status);
+    }
+    const bodyText = translated ? translated.body : item.content;
+    const body = element('p', 'news-content', bodyText !== undefined ? bodyText || `此${noun}沒有文字內文。` : error ?? '讀取內文中…');
+    if (translated) body.lang = 'zh-Hant';
     body.dataset.error = String(!!error && item.content === undefined);
     if (item.content === undefined && !error) body.classList.add('news-loading');
     reader.append(back, heading, renderDeadlineReview(item, {element, button, post, onDismiss: id => {
@@ -364,6 +415,7 @@ function initialize(config) {
   refreshButton.addEventListener('click', refresh);
   semester.addEventListener('change', () => {
     state.generation++; state.active = ''; state.errors.clear(); state.items = []; state.courses = []; state.running = false;
+    translations.clear();
     state.loadError = ''; state.requested = ''; byId('newsUpdated').textContent = '';
     workspace.dataset.reading = 'false';
     clearTimeout(pollTimer); syncCourses(); render(); void load();

@@ -11,6 +11,7 @@ from sqlalchemy import delete, select
 from e3_tracker.platform.application import create_app
 from e3_tracker.platform.persistence.core_schema import users_table
 from e3_tracker.assignments.persistence.course_announcements import course_announcement_cache
+from e3_tracker.assignments.persistence.course_insights import CourseInsightStorage
 from e3_tracker.assignments.domain.course_announcements import announcement_forums, discussion_summaries, discussion_content, moodle_url
 from e3_tracker.assignments.services.course_announcements import MoodleNewsClient, collect_course_announcements, AnnouncementSessionExpired
 from tests.security_helpers import csrf_client
@@ -164,6 +165,30 @@ class NewsAccountTests(unittest.TestCase):
         self.assertEqual(data['items'], [])
         self.assertEqual(self.client.post('/api/course-announcements/item', json={'semester':'115-1', 'key':'42:7', 'read':True, 'username':'112550103'}).status_code, 404)
         self.assertEqual(self.client.get('/api/course-announcements?semester=114-2').status_code, 400)
+
+    def test_translation_uses_owner_gemini_and_only_the_signed_in_users_cached_message(self):
+        CourseInsightStorage(self.storage).configure('112550103', 'test-owner-gemini-key')
+        self.seed()
+        payload = {'semester': '115-1', 'key': NEWS['key']}
+        path = '/api/course-announcements/translate'
+        self.assertIn(path, self.client.get('/courses/messages').get_data(as_text=True))
+        self.assertEqual(self.client.post(path, json=payload).status_code, 409)
+        self.storage.update_course_announcement('112550103', '115-1', NEWS['key'],
+            content={'content': 'Read the notice. user@example.edu 112550103\n\nhttps://example.edu/private', 'links': []})
+        with patch('e3_tracker.assignments.services.message_translation.gemini',
+                   return_value={'title': '期中考時間', 'body': '請閱讀通知。'}) as translate:
+            response = self.client.post(path, json={**payload, 'body': 'browser-supplied text'})
+            self.assertEqual(response.status_code, 200)
+            self.assertIn('no-store', response.headers['Cache-Control'])
+            self.assertEqual(response.json['translation']['body'], '請閱讀通知。')
+            self.assertEqual(translate.call_args.args[0], 'test-owner-gemini-key')
+            self.assertEqual(translate.call_args.args[2]['body'], 'Read the notice. [已隱藏] [已隱藏]\n\n[已隱藏]')
+            self.client.post(path, json=payload)
+            self.login('Session-synthetic')
+            self.assertEqual(self.client.post(path, json={**payload, 'username': '112550103'}).status_code, 404)
+            self.login('訪客_demo', guest=True)
+            self.assertEqual(self.client.post(path, json=payload).status_code, 403)
+            translate.assert_called_once()
 
     def test_session_accounts_use_their_own_session_and_courses(self):
         self.login('Session-synthetic')

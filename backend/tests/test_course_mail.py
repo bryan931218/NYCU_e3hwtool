@@ -8,6 +8,7 @@ from sqlalchemy import delete, select
 
 from e3_tracker.assignments.domain.course_mail import mail_content, mail_summaries, mail_url
 from e3_tracker.assignments.persistence.course_mail import course_mail_cache
+from e3_tracker.assignments.persistence.course_insights import CourseInsightStorage
 from e3_tracker.assignments.persistence.cleanup import delete_assignment_account_data
 from e3_tracker.assignments.services.course_mail import collect_course_mail
 from e3_tracker.assignments.services.course_announcements import MoodleNewsClient, AnnouncementSessionExpired
@@ -100,6 +101,19 @@ class MailAccountTests(unittest.TestCase):
         attempt = self.cache.claim_course_announcement_refresh('112550103', '115-1', now=time.time()-120)
         self.assertIsNotNone(attempt)
         self.cache.finish_course_announcement_refresh('112550103', '115-1', attempt, items or [MAIL], [42])
+
+    def test_mail_translation_uses_private_mail_body_with_colliding_announcement_key(self):
+        CourseInsightStorage(self.storage).configure('112550103', 'test-owner-gemini-key')
+        news_tests.NewsAccountTests.seed(self)
+        self.seed_mail()
+        self.cache.update_course_announcement('112550103', '115-1', MAIL['key'],
+            content={'content': 'Project submissions close at 11:59 p.m.', 'links': []})
+        with patch('e3_tracker.assignments.services.message_translation.gemini',
+                   return_value={'title': '專題提醒', 'body': '專題繳交截止時間為晚上 11:59。'}) as translate:
+            result = self.client.post('/api/course-mail/translate', json={'semester': '115-1', 'key': MAIL['key']})
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json['translation']['title'], '專題提醒')
+        self.assertEqual(translate.call_args.args[2]['body'], 'Project submissions close at 11:59 p.m.')
 
     def test_separate_pages_lists_content_and_read_markers_even_when_ids_collide(self):
         news_tests.NewsAccountTests.seed(self)
