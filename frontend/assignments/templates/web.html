@@ -373,7 +373,7 @@
                 <h2>{{ course.title }} <span style="color:var(--muted);font-size:14px">#{{ course.id }}</span></h2>
                 </div>
                 <div class="course-card-actions">
-                {% if course.id and not guest_mode and not is_admin_view %}
+                {% if csrf_token is defined and course.id and not guest_mode and not is_admin_view %}
                     <form method="post" action="{{ url_for('course_exam_schedule', course_id=course.id) }}" data-course-exam-form>
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="semester" value="{{ course.semester_key or 'other' }}">
