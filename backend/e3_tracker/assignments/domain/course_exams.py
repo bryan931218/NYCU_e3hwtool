@@ -1,0 +1,152 @@
+"""Recognize documented exam dates in a single course's notices and outline."""
+
+import re
+import unicodedata
+
+from .course_insights import (
+    CANCEL, CHANGE, CLASS_CANCELLATION, EXAMS, HISTORICAL, TIME_CHANGE, UNCERTAIN,
+    _clock_change, _literal_date, compact_text, reconcile_analysis,
+)
+from .deadline_parser import CLOCK, ENGLISH, NAMED_CLOCK, NUMERIC, ORIGINAL, RELATIVE, ZONE
+
+
+EXAM_TITLE = re.compile(
+    r'(?:第\s*[一二三四五六七八九十\d]+\s*次\s*)?'
+    r'(?:(?:團體|分組|小組|個人|個別)\s*)?'
+    r'(?:(?:期中|期末)\s*(?:考試?|測驗|筆試|(?:實作|實機|上機)考)|'
+    r'小考|補考|考試|測驗|筆試|(?:實作|實機|上機)考)'
+    r'(?:\s*#?\s*\d{1,2}(?!\d|\s*[/.:年月-]))?'
+    r'|\b(?:mid[\s-]*term|final\s+exam(?:ination)?|quiz|exam(?:ination)?)'
+    r'(?:\s*#?\s*\d{1,2}(?!\d|\s*[/.:年月-]))?\b', re.I,
+)
+DATE_MARKER = re.compile(r'日期|考試時間|時間\s*[:：]|\b(?:date|time)\s*:|(?:將)?於|\bon\b|\bat\b', re.I)
+NON_SCHEDULE = re.compile(
+    r'成績|配分|補交|複習|解答|訂正|檢討|考古題|報名|截止|發布日期|'
+    r'\b(?:grades?|scores?|solutions?|review|registration|deadline|answer key|published)\b', re.I,
+)
+DATE_PATTERNS = (NUMERIC, ENGLISH, RELATIVE)
+NOT_CANCELLED = re.compile(
+    r'取消(?:延期|延後|改期)|(?:不會|沒有|不|未)(?:被)?取消|'
+    r'\b(?:not|never)\s+(?:be\s+)?cancel\w*|cancel\w* (?:the )?(?:extension|rescheduling)', re.I,
+)
+
+
+def _date_phrase(clause, date):
+    tail = clause[date.end():]
+    clock = CLOCK.match(tail)
+    explicit = clock and any(clock[key] for key in ('period', 'colon', 'unit', 'ampm'))
+    if not explicit:
+        clock = NAMED_CLOCK.match(tail)
+        explicit = bool(clock)
+    time_phrase = ''
+    if explicit:
+        zone = ZONE.match(tail[clock.end():])
+        end = clock.end() + (zone.end() if zone else 0)
+        time_phrase = tail[:end]
+    else:
+        weekday = re.match(r'\s*[（(](?:週|星期)?[一二三四五六日天A-Za-z]{1,10}[）)]', tail)
+        if weekday:
+            time_phrase = weekday[0]
+    return date[0] + time_phrase
+
+
+def _kind(title):
+    return next((kind for kind, pattern in EXAMS.items() if re.search(pattern, title, re.I)), 'exam')
+
+
+def _topic(clause, fallback):
+    labels = list(EXAM_TITLE.finditer(clause))
+    if not labels:
+        date_first = any(pattern.match(clause) for pattern in DATE_PATTERNS)
+        return (fallback, 0) if fallback and (DATE_MARKER.search(clause) or date_first) else ('', 0)
+    specific = [label for label in labels if _kind(label[0]) != 'exam']
+    label = (specific or labels)[0]
+    if len(specific) > 1 and len({match[0].casefold() for match in specific}) > 1:
+        return '', 0
+    title = label[0].strip()
+    if _kind(title) == 'exam' and _kind(fallback) in {'midterm', 'final'} and title != fallback:
+        title = f'{fallback} {title}'
+    return title, label.end()
+
+
+def _notice_candidates(source, semester):
+    fallback = EXAM_TITLE.search(source['title'])
+    title_subject = fallback[0].strip() if fallback and not NON_SCHEDULE.search(source['title']) else ''
+    for line in source.get('lines') or [source['text']]:
+        clauses = re.split(r'[。；;！？]|(?<=[!?])\s+', line)
+        for clause in clauses:
+            clause = clause.strip()
+            title, offset = _topic(clause, title_subject)
+            if (not title or NON_SCHEDULE.search(clause) or HISTORICAL.search(clause)
+                    or CLASS_CANCELLATION.search(clause) or clause not in source['text']):
+                continue
+            candidate = {'kind': _kind(title), 'title': title, 'quote': clause, 'source': source['id']}
+            if UNCERTAIN.search(clause):
+                yield candidate, False
+                continue
+            if CANCEL.search(clause) and not NOT_CANCELLED.search(clause):
+                yield {**candidate, 'cancelled': True}, source['kind'] == 'announcements'
+                continue
+
+            dates = sorted((date for pattern in DATE_PATTERNS for date in pattern.finditer(clause)),
+                           key=lambda date: date.start())
+            dates = [date for date in dates if not ORIGINAL.search(clause[:date.start()])]
+            changes = list(CHANGE.finditer(clause, offset))
+            if changes:
+                dates = [date for date in dates if date.start() >= changes[-1].end()] or dates
+                if not dates and TIME_CHANGE.search(clause) and source['kind'] == 'announcements':
+                    tail = clause[changes[-1].end():].lstrip(' :')
+                    clock = CLOCK.match(tail) or NAMED_CLOCK.match(tail)
+                    if clock and _clock_change(clock[0].strip(), '2000-01-01'):
+                        yield {**candidate, 'date_phrase': clock[0].strip()}, True
+                        continue
+            if len(dates) != 1:
+                if dates or DATE_MARKER.search(clause):
+                    yield candidate, False
+                continue
+            date = dates[0]
+            phrase = _date_phrase(clause, date)
+            item = {**candidate, 'date_phrase': phrase}
+            yield item, bool(_literal_date(phrase, source, semester))
+
+
+def course_exam_schedule(sources, semester):
+    """Return supported dates and excerpts that still need a human reading."""
+    sources = [{**source, 'id': str(index),
+                'text': unicodedata.normalize('NFKC', source['text']),
+                'lines': [unicodedata.normalize('NFKC', line) for line in source.get('lines', [])]}
+               for index, source in enumerate(sources)]
+    by_id = {source['id']: source for source in sources}
+    candidates = []
+    review = {}
+    for source in sources:
+        for candidate, certain in _notice_candidates(source, semester):
+            if certain:
+                candidates.append(candidate)
+            else:
+                quote = compact_text(candidate['quote'], 280)
+                if quote:
+                    review.setdefault((source['key'], quote), {
+                        'title': candidate['title'], 'quote': quote,
+                        'label': source['title'], 'url': source['url'],
+                    })
+    events = reconcile_analysis({'events': candidates}, sources, {}, {}, semester)['events']
+    # Unnumbered quiz notices can describe separate quizzes. Keep each distinct
+    # dated instance when it has no change or cancellation wording.
+    quizzes = {}
+    if not any(candidate['kind'] == 'quiz' and (candidate.get('cancelled') or CHANGE.search(candidate['quote']))
+               for candidate in candidates):
+        for candidate in candidates:
+            if candidate['title'].casefold() not in {'小考', 'quiz'}:
+                continue
+            source = by_id[candidate['source']]
+            single = reconcile_analysis({'events': [candidate]}, [source], {}, {}, semester)['events'].get('quiz')
+            if single:
+                day = single['date'][:10]
+                prior = quizzes.get(day)
+                if not prior or (single['rank'], len(single['date'])) > (prior['rank'], len(prior['date'])):
+                    quizzes[day] = single
+    if quizzes:
+        events.pop('quiz', None)
+    entries = sorted([*events.values(), *quizzes.values()], key=lambda event: (event['cancelled'], event['date'], event['title']))
+    return entries, list(review.values())[:8]

@@ -372,7 +372,16 @@
                 <div>
                 <h2>{{ course.title }} <span style="color:var(--muted);font-size:14px">#{{ course.id }}</span></h2>
                 </div>
+                <div class="course-card-actions">
+                {% if course.id and not guest_mode and not is_admin_view %}
+                    <form method="post" action="{{ url_for('course_exam_schedule', course_id=course.id) }}" data-course-exam-form>
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="semester" value="{{ course.semester_key or 'other' }}">
+                        <button class="btn" type="submit">整理考試日程</button>
+                    </form>
+                {% endif %}
                 {% if course.url %}<a class="btn" href="{{ course.url|safe_link }}" target="_blank" rel="noopener">前往課程</a>{% endif %}
+                </div>
             </div>
             <div class="panel">
                 <div class="table-shell">

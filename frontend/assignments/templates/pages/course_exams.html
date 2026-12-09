@@ -1,0 +1,54 @@
+{% extends 'assignments/pages/course_workspace.html' %}
+{% set course_page = 'exams' %}
+{% set course_page_title = '考試日程' %}
+{% set workspace_semester = semester %}
+{% block page_assets %}
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-exams.css') }}">
+{% endblock %}
+{% block page_content %}
+<section class="course-exam-report" aria-labelledby="courseExamName">
+    <div class="course-exam-header">
+        <h2 id="courseExamName">{{ course_name }}</h2>
+        <a class="btn" href="{{ e3_course_url|safe_link }}" target="_blank" rel="noopener noreferrer">前往 E3 課程</a>
+    </div>
+    {% if error %}<p role="status">{{ error }}</p>{% endif %}
+    {% if schedule %}
+    <p class="course-exam-note">依官方課綱及該課的考試相關與近期 E3 公告整理。時間以台灣時間顯示。</p>
+    {% if schedule.expired %}
+    <p class="course-exam-note" role="status">E3 登入已失效，請登出本站後重新登入，以讀取最新公告。</p>
+    {% elif schedule.partial %}
+    <p class="course-exam-note" role="status">部分來源未能讀取，請一併查看 E3 最新公告。</p>
+    {% endif %}
+    {% if schedule.entries %}
+    <ol class="course-exam-list">
+        {% for exam in schedule.entries %}
+        <li>
+            <div class="course-exam-date">
+                {% if exam.cancelled %}<strong>已取消</strong>
+                {% else %}
+                    <time datetime="{{ exam.date }}">{{ exam.date[:10] }}</time>
+                    <span>{{ exam.date[11:16] if exam.date|length > 10 else '時間待確認' }}</span>
+                {% endif %}
+            </div>
+            <div>
+                <h3>{{ exam.title }}</h3>
+                <p>{{ exam.origin.quote }}</p>
+                <a href="{{ exam.origin.url|safe_link }}" target="_blank" rel="noopener noreferrer">{{ exam.origin.title }}</a>
+            </div>
+        </li>
+        {% endfor %}
+    </ol>
+    {% else %}<p>在已讀取的來源中，還沒有找到可確認日期的考試。</p>{% endif %}
+    {% if schedule.review %}
+    <details class="course-exam-review" open>
+        <summary>待確認的考試資訊</summary>
+        <ul>
+            {% for item in schedule.review %}
+            <li><p>{{ item.quote }}</p><a href="{{ item.url|safe_link }}" target="_blank" rel="noopener noreferrer">{{ item.label }}</a></li>
+            {% endfor %}
+        </ul>
+    </details>
+    {% endif %}
+    {% endif %}
+</section>
+{% endblock %}

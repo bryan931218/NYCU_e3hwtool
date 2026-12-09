@@ -1836,6 +1836,12 @@ html[data-theme="dark"] #flatTable .assignment-new-badge {
 #viewCourse .course-card > .panel:first-child h2 {
   font-size: 17px;
 }
+.course-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
 #viewCourse .course-card > .panel + .panel {
   padding: 0 18px 10px;
 }
@@ -2230,6 +2236,9 @@ html[data-theme="dark"]
     min-height: 34px;
     padding: 6px 10px;
     font-size: 12px;
+  }
+  .course-card-actions {
+    justify-content: flex-start;
   }
   #viewCourse .course-card > .panel + .panel {
     padding: 0 16px 6px;

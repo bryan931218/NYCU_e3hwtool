@@ -6,6 +6,7 @@ from e3_tracker.assignments.services.course_announcements import CourseAnnouncem
 from e3_tracker.assignments.services.course_files import CourseFileService
 from e3_tracker.assignments.services.course_insights import CourseInsightService
 from e3_tracker.assignments.routes.course_insights import register_course_insight_routes
+from e3_tracker.assignments.routes.course_exams import register_course_exam_route
 from e3_tracker.assignments.routes.course_files import register_course_file_routes
 from e3_tracker.assignments.services.course_mail import CourseMailService
 from e3_tracker.assignments.services.message_translation import MessageTranslation
@@ -921,6 +922,7 @@ def register_assignment_site(
     register_course_message_entry(app, login_required, current_user, course_files.catalog,
         notification_service.course_message_services)
     register_course_file_routes(app, storage, current_user, login_required, course_files, record_activity)
+    register_course_exam_route(app, current_user, login_required, course_files)
     course_overview_enabled = _env_flag_truthy(os.getenv('E3_COURSE_OVERVIEW_ENABLED', '1'))
     app.config['E3_COURSE_OVERVIEW_ENABLED'] = course_overview_enabled
     course_insights = CourseInsightService(storage, course_files, enabled=course_overview_enabled)
