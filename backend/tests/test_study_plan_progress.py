@@ -5,7 +5,9 @@ import re
 import tempfile
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
+from threading import Barrier, Event
 from unittest.mock import patch
 
 from e3_tracker.platform.application import create_app
@@ -21,6 +23,38 @@ from e3_tracker.study.domain.november_plan_checkpoint import (
 
 
 class StudyPlanProgressTests(unittest.TestCase):
+    def test_concurrent_progress_pages_share_a_cold_history_read(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {
+            "E3_CACHE_DIR": folder,
+            "E3_DATABASE_URL": "",
+            "DATABASE_URL": "",
+            "E3_SESSION_COOKIE_SECURE": "0",
+        }):
+            app = create_study_app()
+            storage = app.extensions["e3_storage"]
+            concurrent_requests = Barrier(2)
+
+            @app.before_request
+            def coordinate_requests():
+                concurrent_requests.wait(timeout=5)
+
+            def read_slow_history(**_):
+                Event().wait(0.2)
+                return []
+
+            def load_progress():
+                return app.test_client().get("/study-progress").status_code
+
+            try:
+                with (
+                    patch.object(storage, "list_study_plan_activity_events", side_effect=read_slow_history) as history,
+                    ThreadPoolExecutor(max_workers=2) as clients,
+                ):
+                    self.assertEqual(list(clients.map(lambda _: load_progress(), range(2))), [200, 200])
+                    history.assert_called_once()
+            finally:
+                storage._engine.dispose()
+
     def test_daily_percent_does_not_round_incomplete_to_100(self):
         self.assertEqual(_daily_display_completion(99.99), 99.9)
         self.assertEqual(_daily_display_completion(100), 100)

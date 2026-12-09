@@ -2347,27 +2347,24 @@ def register_study_site(
             study_progress_context_cache["context"] = None
 
     def _load_study_progress_context() -> Dict[str, Any]:
-        now = time.monotonic()
+        # Let concurrent dashboard requests share one history query on a cache miss.
         with study_progress_context_lock:
             cached_context = study_progress_context_cache.get("context")
-            if cached_context is not None and now < float(
-                study_progress_context_cache.get("expires_at") or 0
-            ):
-                return copy.deepcopy(cached_context)
-
-        videos = storage.list_study_plan_videos_with_records()
-        today = _study_plan_business_date()
-        activity_events = storage.list_study_plan_activity_events(
-            start_day=min(STUDY_PLAN_START, FIRST_TRACKED_DAY, (today - timedelta(days=6)).isoformat()),
-            end_day=today.isoformat(),
-        )
-        checkpoint_events = [event for event in activity_events if event["day"] == FIRST_TRACKED_DAY]
-        week_rows, current_week, summary = _study_plan_week_rows(videos, checkpoint_events=checkpoint_events)
-        context = _build_study_home_context(videos, week_rows, current_week, summary, activity_events=activity_events)
-        with study_progress_context_lock:
-            study_progress_context_cache["context"] = context
-            study_progress_context_cache["expires_at"] = time.monotonic() + 20.0
-        return copy.deepcopy(context)
+            if cached_context is None or time.monotonic() >= study_progress_context_cache["expires_at"]:
+                videos = storage.list_study_plan_videos_with_records()
+                today = _study_plan_business_date()
+                activity_events = storage.list_study_plan_activity_events(
+                    start_day=min(STUDY_PLAN_START, FIRST_TRACKED_DAY, (today - timedelta(days=6)).isoformat()),
+                    end_day=today.isoformat(),
+                )
+                checkpoint_events = [event for event in activity_events if event["day"] == FIRST_TRACKED_DAY]
+                week_rows, current_week, summary = _study_plan_week_rows(videos, checkpoint_events=checkpoint_events)
+                cached_context = _build_study_home_context(
+                    videos, week_rows, current_week, summary, activity_events=activity_events,
+                )
+                study_progress_context_cache["context"] = cached_context
+                study_progress_context_cache["expires_at"] = time.monotonic() + 20.0
+        return copy.deepcopy(cached_context)
 
     _RECALL_EXCLUDED_CARD_MARKERS = (
         "待確認",
