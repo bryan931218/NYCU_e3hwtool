@@ -67,6 +67,19 @@ const fixture = mode => execFileSync(process.argv[2] || 'python', [path.join(__d
       assert.equal(await page.locator('.courseTable tbody tr[data-uid]').count(), mode === 'course' ? 200 : 0, 'Only the selected course view is rendered on startup');
       assert.equal(await page.locator('#flatTable tbody tr[data-uid]').count(), 300, 'Canonical data includes all semesters');
       assert.ok(measurements.dom < (mode === 'course' ? 21000 : 15000), 'Startup avoids rendering unused copies of the assignment list');
+      const deadlineFilter = page.locator('#assignmentDeadlineFilter');
+      if (mode !== 'calendar') {
+        assert.equal(await deadlineFilter.isVisible(), true);
+        await deadlineFilter.selectOption('today');
+        assert.equal(await page.locator('#totalCount').textContent(), '0');
+        assert.equal(await page.locator('#deadlineFilterEmpty').isVisible(), true);
+        await deadlineFilter.selectOption('week');
+        assert.equal(await page.locator('#totalCount').textContent(), '32');
+        assert.equal(await page.locator('#deadlineFilterEmpty').isVisible(), false);
+        await deadlineFilter.selectOption('');
+      } else {
+        assert.equal(await deadlineFilter.isVisible(), false);
+      }
       if (mode === 'calendar') {
         const more = page.locator('.calendar-event-more').first();
         if (width > 600) await more.click();

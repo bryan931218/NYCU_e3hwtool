@@ -19,6 +19,7 @@ export function register(ctx) {
     const nextMode = ["due", "course", "calendar"].includes(mode) ? mode : "due";
     const previousMode = ctx.currentViewMode;
     ctx.currentViewMode = nextMode;
+    if (ctx.deadlineFilter) ctx.deadlineFilter.hidden = nextMode === "calendar";
     const views = {
       due: [ctx.viewDue, ctx.viewDueBtn],
       course: [ctx.viewCourse, ctx.viewCourseBtn],
@@ -40,6 +41,8 @@ export function register(ctx) {
 
 export function initialize(ctx) {
   initializeMoreMenu();
+  ctx.deadlineFilter = document.getElementById("assignmentDeadlineFilter");
+  ctx.deadlineFilter?.addEventListener("change", () => ctx.applyFilters({ selectionOnly: true }));
   ctx.hydrateLocalAssignments();
 
   ctx.setView(ctx.currentViewMode, { skipPersist: true, skipApply: true });

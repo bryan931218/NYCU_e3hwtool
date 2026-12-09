@@ -51,6 +51,35 @@ def _fmt_ts(ts: Optional[float]) -> str:
     return dt.strftime("%Y-%m-%d %H:%M:%S")
 
 
+def _account_rows(traffic_users, profiles, identities, memberships, now):
+    student_directory = build_student_directory(profiles)
+    known_users = {identities.key(row["username"]) for row in traffic_users}
+    rows = [{**row, "last_seen": _fmt_ts(row.get("last_seen"))} for row in traffic_users]
+    rows.extend(
+        {
+            "username": profile["username"],
+            "profile_name": profile["profile_name"] or "",
+            "student_number": profile["student_number"] or "",
+            "count": 0,
+            "online": False,
+            "last_seen": "-",
+        }
+        for profile in profiles
+        if identities.key(profile["username"]) not in known_users
+        and not profile["username"].startswith("Session-")
+    )
+    for row in rows:
+        key = identities.key(row["username"])
+        row["academic"] = student_directory.get(key) or {
+            **student_information(key), "sync_status": "等待背景同步",
+        }
+        related = [memberships[name] for name in identities.members(row["username"]) if name in memberships]
+        member = min(related, key=lambda item: item["joined_at"]) if related else None
+        row["joined_at"] = _fmt_ts(member["joined_at"]) if member else "-"
+        row["is_new_user"] = bool(member and member["is_new"] and 0 <= now - member["joined_at"] < 7 * 86400)
+    return rows
+
+
 def _activity_context(storage, profiles, before=None):
     student_numbers = {row["username"]: row["student_number"] or "" for row in profiles}
     page = storage.recent_activity_events(101, before_id=before)
@@ -132,6 +161,20 @@ def register_administration_routes(*,
 
         return render_template("shared/components/admin_recent_activity.html", traffic_link=traffic_link, **context)
 
+    @app.get("/admin/traffic/accounts")
+    @login_required
+    def admin_traffic_accounts():
+        if not current_user().get("is_admin"):
+            abort(403)
+        profiles = storage.list_user_profiles()
+        rows = _account_rows(
+            traffic_tracker.user_breakdown(), profiles, AccountIdentities(profiles),
+            storage.assignment_membership_snapshot(profiles), time.time(),
+        )
+        return render_template("shared/components/admin_traffic_accounts.html", user_rows=rows), 200, {
+            "Cache-Control": "private, no-store",
+        }
+
     @app.route("/admin/traffic", methods=["GET"])
     @login_required
     def admin_traffic():
@@ -142,7 +185,6 @@ def register_administration_routes(*,
         admin_view_options = list_admin_view_options()
         profiles = storage.list_user_profiles()
         identities = AccountIdentities(profiles)
-        student_directory = build_student_directory(profiles)
         memberships = storage.assignment_membership_snapshot(profiles)
         now = time.time()
         for option in admin_view_options:
@@ -159,17 +201,6 @@ def register_administration_routes(*,
         user_breakdown = traffic_tracker.user_breakdown()
         ip_overview = traffic_tracker.ip_summary()
         guest_overview = traffic_tracker.guest_summary()
-        formatted_users = [
-            {
-                "username": entry["username"],
-                "profile_name": entry["profile_name"],
-                "student_number": entry["student_number"],
-                "count": entry["count"],
-                "online": entry["online"],
-                "last_seen": _fmt_ts(entry.get("last_seen")),
-            }
-            for entry in user_breakdown
-        ]
         raw_events = traffic_tracker.recent_events(500)
         filtered_events = [
             ev
@@ -203,16 +234,16 @@ def register_administration_routes(*,
             elif not username and ev.get("ip"):
                 recent_unique_keys.add(ev.get("ip"))
         summary = {
-            "unique_users": len(formatted_users),
-            "online_users": sum(1 for entry in formatted_users if entry["online"]),
+            "unique_users": len(user_breakdown),
+            "online_users": sum(1 for entry in user_breakdown if entry["online"]),
             "recent_unique_users": len(recent_unique_keys),
             "last_event": _fmt_ts(filtered_events[-1].get("ts")) if filtered_events else "-",
             "last_action": _action_description(filtered_events[-1].get("action")) if filtered_events else "-",
             "event_samples": len(filtered_events),
         }
-        if formatted_users:
-            summary["top_user"] = formatted_users[0]["username"]
-            summary["top_user_count"] = formatted_users[0]["count"]
+        if user_breakdown:
+            summary["top_user"] = user_breakdown[0]["username"]
+            summary["top_user_count"] = user_breakdown[0]["count"]
         else:
             summary["top_user"] = "-"
             summary["top_user_count"] = 0
@@ -221,28 +252,7 @@ def register_administration_routes(*,
         summary["online_ips"] = ip_overview["online"]
         summary["guest_total"] = guest_overview.get("total", 0)
         summary["guest_online"] = guest_overview.get("online", 0)
-        # Keep student name mappings; Session identities require traffic records.
-        known_users = {identities.key(row["username"]) for row in formatted_users}
-        account_rows = formatted_users + [
-            {
-                "username": row["username"],
-                "profile_name": row["profile_name"] or "",
-                "student_number": row["student_number"] or "",
-                "count": 0,
-                "online": False,
-                "last_seen": "-",
-            }
-            for row in profiles
-            if identities.key(row["username"]) not in known_users
-            and not row["username"].startswith("Session-")
-        ]
-        for row in account_rows:
-            key = identities.key(row['username'])
-            row['academic'] = student_directory.get(key) or {**student_information(key), 'sync_status':'等待背景同步'}
-            related = [memberships[name] for name in identities.members(row["username"]) if name in memberships]
-            member = min(related, key=lambda item: item["joined_at"]) if related else None
-            row["joined_at"] = _fmt_ts(member["joined_at"]) if member else "-"
-            row["is_new_user"] = bool(member and member["is_new"] and 0 <= now - member["joined_at"] < 7 * 86400)
+        account_rows = _account_rows(user_breakdown, profiles, identities, memberships, now)
         window = analytics_window(request.args)
         usage_snapshot = storage.assignment_usage_snapshot(window["start"], window["end"], daily_start=window['daily_start'])
         analytics = build_assignment_analytics(usage_snapshot, window)
@@ -276,7 +286,7 @@ def register_administration_routes(*,
             admin_user=user,
             trend=trend,
             top_actions=top_actions,
-            top_users=formatted_users[:5],
+            top_users=account_rows[:min(5, len(user_breakdown))],
             summary=summary,
             assignment_analytics=analytics,
             account_engagement=engagement,

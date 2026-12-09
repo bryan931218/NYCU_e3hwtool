@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {
                     "available_semesters": [{"key": "115-1", "label": "115 上學期", "course_count": 8},
                                             {"key": "114-2", "label": "114 下學期", "course_count": 4}]},
                 preferences={"view_mode": "calendar" if "--calendar" in sys.argv else "course" if "--course" in sys.argv else "due",
-                             "semester_filter": ["115-1"], "status_filter": ["pending"]},
+                             "semester_filter": ["115-1"], "status_filter": ["pending"], "onboarding_completed": True},
                 stats={"online": 1, "total": 10}, stats_version=0, now_ts=now,
                 announcements=[], guest_mode=False, is_admin_view=False, admin_view_options=[],
                 cache_ts=now, last_updated_label="2026-10-15 12:00", excel_data=None,

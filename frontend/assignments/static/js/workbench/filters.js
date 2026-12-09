@@ -1,3 +1,16 @@
+import { taipeiDeadline } from "./deadline-calendar.js";
+
+export function assignmentDeadlineFilter(mode, now = Date.now() / 1000) {
+  if (mode === "undated") return ({ hasDue }) => hasDue !== "1";
+  if (mode !== "today" && mode !== "week") return () => true;
+
+  const { day } = taipeiDeadline(now);
+  const start = Date.parse(day + "T00:00:00+08:00") / 1000;
+  const end = start + (mode === "today" ? 1 : 7) * 86400;
+  return ({ hasDue, dueTs }) =>
+    hasDue === "1" && Number(dueTs) >= start && Number(dueTs) < end;
+}
+
 function ignoredRowsForSelectedSemester(ctx) {
   const ignored = ctx.getIgnoredAssignmentUidSet();
   const rows = new Map();
@@ -119,53 +132,47 @@ export function register(ctx) {
     );
     const totalVisible = visibleRows.length;
     if (ctx.totalCountEl) ctx.totalCountEl.textContent = totalVisible;
+    const dateEmpty = document.getElementById("deadlineFilterEmpty");
+    if (dateEmpty) dateEmpty.hidden = totalVisible > 0 || !ctx.deadlineFilter?.value
+      || ctx.currentViewMode === "calendar";
     ctx.updateDashboardOverview();
   };
 
-  ctx.applyFilters = function applyFilters() {
-    ctx.ensureCourseRows?.();
-    ctx.syncCourseColors?.();
-    ctx.syncCourseFilter?.();
+  ctx.applyFilters = function applyFilters({ selectionOnly = false } = {}) {
+    if (!selectionOnly) {
+      ctx.ensureCourseRows?.();
+      ctx.syncCourseColors?.();
+      ctx.syncCourseFilter?.();
+    }
     const ignoredSet = ctx.getIgnoredAssignmentUidSet();
     const selectedStatuses = new Set(ctx.currentStatusFilters);
     const selectedSemesters = new Set(ctx.currentSemesterFilters);
+    const matchesDeadline = assignmentDeadlineFilter(
+      ctx.currentViewMode === "calendar" ? "" : ctx.deadlineFilter?.value,
+    );
 
-    document.querySelectorAll("#flatTable tbody tr[data-uid]").forEach((tr) => {
-      const primaryStatus = tr.dataset.primaryStatus || "pending";
-      const ignored = ignoredSet.has(tr.dataset.uid || "");
-      if (tr.dataset.ignored !== (ignored ? "1" : "0")) tr.dataset.ignored = ignored ? "1" : "0";
+    const updateVisibility = (tr) => {
+      const data = tr.dataset;
+      const ignored = ignoredSet.has(data.uid || "");
+      if (data.ignored !== (ignored ? "1" : "0")) data.ignored = ignored ? "1" : "0";
       const semesterVisible =
-        tr.dataset.semester === "custom" ||
-        selectedSemesters.has(tr.dataset.semester || "other");
-      let visible =
+        data.semester === "custom" ||
+        selectedSemesters.has(data.semester || "other");
+      const visible =
+        !ignored &&
         semesterVisible &&
-        selectedStatuses.has(primaryStatus) &&
+        selectedStatuses.has(data.primaryStatus || "pending") &&
+        matchesDeadline(data) &&
         ctx.rowMatchesWorkspaceQuery(tr);
-      if (ignored) visible = false;
       tr.classList.toggle("hidden", !visible);
-    });
+    };
+    document.querySelectorAll("#flatTable tbody tr[data-uid]").forEach(updateVisibility);
+    document.querySelectorAll(".courseTable tbody tr[data-uid]").forEach(updateVisibility);
 
-    document
-      .querySelectorAll(".courseTable tbody tr[data-uid]")
-      .forEach((tr) => {
-        const primaryStatus = tr.dataset.primaryStatus || "pending";
-        const ignored = ignoredSet.has(tr.dataset.uid || "");
-        if (tr.dataset.ignored !== (ignored ? "1" : "0")) tr.dataset.ignored = ignored ? "1" : "0";
-        const semesterVisible =
-          tr.dataset.semester === "custom" ||
-          selectedSemesters.has(tr.dataset.semester || "other");
-        let visible =
-          semesterVisible &&
-          selectedStatuses.has(primaryStatus) &&
-          ctx.rowMatchesWorkspaceQuery(tr);
-        if (ignored) visible = false;
-        tr.classList.toggle("hidden", !visible);
-      });
-
-    ctx.sortAssignmentTable(document.querySelector("#flatTable tbody"));
-    document
-      .querySelectorAll(".courseTable tbody")
-      .forEach((tbody) => ctx.sortAssignmentTable(tbody));
+    if (!selectionOnly) {
+      ctx.sortAssignmentTable(document.querySelector("#flatTable tbody"));
+      document.querySelectorAll(".courseTable tbody").forEach(ctx.sortAssignmentTable);
+    }
     document.querySelectorAll("#viewCourse .course-card").forEach((card) => {
       const courseSemester = card.dataset.semester || "other";
       const semesterVisible =
@@ -194,9 +201,9 @@ export function register(ctx) {
     });
 
     ctx.updateCounts();
-    ctx.renderIgnoredAssignmentsList();
+    if (!selectionOnly) ctx.renderIgnoredAssignmentsList();
     ctx.syncDeadlineCalendar?.();
-    ctx.refreshCourseMessageUnread?.();
+    if (!selectionOnly) ctx.refreshCourseMessageUnread?.();
   };
 
   ctx.persistPreferences = function persistPreferences(partial = {}) {

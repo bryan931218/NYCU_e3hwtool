@@ -97,18 +97,6 @@ STUDY_SETTINGS_TEMPLATE_PATH = (
 
 STUDY_SETTINGS_TEMPLATE = STUDY_SETTINGS_TEMPLATE_PATH.read_text(encoding="utf-8")
 
-STUDY_HOME_TEMPLATE_PATH = (
-    ROOT_DIR / "frontend" / "study" / "templates" / "admin_study_home.html"
-)
-
-STUDY_HOME_TEMPLATE = STUDY_HOME_TEMPLATE_PATH.read_text(encoding="utf-8")
-
-PUBLIC_STUDY_TEMPLATE_PATH = (
-    ROOT_DIR / "frontend" / "study" / "templates" / "public_study_progress.html"
-)
-
-PUBLIC_STUDY_TEMPLATE = PUBLIC_STUDY_TEMPLATE_PATH.read_text(encoding="utf-8")
-
 STUDY_RECALL_TEMPLATE_PATH = (
     ROOT_DIR / "frontend" / "study" / "templates" / "study_recall.html"
 )
@@ -3134,8 +3122,6 @@ def register_study_site(
         public_study_progress_alias,
         admin_study_home,
     ) = register_study_home_routes(
-        PUBLIC_STUDY_TEMPLATE=PUBLIC_STUDY_TEMPLATE,
-        STUDY_HOME_TEMPLATE=STUDY_HOME_TEMPLATE,
         STUDY_PLAN_SUBJECTS=STUDY_PLAN_SUBJECTS,
         _build_recall_widget_context=_build_recall_widget_context,
         _load_study_progress_context=_load_study_progress_context,

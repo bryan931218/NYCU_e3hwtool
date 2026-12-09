@@ -179,13 +179,31 @@ class TrafficActivityTests(unittest.TestCase):
         self.assertFalse(html.select_one(".admin-shell"))
 
     def test_activity_refresh_is_admin_only(self):
-        path = "/admin/traffic/activity"
-        self.assertEqual(self.app.test_client().get(path).status_code, 302)
         user = csrf_client(self.app)
         self.storage.save_web_session("activity-user", "test-user", is_admin=False)
         with user.session_transaction() as session:
             session["session_token"] = "activity-user"
-        self.assertEqual(user.get(path).status_code, 403)
+        for path in ("/admin/traffic/activity", "/admin/traffic/accounts"):
+            with self.subTest(path=path):
+                self.assertEqual(self.app.test_client().get(path).status_code, 302)
+                self.assertEqual(user.get(path).status_code, 403)
+
+    def test_account_refresh_uses_live_activity_without_loading_reports(self):
+        self.storage.save_user_profile("test-admin", "Test", "T")
+        path = "/admin/traffic/accounts"
+        with patch.object(self.storage, "assignment_usage_snapshot", side_effect=AssertionError):
+            first = self.client.get(path)
+            self.assertEqual(first.status_code, 200)
+            self.assertIn("private", first.headers["Cache-Control"])
+            self.assertIn("no-store", first.headers["Cache-Control"])
+            html = BeautifulSoup(first.get_data(as_text=True), "html.parser")
+            self.assertEqual(html.select_one("[data-account-results] .badge.offline").get_text(), "離線")
+
+            self.assertEqual(self.record("heartbeat").status_code, 200)
+            second = self.client.get(path)
+            html = BeautifulSoup(second.get_data(as_text=True), "html.parser")
+            self.assertEqual(html.select_one("[data-account-results] .badge.online").get_text(), "在線")
+            self.assertIsNone(html.select_one(".admin-shell"))
 
     def test_activity_pages_are_bounded_stable_and_preserve_filters(self):
         now = time.time()

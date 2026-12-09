@@ -9,7 +9,7 @@ import { register as registerProfile } from '../assignments/static/js/workbench/
 import { calendarAssignments, calendarEventsInRange, calendarPreviewEvents, register as registerDeadlineCalendar, taipeiDeadline, safeCalendarUrl, nextActionableAssignment, adjacentCalendarDay, withCourseSchedule } from '../assignments/static/js/workbench/deadline-calendar.js';
 import { register as registerGoogleCalendar } from '../assignments/static/js/workbench/calendar.js';
 import { register as registerInteractions, initializeMoreMenu } from '../assignments/static/js/workbench/interactions.js';
-import { register as registerWorkspaceFilters } from '../assignments/static/js/workbench/filters.js';
+import { assignmentDeadlineFilter, register as registerWorkspaceFilters } from '../assignments/static/js/workbench/filters.js';
 import { initialize as initializeAssignments } from '../assignments/static/js/workbench/local-assignments.js';
 import { initialize as initializeSearch, isBrowserAutofilled } from '../assignments/static/js/workbench/search.js';
 import { courseColorKey, createCourseColorRegistry, register as registerCourseColors } from '../assignments/static/js/workbench/course-colors.js';
@@ -17,6 +17,22 @@ import { initialize as initializeUsageEvents } from '../assignments/static/js/wo
 import { initialize as initializeCacheEvents } from '../assignments/static/js/workbench/cache-events.js';
 import { register as registerCustomTodos } from '../assignments/static/js/workbench/custom-todo-notifications.js';
 import { showScheduleEntry } from '../assignments/static/js/course-insights.js';
+
+test('deadline shortcuts include Taipei calendar days and respect personal deadlines', () => {
+  const seconds = value => Date.parse(value) / 1000;
+  const deadline = value => ({ hasDue: '1', dueTs: seconds(value), originalDueTs: 0 });
+  const now = seconds('2026-12-09T17:00:00Z');
+  const today = assignmentDeadlineFilter('today', now);
+  const week = assignmentDeadlineFilter('week', now);
+  const undated = { hasDue: '0', dueTs: '9999999999' };
+  assert.equal(today(deadline('2026-12-09T23:59:59+08:00')), false);
+  assert.equal(today(deadline('2026-12-10T00:00:00+08:00')), true);
+  assert.equal(today(deadline('2026-12-11T00:00:00+08:00')), false);
+  assert.equal(week(deadline('2026-12-16T23:59:59+08:00')), true);
+  assert.equal(week(deadline('2026-12-17T00:00:00+08:00')), false);
+  assert.equal(week(undated), false);
+  assert.equal(assignmentDeadlineFilter('undated', now)(undated), true);
+});
 
 test('more operations close on actions, outside click and Escape while keeping inner headings usable', () => {
   const handlers = {};

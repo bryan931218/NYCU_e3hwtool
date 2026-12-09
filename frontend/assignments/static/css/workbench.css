@@ -1735,6 +1735,10 @@ html[data-theme="dark"] #flatTable .assignment-new-badge {
   color: var(--fg);
   font-variant-numeric: tabular-nums;
 }
+.toolbar-counts .deadline-filter {
+  width: auto;
+  padding: 0 8px;
+}
 #flatTable tbody {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

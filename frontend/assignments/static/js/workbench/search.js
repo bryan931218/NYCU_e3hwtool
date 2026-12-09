@@ -21,7 +21,7 @@ export function initialize(ctx) {
     const query = input.value.trim().toLocaleLowerCase("zh-Hant");
     if (ctx.currentAssignmentQuery === query) return;
     ctx.currentAssignmentQuery = query;
-    ctx.applyFilters();
+    ctx.applyFilters({ selectionOnly: true });
   };
   input.form?.addEventListener("submit", (event) => {
     event.preventDefault();

@@ -306,7 +306,15 @@
             </div>
         </details>
         {% if google_ready and google_linked %}<form method="post" action="{{ url_for('google_sync') }}" id="googleSyncForm" style="display:none"><input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}"><input type="hidden" name="selected_uids" id="googleSyncInput"></form>{% endif %}
-        <div class="tc-right toolbar-counts"><span>顯示 <strong id="totalCount">{{ (result.all_assignments|length) if result else 0 }}</strong> 筆</span><span class="ignored-count">忽略 <strong id="ignoredCount">{{ ignored_semester_count|default(0) }}</strong></span></div>
+        <div class="tc-right toolbar-counts">
+            <select id="assignmentDeadlineFilter" class="course-filter deadline-filter" aria-label="篩選截止日期" hidden>
+                <option value="">全部日期</option>
+                <option value="today">今天到期</option>
+                <option value="week">今起 7 天</option>
+                <option value="undated">無期限</option>
+            </select>
+            <span>顯示 <strong id="totalCount">{{ (result.all_assignments|length) if result else 0 }}</strong> 筆</span><span class="ignored-count">忽略 <strong id="ignoredCount">{{ ignored_semester_count|default(0) }}</strong></span>
+        </div>
     </section>
 
     {% if result and result.errors %}
@@ -321,6 +329,7 @@
         </section>
     {% endif %}
 
+        <p id="deadlineFilterEmpty" class="muted" role="status" hidden>沒有符合目前日期與篩選條件的作業。</p>
         {% include 'assignments/components/deadline-calendar.html' %}
 
         <section id="viewDue" class="assignment-workspace{% if initial_view != 'due' %} hidden{% endif %}">

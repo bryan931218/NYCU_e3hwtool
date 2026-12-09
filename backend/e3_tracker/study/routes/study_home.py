@@ -1,11 +1,9 @@
 """Study home routes and their feature helpers."""
 
-from flask import redirect, render_template_string, request, url_for
+from flask import redirect, render_template, request, url_for
 
 
 def register_study_home_routes(*,
-    PUBLIC_STUDY_TEMPLATE,
-    STUDY_HOME_TEMPLATE,
     STUDY_PLAN_SUBJECTS,
     _build_recall_widget_context,
     _load_study_progress_context,
@@ -18,8 +16,8 @@ def register_study_home_routes(*,
     def public_study_progress():
         user = current_user()
         context = _load_study_progress_context()
-        return render_template_string(
-            PUBLIC_STUDY_TEMPLATE,
+        return render_template(
+            "study/public_study_progress.html",
             **context,
             share_url=request.url,
             is_admin=bool(user and user.get("is_admin")),
@@ -38,8 +36,8 @@ def register_study_home_routes(*,
         if user:
             _repair_legacy_study_assistant_time_moves(str(user.get("username") or ""))
         home_context = _load_study_progress_context()
-        return render_template_string(
-            STUDY_HOME_TEMPLATE,
+        return render_template(
+            "study/admin_study_home.html",
             admin_user=user,
             recall_widget=_build_recall_widget_context(),
             **home_context,
