@@ -244,46 +244,6 @@ def _document_rows(client, user, url, title, *, limit):
     return [{**row, 'version': version} for row in sorted(rows, key=_document_priority)[:limit]], bool(coverage) or not rows
 
 
-def exam_document_sources(client, user, course_id, exam_title, attachments):
-    """Read a small set of syllabus and exam documents for one course."""
-    course_url = f'{client.base_url}/course/view.php?id={course_id}'
-    html = client.course_material_html(course_id) if user.get('moodle_token') else client.get(course_url)
-    main = BeautifulSoup(html, 'html.parser').select_one('.course-content')
-    materials = [
-        (url, title) for url, title in _file_candidates(main, course_url, client.base_url)
-        if SYLLABUS.search(title) or exam_title.search(title)
-    ] if main else []
-    safe_attachments = [(direct, title) for url, title in attachments
-                        if (direct := _file_url(url, client.base_url, announcement=True))]
-    candidates = list(dict([*safe_attachments, *materials]).items())
-    sources = []
-    partial = not main or len(candidates) > 3
-    for url, title in candidates[:3]:
-        if time.monotonic() >= client.deadline:
-            return sources, True
-        try:
-            direct = _file_url(url, client.base_url, announcement=True)
-            if not direct and urlsplit(url).path == '/mod/resource/view.php':
-                if user.get('moodle_token'):
-                    resource = BeautifulSoup(client.get(url), 'html.parser')
-                    direct = next((valid for node in resource.select('.resourcecontent a[href]')
-                                   if (valid := _file_url(node['href'], client.base_url))), None)
-                else:
-                    direct = _resolve_file(client, url, client.base_url)
-            if direct:
-                rows, incomplete = _document_rows(client, user, direct, title, limit=4)
-                sources.extend(rows)
-                partial |= incomplete
-            else:
-                partial = True
-        except AnnouncementSessionExpired:
-            raise
-        except Exception:
-            # Document parser and network errors can contain private links.
-            partial = True
-    return sources, partial
-
-
 def _material_sources(client, user, main, course_url, progress, previous_sources):
     base = client.base_url
     api = bool(user.get('moodle_token'))

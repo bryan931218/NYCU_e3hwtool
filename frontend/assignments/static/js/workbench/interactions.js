@@ -41,22 +41,6 @@ export function register(ctx) {
 
 export function initialize(ctx) {
   initializeMoreMenu();
-  document.addEventListener("submit", (event) => {
-    if (!event.target.matches("[data-course-exam-form]") || event.defaultPrevented) return;
-    if (event.target.getAttribute("aria-busy") === "true") {
-      event.preventDefault();
-      return;
-    }
-    event.target.setAttribute("aria-busy", "true");
-    event.target.querySelector("button").textContent = "整理考試日程中…";
-  });
-  window.addEventListener("pageshow", () => {
-    document.querySelectorAll('[data-course-exam-form][aria-busy="true"]').forEach(form => {
-      form.removeAttribute("aria-busy");
-      const button = form.querySelector("button");
-      button.textContent = button.dataset.examLabel || "整理考試日程";
-    });
-  });
   ctx.deadlineFilter = document.getElementById("assignmentDeadlineFilter");
   ctx.deadlineFilter?.addEventListener("change", () => ctx.applyFilters({ selectionOnly: true }));
   ctx.hydrateLocalAssignments();

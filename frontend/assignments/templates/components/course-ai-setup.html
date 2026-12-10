@@ -2,7 +2,7 @@
     <summary>
         <span>
             <strong>{{ '課程 AI 設定' if configured else '啟用課程 AI' }}</strong>
-            {% if not configured %}<small>{{ '按下課程的考試日程按鈕時使用 AI 整理。' if exams_only else '自動整理考試、作業期限與評分方式。' }}</small>{% endif %}
+            {% if not configured %}<small>自動整理考試、作業期限與評分方式。</small>{% endif %}
         </span>
         {% if configured %}<span class="insight-setup-state">{{ '金鑰需要更新' if error_code == 'key' else '已啟用' }}</span>{% endif %}
         <span class="insight-chevron" aria-hidden="true"></span>
@@ -19,7 +19,7 @@
                     <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener noreferrer">免費額度</a>
                 </div>
             </section>
-            <form method="post" action="{{ url_for('course_exam_ai_settings' if exams_only else 'course_ai_settings') }}" class="insight-form" autocomplete="off">
+            <form method="post" action="{{ url_for('course_ai_settings') }}" class="insight-form" autocomplete="off">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="semester" value="{{ semester }}">
                 <input type="hidden" name="course" value="{{ selected_course }}" data-current-course>
@@ -27,13 +27,13 @@
                 <input id="courseAiKey" type="password" name="api_key" autocomplete="off" spellcheck="false" autocapitalize="none"
                        placeholder="{{ '貼上新的 API 金鑰' if configured else '貼上從 AI Studio 複製的金鑰' }}" maxlength="512" required>
                 <label class="insight-consent"><input type="checkbox" name="consent" value="yes" required><span>同意將教材、公告與課程信件的相關文字送至 Google Gemini。Google 可能使用免費方案的內容改善服務。</span></label>
-                <button type="submit" name="action" value="connect" class="btn accent">{{ '更新金鑰' if configured else '啟用課程 AI' if exams_only else '啟用並整理' }}</button>
+                <button type="submit" name="action" value="connect" class="btn accent">{{ '更新金鑰' if configured else '啟用並整理' }}</button>
             </form>
         </div>
         {% if configured %}
         <details class="insight-unlink">
             <summary>解除綁定</summary>
-            <form method="post" action="{{ url_for('course_exam_ai_settings' if exams_only else 'course_ai_settings') }}">
+            <form method="post" action="{{ url_for('course_ai_settings') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="semester" value="{{ semester }}">
                 <input type="hidden" name="course" value="{{ selected_course }}" data-current-course>

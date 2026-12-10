@@ -22,7 +22,7 @@ TIME_CHANGE = re.compile(r'(?:同(?:一)?天|當天|時間|時段|鐘點|same da
 UNCERTAIN = re.compile(r'暫定|可能|預計|另行公告|日期未定|尚未確定|待確認|不(?:會)?(?:延期|延後|延長|變更)|沒有(?:延期|變更)|\b(?:tentative|possibly|maybe|TBD|unchanged|not (?:be )?(?:changed|extended|postponed))\b', re.I)
 CANCEL = re.compile(r'取消|cancel(?:led|ed|lation)?\b', re.I)
 ASSIGNMENT = re.compile(r'作業|習題|報告|繳交|提交|deadline|homework|\bhw\b|hw\s*\d|assignment|project|report|submission|\bdue\b', re.I)
-EXAM_CONTEXT = re.compile(r'考試|考核|小考|補考|測驗|口試|筆試|實作考|實機考|期中考|期末考|mid[\s-]*term|\b(?:quiz|exam(?:ination)?|test|assessment)\b', re.I)
+EXAM_CONTEXT = re.compile(r'考試|考核|小考|測驗|口試|筆試|實作考|實機考|期中考|期末考|mid[\s-]*term|\b(?:quiz|exam|test|assessment)\b', re.I)
 HISTORICAL = re.compile(r'歷屆|考古題|範例|去年|\b(?:past exam|sample schedule|last year|previous semester)\b', re.I)
 GRADE_AMOUNT = re.compile(r'(?<![\d.,])([+-]?\d{1,4}(?:[.,]\d{1,2})?)\s*(%|percent\b|分(?!\s*[鐘別])|points?\b|pts?\b)', re.I)
 CHINESE_PERCENT = re.compile(r'百分之(\d{1,3}|[零〇○一二兩三四五六七八九十]{1,3})')
@@ -54,13 +54,6 @@ EXAM_SCHEDULE_LINE = re.compile(
     r'|\b(?:mid[\s-]*term|final)\s+(?:written\s+|practical\s+)?exam\b)'
     r'(?:\s*(?:日期|時間|date|time))?\s*[:：]\s*', re.I)
 CLASS_CANCELLATION = re.compile(r'停課|取消(?:上課|課程)|class (?:is )?cancel(?:led|ed)', re.I)
-EXAM_NUMBER = re.compile(
-    r'第\s*(?P<cn>[一二三四五六七八九十\d]+)\s*次'
-    r'|\b(?P<ordinal>first|second|third|fourth|fifth)\s+(?=mid[\s-]*term|final\s+exam|quiz|exam)'
-    r'|(?:quiz|exam|midterm|test|考試|小考|測驗|期中考|期末考)\s*'
-    r'(?:\(\s*(?P<paren>\d{1,2})\s*\)|#?\s*(?P<number>\d{1,2})(?!\d|\s*[/.:年月-]))', re.I,
-)
-EXAM_CLOCK_PREFIX = re.compile(r'^(\s*\([A-Za-z]{3,9}\))?\s*,?\s+from\s+', re.I)
 
 
 def normalized(value):
@@ -152,9 +145,8 @@ def _literal_date(phrase, source, semester):
             date, end = ref + timedelta(days=delta), relative.end()
         else:
             return None
-        tail = EXAM_CLOCK_PREFIX.sub(r'\1 ', value[end:])
-        result, timed, warnings, consumed = _clock(tail, date)
-        remainder = tail[consumed:].strip()
+        result, timed, warnings, consumed = _clock(value[end:], date)
+        remainder = value[end+consumed:].strip()
         if warnings or (remainder and not re.fullmatch(r'\((?:週|星期)?[一二三四五六日天A-Za-z]{1,10}\)', remainder)):
             return None
         if timed:
@@ -189,24 +181,19 @@ def _evidence(item, sources):
     return source, quote
 
 
-def _exam_number(match):
-    if ordinal := match['ordinal']:
-        return ('first', 'second', 'third', 'fourth', 'fifth').index(ordinal.casefold()) + 1
-    value = match['cn'] or match['paren'] or match['number']
-    return int(value if value.isdigit() else chinese_number(value))
-
-
 def _exam_key(title, kind, evidence):
     variant = next((name for name, pattern in EXAM_VARIANTS.items()
                     if re.search(pattern, title, re.I) and re.search(pattern, evidence, re.I)), '')
     if not EXAM_CONTEXT.search(evidence) and not variant:
         return ''
-    number = EXAM_NUMBER.search(title)
+    number = re.search(r'(?:第\s*([一二三四五六七八九十\d]+)\s*次|(?:quiz|exam|midterm|test)\s*#?\s*(\d+)|(?:考試|小考|測驗|期中考|期末考)\s*#?\s*(\d+))', title, re.I)
     if number:
-        value = _exam_number(number)
-        if not any(_exam_number(match) == value for match in EXAM_NUMBER.finditer(evidence)):
+        value = next(group for group in number.groups() if group)
+        if not value.isdigit():
+            value = chinese_number(value)
+        if not re.search(rf'(?:quiz|exam|midterm|test|考試|小考|測驗|期中考|期末考)\s*#?\s*0*{int(value)}(?![\d/.-])|第\s*{re.escape(next(group for group in number.groups() if group))}\s*次', evidence, re.I):
             return ''
-        return f'{kind}:{value}'
+        return f'{kind}:{int(value)}'
     if kind in {'midterm', 'final'} and re.search(EXAMS[kind], evidence, re.I):
         return f'{kind}:{variant}' if variant else kind
     if kind == 'quiz' and re.search(EXAMS['quiz'], evidence, re.I):

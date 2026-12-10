@@ -35,13 +35,8 @@ class MessageTranslation:
         self.cache_lock = threading.Lock()
         self.cache = OrderedDict()
 
-    def available(self, username=None):
-        return bool(self.server_key or self.keys.settings(self.admin_username)
-                    or (username and username != self.admin_username and self.keys.settings(username)))
-
-    def api_key(self, username=None):
-        return ((self.keys.api_key(username) if username and username != self.admin_username else '')
-                or self.server_key or self.keys.api_key(self.admin_username))
+    def available(self):
+        return bool(self.server_key or self.keys.settings(self.admin_username))
 
     def translate(self, username, item):
         body = item['content'].strip()
@@ -58,7 +53,7 @@ class MessageTranslation:
         if not self.slots.acquire(blocking=False):
             raise CourseAIError('busy')
         try:
-            key = self.api_key()
+            key = self.server_key or self.keys.api_key(self.admin_username)
             if not key:
                 raise CourseAIError('unavailable')
             if not self.storage.consume_security_limit(f'message-translation:{username}', 12, 600):

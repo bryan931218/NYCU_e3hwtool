@@ -366,25 +366,13 @@
         </section>
 
         <section id="viewCourse"{% if initial_view != 'course' %} class="hidden"{% endif %}>
-        {% if course_exam_ai_available and result.courses %}<p id="courseExamAiDisclosure">AI 整理會將本課程可讀取的公告、考試相關信件和教材文字送交 Google Gemini。</p>{% endif %}
         {% for course in result.courses %}
             <section class="card course-card{% if (course.semester_key or 'other') != selected_semester %} hidden{% endif %}" data-course-id="{{ course.id }}" data-semester="{{ course.semester_key or 'other' }}" data-assignment-count="{{ course.assignments|length }}" data-course-title="{{ course.title }}">
             <div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px">
                 <div>
                 <h2>{{ course.title }} <span style="color:var(--muted);font-size:14px">#{{ course.id }}</span></h2>
                 </div>
-                <div class="course-card-actions">
-                {% if csrf_token is defined and course.id and not guest_mode and not is_admin_view %}
-                    <form method="post" action="{{ url_for('course_exam_schedule', course_id=course.id) }}" data-course-exam-form>
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <input type="hidden" name="semester" value="{{ course.semester_key or 'other' }}">
-                        {% if course_exam_ai_available %}<input type="hidden" name="assist" value="1">{% endif %}
-                        {% set exam_label = 'AI 整理考試日程' if course_exam_ai_available else '整理考試日程' %}
-                        <button class="btn" type="submit" data-exam-label="{{ exam_label }}"{% if course_exam_ai_available %} aria-describedby="courseExamAiDisclosure"{% endif %}>{{ exam_label }}</button>
-                    </form>
-                {% endif %}
                 {% if course.url %}<a class="btn" href="{{ course.url|safe_link }}" target="_blank" rel="noopener">前往課程</a>{% endif %}
-                </div>
             </div>
             <div class="panel">
                 <div class="table-shell">

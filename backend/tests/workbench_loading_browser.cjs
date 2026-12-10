@@ -95,10 +95,6 @@ const fixture = mode => execFileSync(process.argv[2] || 'python', [path.join(__d
       assert.ok(await page.locator('#flatTable tbody tr[data-uid]:not(.hidden)').count() > 0);
       await page.locator('#viewCourseBtn').click();
       assert.equal(await page.locator('.courseTable tbody tr[data-uid]').count(), 200, 'Only the requested semester is hydrated');
-      const examForm = page.locator('.course-card[data-course-id="1"] [data-course-exam-form]');
-      assert.equal(await examForm.getByRole('button', { name: '整理考試日程' }).isVisible(), true);
-      assert.equal(await examForm.getAttribute('action'), '/courses/1/exams');
-      assert.equal(await examForm.locator('[name="semester"]').inputValue(), '115-1');
       assert.equal(await page.locator('.courseTable tbody tr[data-uid]').first().locator('td').count(), 5);
       assert.equal(await page.locator('.courseTable tbody tr[data-uid]').first().locator('.remaining-text').count(), 1);
       const visibleUids = selector => page.locator(selector).evaluateAll(rows => rows.map(row => row.dataset.uid).sort());
