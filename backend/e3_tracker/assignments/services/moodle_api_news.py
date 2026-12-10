@@ -127,6 +127,11 @@ class MoodleApiNewsClient:
                 fragments.extend([self._html(module.get('description')), self._files(module.get('contents'))])
         return ''.join(fragments) + '</div>'
 
+    def course_quiz_activities(self, course_id):
+        return [module for section in self._sections(course_id) if section.get('uservisible') is not False
+                for module in section.get('modules', []) if module.get('modname') == 'quiz'
+                and module.get('uservisible') is not False and module.get('visible') is not False]
+
     def get(self, url):
         target, base = urlsplit(url), urlsplit(self.base_url)
         if (target.scheme, target.netloc) != (base.scheme, base.netloc) or target.username or target.password:

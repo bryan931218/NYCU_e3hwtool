@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from e3_tracker.assignments.domain.course_exams import course_exam_schedule
+from e3_tracker.assignments.services.course_exams import _quiz_sources
 from e3_tracker.platform.application import create_app
 from tests.security_helpers import csrf_client
 
@@ -21,6 +22,38 @@ def source(key, title, lines, version=0):
 
 
 class CourseExamTests(unittest.TestCase):
+    def test_numbered_midterms_keep_each_announced_start_time(self):
+        entries, _ = course_exam_schedule([
+            source('first', 'Midterm Exam (1) Announcement', [
+                'Our first midterm exam will be held on October 14 (Tuesday), from 1:20 PM to 3:10 PM during class time.',
+            ], 100),
+            source('second', 'Midterm Exam (2) Announcement', [
+                'Our second midterm exam will be held on Tuesday, November 18, from 1:20 PM to 3:10 PM during class time.',
+            ], 110),
+        ], '114-1')
+        self.assertEqual([(row['id'], row['date']) for row in entries], [
+            ('midterm:1', '2025-10-14T13:20:00+08:00'), ('midterm:2', '2025-11-18T13:20:00+08:00'),
+        ])
+
+    def test_exam_published_as_a_moodle_quiz(self):
+        client = Mock(base_url=BASE)
+        client.course_quiz_activities.return_value = [{'id': 7, 'name': '期中考', 'dates': [
+            {'dataid': 'timeopen', 'timestamp': 1764041700}, {'dataid': 'timeclose', 'timestamp': 1764045000},
+        ]}]
+        entries, _ = course_exam_schedule(list(_quiz_sources(client, 42)), '114-1')
+        self.assertEqual(entries[0]['date'], '2025-11-25T11:35:00+08:00')
+        self.assertEqual(entries[0]['ends_at'], '2025-11-25T12:30:00+08:00')
+        self.assertEqual(entries[0]['origin']['url'], BASE + '/mod/quiz/view.php?id=7')
+
+    def test_past_exam_review_never_uses_paper_review_time_as_exam_time(self):
+        entries, review = course_exam_schedule([
+            source('results', '第二次小考成績公告', ['第二次小考已經批改完成。'], 100),
+            source('review', '期中考考卷查閱', ['明天發期中考卷，下午 2:00 可查閱。'], 110),
+            source('final', '期末考公告', ['時間：Dec 17nd 10:10AM ~ 12:00NN (同課堂時間)'], 120),
+        ], '114-1')
+        self.assertEqual([row['date'] for row in entries], ['2025-12-17T10:10:00+08:00'])
+        self.assertEqual([row['title'] for row in review], ['第二次小考', '期中考'])
+
     def test_course_exams_use_updated_date_and_separate_uncertain_notices(self):
         entries, review = course_exam_schedule([
             source('outline', '官方課綱', ['12/19 期末考', '期中考：2026-10-30 09:00']),

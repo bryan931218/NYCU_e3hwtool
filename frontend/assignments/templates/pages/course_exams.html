@@ -13,7 +13,7 @@
     </div>
     {% if error %}<p role="status">{{ error }}</p>{% endif %}
     {% if schedule %}
-    <p class="course-exam-note">依官方課綱及該課的考試相關與近期 E3 公告整理。時間以台灣時間顯示。</p>
+    <p class="course-exam-note">依官方課綱、E3 公告與可讀取的線上測驗時間整理。時間以台灣時間顯示。</p>
     {% if schedule.expired %}
     <p class="course-exam-note" role="status">E3 登入已失效，請登出本站後重新登入，以讀取最新公告。</p>
     {% elif schedule.partial %}
@@ -27,7 +27,7 @@
                 {% if exam.cancelled %}<strong>已取消</strong>
                 {% else %}
                     <time datetime="{{ exam.date }}">{{ exam.date[:10] }}</time>
-                    <span>{{ exam.date[11:16] if exam.date|length > 10 else '時間待確認' }}</span>
+                    <span>{{ exam.date[11:16] if exam.date|length > 10 else '時間待確認' }}{% if exam.ends_at %} – {{ exam.ends_at[11:16] if exam.ends_at[:10] == exam.date[:10] else exam.ends_at[:16]|replace('T', ' ') }}{% endif %}</span>
                 {% endif %}
             </div>
             <div>

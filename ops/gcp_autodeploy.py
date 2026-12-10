@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -22,6 +23,7 @@ WEB = 'e3hwtool-release-web-1'
 WORKER_PREFIX = 'e3hwtool-notifications-'
 HOSTNAME = 'www.e3hwtool.space'
 SHA = re.compile(r'[0-9a-f]{40}')
+MIN_BUILD_BYTES = 1536 * 1024 * 1024
 
 
 def run(args, *, timeout=45, **options):
@@ -92,6 +94,51 @@ def wait_for_health(container, revision):
                 return
         time.sleep(2)
     raise RuntimeError(f'Health check failed for {container or HOSTNAME}')
+
+
+def deployment_failure(path):
+    try:
+        data = json.loads(path.read_text())
+    except FileNotFoundError:
+        return {}
+    except (UnicodeError, json.JSONDecodeError):
+        print('Ignoring an unreadable deployment retry record', flush=True)
+        return {}
+    if not isinstance(data, dict) or type(data.get('time')) not in (float, int):
+        return {}
+    return data
+
+
+def record_failure(path, revision):
+    temporary = path.with_suffix('.tmp')
+    try:
+        temporary.write_text(json.dumps({'revision': revision, 'time': time.time()}))
+        temporary.replace(path)
+    except OSError as error:
+        print(f'Could not save the deployment retry record: {error}', flush=True)
+
+
+def reserve_build_space():
+    if shutil.disk_usage(ROOT).free >= MIN_BUILD_BYTES:
+        return
+    run(['docker', 'builder', 'prune', '--all', '--force'], timeout=180)
+    if shutil.disk_usage(ROOT).free < MIN_BUILD_BYTES:
+        raise RuntimeError('Insufficient free disk space for a production image build')
+
+
+def retain_release_images(active, rollback):
+    keep = {active[:12], rollback[:12]}
+    releases = re.compile(r'[0-9a-f]{12}')
+    exited = run(['docker', 'ps', '-a', '--filter', 'status=exited', '--format={{.Names}}']).decode().splitlines()
+    workers = [name for name in exited if name.startswith(WORKER_PREFIX)
+               and releases.fullmatch(name.removeprefix(WORKER_PREFIX)) and name.removeprefix(WORKER_PREFIX) not in keep]
+    if workers:
+        run(['docker', 'rm', *workers])
+    tags = run(['docker', 'image', 'ls', 'e3hwtool', '--format={{.Tag}}']).decode().splitlines()
+    for tag in tags:
+        if releases.fullmatch(tag) and tag not in keep:
+            # Docker refuses to remove an image still referenced by another container.
+            subprocess.run(['docker', 'image', 'rm', f'e3hwtool:{tag}'], capture_output=True, timeout=25)
 
 
 def build(revision, active):
@@ -171,7 +218,7 @@ def deploy_if_ready():
         print(f'Production is current at {active[:12]}', flush=True)
         return
     failed = ROOT / 'autodeploy-failure.json'
-    previous_failure = json.loads(failed.read_text()) if failed.exists() else {}
+    previous_failure = deployment_failure(failed)
     if previous_failure.get('revision') == revision and time.time() - previous_failure['time'] < 1800:
         print(f'{revision[:12]} is in its deployment retry cooldown', flush=True)
         return
@@ -180,15 +227,20 @@ def deploy_if_ready():
     if any(result != 'success' for result in results.values()):
         return
     try:
+        reserve_build_space()
         image = build(revision, active)
         if main_revision() != revision:
             print('Main advanced during build. Waiting for the latest commit.', flush=True)
             return
         activate(revision, image, current)
     except Exception:
-        failed.write_text(json.dumps({'revision': revision, 'time': time.time()}))
+        record_failure(failed, revision)
         raise
     failed.unlink(missing_ok=True)
+    try:
+        retain_release_images(revision, active)
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f'Could not finish old release cleanup: {error}', flush=True)
 
 
 if __name__ == '__main__':

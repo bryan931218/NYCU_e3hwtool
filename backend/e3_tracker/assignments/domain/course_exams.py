@@ -4,8 +4,8 @@ import re
 import unicodedata
 
 from .course_insights import (
-    CANCEL, CHANGE, CLASS_CANCELLATION, EXAMS, HISTORICAL, TIME_CHANGE, UNCERTAIN,
-    _clock_change, _literal_date, compact_text, reconcile_analysis,
+    CANCEL, CHANGE, CLASS_CANCELLATION, EXAM_CLOCK_PREFIX, EXAMS, HISTORICAL, TIME_CHANGE, UNCERTAIN,
+    _clock_change, _exam_key, _literal_date, compact_text, reconcile_analysis,
 )
 from .deadline_parser import CLOCK, ENGLISH, NAMED_CLOCK, NUMERIC, ORIGINAL, RELATIVE, ZONE
 
@@ -16,15 +16,17 @@ EXAM_TITLE = re.compile(
     r'(?:(?:期中|期末)\s*(?:考試?|測驗|筆試|(?:實作|實機|上機)考)|'
     r'小考|補考|考試|測驗|筆試|(?:實作|實機|上機)考)'
     r'(?:\s*#?\s*\d{1,2}(?!\d|\s*[/.:年月-]))?'
-    r'|\b(?:mid[\s-]*term|final\s+exam(?:ination)?|quiz|exam(?:ination)?)'
-    r'(?:\s*#?\s*\d{1,2}(?!\d|\s*[/.:年月-]))?\b', re.I,
+    r'|\b(?:(?:first|second|third|fourth|fifth)\s+)?'
+    r'(?:mid[\s-]*term(?:\s+exam(?:ination)?)?|final\s+exam(?:ination)?|quiz|exam(?:ination)?)\b'
+    r'(?:\s*(?:\(\s*\d{1,2}\s*\)|#?\s*\d{1,2}(?!\d|\s*[/.:年月-])))?', re.I,
 )
 DATE_MARKER = re.compile(r'日期|考試時間|時間\s*[:：]|\b(?:date|time)\s*:|(?:將)?於|\bon\b|\bat\b', re.I)
 NON_SCHEDULE = re.compile(
-    r'成績|配分|補交|複習|解答|訂正|檢討|考古題|報名|截止|發布日期|'
-    r'\b(?:grades?|scores?|solutions?|review|registration|deadline|answer key|published)\b', re.I,
+    r'成績|配分|補交|複習|解答|訂正|檢討|考古題|報名|截止|發布日期|閱卷|查閱考卷|考卷查閱|'
+    r'\b(?:grades?|grading|scores?|results?|solutions?|review|registration|deadline|answer key|published)\b', re.I,
 )
 DATE_PATTERNS = (NUMERIC, ENGLISH, RELATIVE)
+PAST_EXAM = re.compile(r'成績|查閱|閱卷|考卷發還|\b(?:results?|scores?)\b', re.I)
 NOT_CANCELLED = re.compile(
     r'取消(?:延期|延後|改期)|(?:不會|沒有|不|未)(?:被)?取消|'
     r'\b(?:not|never)\s+(?:be\s+)?cancel\w*|cancel\w* (?:the )?(?:extension|rescheduling)', re.I,
@@ -33,10 +35,12 @@ NOT_CANCELLED = re.compile(
 
 def _date_phrase(clause, date):
     tail = clause[date.end():]
-    clock = CLOCK.match(tail)
+    start = EXAM_CLOCK_PREFIX.match(tail)
+    clock_start = start.end() if start else 0
+    clock = CLOCK.match(tail, clock_start)
     explicit = clock and any(clock[key] for key in ('period', 'colon', 'unit', 'ampm'))
     if not explicit:
-        clock = NAMED_CLOCK.match(tail)
+        clock = NAMED_CLOCK.match(tail, clock_start)
         explicit = bool(clock)
     time_phrase = ''
     if explicit:
@@ -70,8 +74,10 @@ def _topic(clause, fallback):
 
 
 def _notice_candidates(source, semester):
+    if NON_SCHEDULE.search(source['title']):
+        return
     fallback = EXAM_TITLE.search(source['title'])
-    title_subject = fallback[0].strip() if fallback and not NON_SCHEDULE.search(source['title']) else ''
+    title_subject = fallback[0].strip() if fallback else ''
     for line in source.get('lines') or [source['text']]:
         clauses = re.split(r'[。；;！？]|(?<=[!?])\s+', line)
         for clause in clauses:
@@ -149,4 +155,18 @@ def course_exam_schedule(sources, semester):
     if quizzes:
         events.pop('quiz', None)
     entries = sorted([*events.values(), *quizzes.values()], key=lambda event: (event['cancelled'], event['date'], event['title']))
+    activity_ends = {source['key']: source['ends_at'] for source in sources if source.get('ends_at')}
+    for event in entries:
+        if not event['cancelled'] and event['source_key'] in activity_ends:
+            event['ends_at'] = activity_ends[event['source_key']]
+    for source in sources:
+        label = EXAM_TITLE.search(source['title'])
+        if source['kind'] == 'announcements' and label and PAST_EXAM.search(source['title']):
+            title = label[0].strip()
+            key = _exam_key(title, _kind(title), source['title'])
+            if key and key not in events and (key != 'quiz' or not quizzes):
+                review.setdefault(('past', key), {
+                    'title': title, 'quote': f'{title}的日期待確認。來源為考後公告。',
+                    'label': source['title'], 'url': source['url'],
+                })
     return entries, list(review.values())[:8]
