@@ -23,17 +23,20 @@ def source(key, title, lines, version=0):
 
 class CourseExamTests(unittest.TestCase):
     def test_numbered_midterms_keep_each_announced_start_time(self):
-        entries, _ = course_exam_schedule([
+        entries, review = course_exam_schedule([
             source('first', 'Midterm Exam (1) Announcement', [
                 'Our first midterm exam will be held on October 14 (Tuesday), from 1:20 PM to 3:10 PM during class time.',
             ], 100),
             source('second', 'Midterm Exam (2) Announcement', [
                 'Our second midterm exam will be held on Tuesday, November 18, from 1:20 PM to 3:10 PM during class time.',
+                'Focus your preparation on the core skills below.', 'Practice these ideas at a conceptual level.',
             ], 110),
         ], '114-1')
         self.assertEqual([(row['id'], row['date']) for row in entries], [
             ('midterm:1', '2025-10-14T13:20:00+08:00'), ('midterm:2', '2025-11-18T13:20:00+08:00'),
         ])
+        self.assertEqual([row['ends_at'] for row in entries], ['2025-10-14T15:10:00+08:00', '2025-11-18T15:10:00+08:00'])
+        self.assertEqual(review, [])
 
     def test_exam_published_as_a_moodle_quiz(self):
         client = Mock(base_url=BASE)
@@ -52,6 +55,7 @@ class CourseExamTests(unittest.TestCase):
             source('final', '期末考公告', ['時間：Dec 17nd 10:10AM ~ 12:00NN (同課堂時間)'], 120),
         ], '114-1')
         self.assertEqual([row['date'] for row in entries], ['2025-12-17T10:10:00+08:00'])
+        self.assertEqual(entries[0]['ends_at'], '2025-12-17T12:00:00+08:00')
         self.assertEqual([row['title'] for row in review], ['第二次小考', '期中考'])
 
     def test_course_exams_use_updated_date_and_separate_uncertain_notices(self):

@@ -20,7 +20,9 @@ EXAM_TITLE = re.compile(
     r'(?:mid[\s-]*term(?:\s+exam(?:ination)?)?|final\s+exam(?:ination)?|quiz|exam(?:ination)?)\b'
     r'(?:\s*(?:\(\s*\d{1,2}\s*\)|#?\s*\d{1,2}(?!\d|\s*[/.:年月-])))?', re.I,
 )
-DATE_MARKER = re.compile(r'日期|考試時間|時間\s*[:：]|\b(?:date|time)\s*:|(?:將)?於|\bon\b|\bat\b', re.I)
+DATE_MARKER = re.compile(r'日期|考試時間|時間\s*[:：]|\b(?:date|time)\s*:', re.I)
+DATE_CONNECTOR = re.compile(r'於|\bon\b|\bat\b', re.I)
+TIME_RANGE = re.compile(r'^\s*(?:[~–—-]|to\b)\s*', re.I)
 NON_SCHEDULE = re.compile(
     r'成績|配分|補交|複習|解答|訂正|檢討|考古題|報名|截止|發布日期|閱卷|查閱考卷|考卷查閱|'
     r'\b(?:grades?|grading|scores?|results?|solutions?|review|registration|deadline|answer key|published)\b', re.I,
@@ -54,6 +56,18 @@ def _date_phrase(clause, date):
     return date[0] + time_phrase
 
 
+def _end_time(tail, start):
+    separator = TIME_RANGE.match(tail)
+    if not separator:
+        return ''
+    value = tail[separator.end():]
+    if re.match(r'12:00\s*NN\b', value, re.I):
+        value = '12:00 PM'
+    clock = CLOCK.match(value) or NAMED_CLOCK.match(value)
+    end = _clock_change(clock[0].strip(), start) if clock else None
+    return end if end and end > start else ''
+
+
 def _kind(title):
     return next((kind for kind, pattern in EXAMS.items() if re.search(pattern, title, re.I)), 'exam')
 
@@ -62,7 +76,8 @@ def _topic(clause, fallback):
     labels = list(EXAM_TITLE.finditer(clause))
     if not labels:
         date_first = any(pattern.match(clause) for pattern in DATE_PATTERNS)
-        return (fallback, 0) if fallback and (DATE_MARKER.search(clause) or date_first) else ('', 0)
+        date_connected = DATE_CONNECTOR.search(clause) and any(pattern.search(clause) for pattern in DATE_PATTERNS)
+        return (fallback, 0) if fallback and (DATE_MARKER.search(clause) or date_first or date_connected) else ('', 0)
     specific = [label for label in labels if _kind(label[0]) != 'exam']
     label = (specific or labels)[0]
     if len(specific) > 1 and len({match[0].casefold() for match in specific}) > 1:
@@ -113,7 +128,10 @@ def _notice_candidates(source, semester):
             date = dates[0]
             phrase = _date_phrase(clause, date)
             item = {**candidate, 'date_phrase': phrase}
-            yield item, bool(_literal_date(phrase, source, semester))
+            parsed = _literal_date(phrase, source, semester)
+            if parsed and len(parsed) > 10:
+                item['ends_at'] = _end_time(clause[date.start() + len(phrase):], parsed)
+            yield item, bool(parsed)
 
 
 def course_exam_schedule(sources, semester):
@@ -156,9 +174,12 @@ def course_exam_schedule(sources, semester):
         events.pop('quiz', None)
     entries = sorted([*events.values(), *quizzes.values()], key=lambda event: (event['cancelled'], event['date'], event['title']))
     activity_ends = {source['key']: source['ends_at'] for source in sources if source.get('ends_at')}
+    notice_ends = {(by_id[item['source']]['key'], item['quote']): item['ends_at']
+                   for item in candidates if item.get('ends_at')}
     for event in entries:
-        if not event['cancelled'] and event['source_key'] in activity_ends:
-            event['ends_at'] = activity_ends[event['source_key']]
+        end = activity_ends.get(event['source_key']) or notice_ends.get((event['source_key'], event['origin']['quote']))
+        if end and not event['cancelled']:
+            event['ends_at'] = end
     for source in sources:
         label = EXAM_TITLE.search(source['title'])
         if source['kind'] == 'announcements' and label and PAST_EXAM.search(source['title']):
