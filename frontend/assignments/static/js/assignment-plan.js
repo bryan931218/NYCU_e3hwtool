@@ -42,8 +42,10 @@ if (list) {
     const local = timestamp => new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit',
       day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).format(new Date(timestamp)).replace(' ', 'T');
     const now = Date.now();
+    const dayMs = 86400000;
+    const deadline = config.due_ts ? config.due_ts * 1000 : null;
     const minimum = Math.ceil((now + 30000) / 60000) * 60000;
-    const maximum = Math.min(now + 370 * 86400000, config.due_ts ? config.due_ts * 1000 - 1 : Infinity);
+    const maximum = Math.min(now + 370 * dayMs, deadline === null ? Infinity : deadline - 1);
     start.min = local(minimum);
     start.max = local(maximum);
     start.value = local(Math.min(now + 3600000, maximum));
@@ -51,6 +53,30 @@ if (list) {
       start.disabled = button.disabled = true;
       show('作業即將截止，已無可選的提醒時間。', true);
     }
+    const presets = [...form.querySelectorAll('[data-plan-offset]')].map(option => ({
+      option, offset: Number(option.dataset.planOffset) * dayMs,
+    }));
+    const presetTime = (offset, current) => Math.floor((deadline === null ? current + offset : deadline - offset) / 60000) * 60000;
+    const syncPresets = (current = Date.now()) => {
+      for (const preset of presets) {
+        const target = presetTime(preset.offset, current);
+        preset.option.disabled = start.disabled || target < current + 30000 || target > maximum;
+        preset.option.setAttribute('aria-pressed', String(!preset.option.disabled && start.value === preset.selectedValue));
+      }
+    };
+    for (const preset of presets) {
+      preset.option.addEventListener('click', () => {
+        const current = Date.now();
+        syncPresets(current);
+        if (preset.option.disabled) return;
+        preset.selectedValue = local(presetTime(preset.offset, current));
+        start.value = preset.selectedValue;
+        syncPresets(current);
+      });
+    }
+    start.addEventListener('input', () => syncPresets());
+    form.addEventListener('focusin', () => syncPresets());
+    syncPresets();
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (button.disabled) return;

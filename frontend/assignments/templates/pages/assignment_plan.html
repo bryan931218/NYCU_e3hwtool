@@ -49,6 +49,14 @@
         </div>
         <form id="assignmentPlanForm" class="plan-form">
             <input type="datetime-local" id="planStart" aria-describedby="planTimeZone" required>
+            {% if plan_config.line_only %}
+            <fieldset class="plan-presets">
+                <legend>{{ '截止前' if plan_config.due_ts else '從現在起' }}</legend>
+                <div class="plan-preset-options">
+                    {% for day in (1, 2, 3) %}<button type="button" class="btn plan-preset" data-plan-offset="{{ day }}" aria-pressed="false" disabled>{{ day }} 天</button>{% endfor %}
+                </div>
+            </fieldset>
+            {% endif %}
             {% if not plan_config.line_only %}
             <div class="plan-calendar">
                 <label><input type="checkbox" id="planGoogle" {% if not plan_config.google_linked %}disabled{% endif %}> 同步到 Google 日曆</label>

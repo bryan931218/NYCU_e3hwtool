@@ -3,16 +3,19 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import vm from 'node:vm';
 
-test('reminders submit only a time and display legacy plans without duration', async () => {
+async function setupPlan({due_ts} = {}) {
   const calls = [];
   const handlers = {};
-  const element = () => ({children: [], disabled: false, dataset: {}, textContent: '',
+  const element = () => ({children: [], disabled: false, dataset: {}, textContent: '', listeners: {}, attributes: {},
     append(...children) {this.children.push(...children);},
-    replaceChildren() {this.children = [];}, addEventListener() {}});
+    replaceChildren() {this.children = [];},
+    addEventListener(name, handler) {this.listeners[name] = handler;},
+    setAttribute(name, value) {this.attributes[name] = value;}});
   const button = element();
-  const form = {...element(), querySelector: () => button,
+  const presets = [1, 2, 3].map(day => ({...element(), dataset: {planOffset: String(day)}}));
+  const form = {...element(), querySelector: () => button, querySelectorAll: () => presets,
     addEventListener: (name, handler) => {handlers[name] = handler;}};
-  const config = {uid: 'a'.repeat(64), request_id: 'b'.repeat(32), google_linked: false};
+  const config = {uid: 'a'.repeat(64), request_id: 'b'.repeat(32), google_linked: false, due_ts};
   const nodes = {
     'assignment-plan-config': {textContent: JSON.stringify(config)}, assignmentPlanForm: form,
     planStart: {...element(), value: ''}, planMessage: element(),
@@ -21,7 +24,8 @@ test('reminders submit only a time and display legacy plans without duration', a
   const items = [{uid_hash: config.uid, start_ts: 1800000000, minutes: 120},
     {uid_hash: config.uid, start_ts: 1800003600}];
   const source = readFileSync(new URL('../assignments/static/js/assignment-plan.js', import.meta.url), 'utf8');
-  const context = vm.createContext({Intl, Date, AbortSignal, crypto: {randomUUID: () => 'c'.repeat(32)},
+  class TestDate extends Date { static now() { return Date.parse('2026-10-06T12:34:25+08:00'); } }
+  const context = vm.createContext({Intl, Date: TestDate, AbortSignal, crypto: {randomUUID: () => 'c'.repeat(32)},
     announcementDate: value => `date:${value}`,
     document: {getElementById(id) {assert.ok(id in nodes, `Unexpected field: ${id}`); return nodes[id];},
       createElement: element},
@@ -32,6 +36,11 @@ test('reminders submit only a time and display legacy plans without duration', a
   });
   vm.runInContext(source.replace(/^import[^\n]+\n/, ''), context);
   await new Promise(resolve => setImmediate(resolve));
+  return {calls, handlers, nodes, button, presets};
+}
+
+test('reminders submit only a time and display legacy plans without duration', async () => {
+  const {calls, handlers, nodes, button} = await setupPlan();
   assert.deepEqual(nodes.assignmentPlans.children.map(row => row.children[0].textContent),
     ['date:1800000000', 'date:1800003600']);
   nodes.planStart.value = '2026-10-06T20:00';
@@ -42,4 +51,27 @@ test('reminders submit only a time and display legacy plans without duration', a
   assert.equal('minutes' in sent, false);
   assert.equal(button.disabled, false);
   assert.equal(nodes.planGoogle.disabled, true);
+});
+
+test('deadline shortcuts disable elapsed options and fill the Taipei date without saving', async () => {
+  const due_ts = Date.parse('2026-10-08T17:30:00+08:00') / 1000;
+  const {calls, presets, nodes, handlers} = await setupPlan({due_ts});
+  assert.deepEqual(presets.map(preset => preset.disabled), [false, false, true]);
+  presets[1].listeners.click();
+  assert.equal(nodes.planStart.value, '2026-10-06T17:30');
+  assert.equal(presets[1].attributes['aria-pressed'], 'true');
+  assert.equal(calls.some(call => call.method === 'POST'), false);
+  nodes.planStart.value = '2026-10-06T18:15';
+  nodes.planStart.listeners.input();
+  assert.equal(presets[1].attributes['aria-pressed'], 'false');
+  await handlers.submit({preventDefault() {}});
+  assert.equal(JSON.parse(calls.find(call => call.method === 'POST').body).start_ts,
+    Date.parse('2026-10-06T18:15:00+08:00') / 1000);
+});
+
+test('shortcuts for assignments without a deadline count forward from the current time', async () => {
+  const {presets, nodes} = await setupPlan();
+  assert.deepEqual(presets.map(preset => preset.disabled), [false, false, false]);
+  presets[2].listeners.click();
+  assert.equal(nodes.planStart.value, '2026-10-09T12:34');
 });

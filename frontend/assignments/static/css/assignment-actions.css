@@ -22,6 +22,11 @@
 .plan-editor-heading > span, .plan-editor > p, .plan-list[data-empty="true"] { color: var(--muted); font-size: 13px; }
 .plan-form { display: grid; gap: 12px; }
 .e3-page .plan-form #planStart { min-height: 46px; background: var(--bg); font-size: 16px; font-variant-numeric: tabular-nums; }
+.plan-presets { min-width: 0; margin: 0 0 2px; padding: 0; border: 0; }
+.plan-presets legend { margin-bottom: 6px; padding: 0; color: var(--muted); font-size: 13px; }
+.plan-preset-options { display: flex; gap: 7px; flex-wrap: wrap; }
+.e3-page .plan-preset { min-width: 54px; background: var(--card-2); white-space: nowrap; }
+.e3-page .plan-preset[aria-pressed="true"] { color: var(--ok-fg); border-color: var(--ok-fg); background: var(--ok-bg); }
 .plan-calendar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .plan-calendar label { margin: 0; font-size: 13px; }
 .plan-calendar a { font-size: 13px; }
