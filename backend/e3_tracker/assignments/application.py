@@ -7,6 +7,7 @@ from e3_tracker.assignments.services.course_files import CourseFileService
 from e3_tracker.assignments.services.course_insights import CourseInsightService
 from e3_tracker.assignments.routes.course_insights import register_course_insight_routes
 from e3_tracker.assignments.routes.course_exams import register_course_exam_route
+from e3_tracker.assignments.services.course_exams import CourseExamAI
 from e3_tracker.assignments.routes.course_files import register_course_file_routes
 from e3_tracker.assignments.services.course_mail import CourseMailService
 from e3_tracker.assignments.services.message_translation import MessageTranslation
@@ -727,6 +728,8 @@ def register_assignment_site(
             "google_ready": _google_ready(),
             "google_linked": google_linked,
             "guest_mode": guest_mode,
+            "course_exam_ai_available": bool(not guest_mode and not is_admin_view
+                                             and course_exam_ai.available(user['username'])),
             "stats": stats,
             "stats_version": stats_version_value,
             "now_ts": now_ts,
@@ -922,10 +925,11 @@ def register_assignment_site(
     register_course_message_entry(app, login_required, current_user, course_files.catalog,
         notification_service.course_message_services)
     register_course_file_routes(app, storage, current_user, login_required, course_files, record_activity)
-    register_course_exam_route(app, current_user, login_required, course_files)
+    course_exam_ai = CourseExamAI(message_translation)
     course_overview_enabled = _env_flag_truthy(os.getenv('E3_COURSE_OVERVIEW_ENABLED', '1'))
     app.config['E3_COURSE_OVERVIEW_ENABLED'] = course_overview_enabled
     course_insights = CourseInsightService(storage, course_files, enabled=course_overview_enabled)
+    register_course_exam_route(app, current_user, login_required, course_files, course_exam_ai, course_insights.storage)
     register_course_insight_routes(app, current_user, login_required, course_insights)
     course_insights.start_worker(app)
     register_notification_routes(app, storage, current_user, login_required, notification_service, record_activity,

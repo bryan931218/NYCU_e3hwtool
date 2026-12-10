@@ -1,12 +1,29 @@
 """Show a one-off exam schedule for an enrolled course."""
 
-from flask import abort, render_template, request
+from flask import abort, redirect, render_template, request, url_for
 
 from e3_tracker.assignments.domain.course_files import course_display_name
-from e3_tracker.assignments.services.course_exams import organize_course_exams
+from e3_tracker.assignments.services.course_exams import collect_exam_sources, organize_course_exams
+from .course_insights import COURSE_AI_KEY_ERROR, configure_course_ai
 
 
-def register_course_exam_route(app, current_user, login_required, files):
+def register_course_exam_route(app, current_user, login_required, files, ai, ai_settings):
+    @app.route('/settings/course-exam-ai', methods=['GET', 'POST'])
+    @login_required
+    def course_exam_ai_settings():
+        user = current_user()
+        if user.get('is_guest'):
+            abort(403)
+        username = user['username']
+        error = ''
+        if request.method == 'POST':
+            if configure_course_ai(ai_settings, username, request.form):
+                return redirect(url_for('index'), code=303)
+            error = COURSE_AI_KEY_ERROR
+        return render_template('assignments/pages/course_exam_ai_settings.html',
+            configured=bool(ai_settings.settings(username)), setup_error=error, is_admin=user.get('is_admin'),
+        ), 400 if error else 200, {'Cache-Control': 'no-store'}
+
     @app.post('/courses/<int:course_id>/exams')
     @login_required
     def course_exam_schedule(course_id):
@@ -38,7 +55,13 @@ def register_course_exam_route(app, current_user, login_required, files):
         try:
             if not files.storage.owner.consume_security_limit(f"course-exams:{user['username']}", 8, 300):
                 return render(error='短時間內整理次數過多，請稍後再試。', status=429)
-            schedule = organize_course_exams(files.news, user, course)
+            ai_available = ai.available(user['username'])
+            use_ai = request.form.get('assist') == '1' and ai_available
+            mail = files.message_services.get('mail') if use_ai else None
+            sources, partial, expired = collect_exam_sources(files.news, user, course, mail=mail)
         finally:
             files.slots.release()
+        schedule = organize_course_exams(sources, user, course, partial=partial, expired=expired,
+                                         ai=ai if use_ai else None)
+        schedule['offer_ai_setup'] = not ai_available
         return render(schedule=schedule)

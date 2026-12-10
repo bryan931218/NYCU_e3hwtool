@@ -1,0 +1,12 @@
+{% extends 'assignments/pages/course_workspace.html' %}
+{% set course_page_title = '考試日程 AI 設定' %}
+{% set course_body_class = 'insight-page' %}
+{% set exams_only = true %}
+{% set setup_requested = true %}
+{% block page_assets %}
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-insights.css') }}">
+{% endblock %}
+{% block page_content %}
+{% if is_admin %}<p>管理員連結的金鑰也可供本站的 AI 考試整理和訊息翻譯使用。</p>{% endif %}
+{% include 'assignments/components/course-ai-setup.html' %}
+{% endblock %}

@@ -134,7 +134,38 @@ def _notice_candidates(source, semester):
             yield item, bool(parsed)
 
 
-def course_exam_schedule(sources, semester):
+def _ai_candidates(suggestions, sources, semester):
+    for item in suggestions:
+        if not isinstance(item, dict) or not all(isinstance(item.get(key), str)
+                                                for key in ('source', 'title', 'kind', 'quote', 'date_phrase')):
+            continue
+        source = sources.get(item['source'])
+        if not source or source['kind'] == 'activity' or NON_SCHEDULE.search(source['title']):
+            continue
+        quote = ' '.join(item['quote'].split())
+        title, kind, phrase = item['title'].strip(), item['kind'], item['date_phrase'].strip()
+        if (not 5 <= len(quote) <= 650 or not title or len(title) > 150 or len(phrase) > 100
+                or kind not in EXAMS or _kind(title) != kind or not EXAM_TITLE.search(title)
+                or quote not in source['text'] or NON_SCHEDULE.search(quote)):
+            continue
+        if not re.search(rf'(?<![A-Za-z0-9]){re.escape(quote)}(?![A-Za-z0-9])', source['text']):
+            continue
+        cancelled = item.get('cancelled') is True
+        if cancelled:
+            if not CANCEL.search(quote) or NOT_CANCELLED.search(quote):
+                continue
+        elif not phrase or not re.search(rf'(?<!\d){re.escape(phrase)}(?![\d:])', quote):
+            continue
+        elif not CHANGE.search(quote) and sum(len(list(pattern.finditer(quote))) for pattern in DATE_PATTERNS) > 1:
+            continue
+        event = {'source': source['id'], 'title': title, 'kind': kind, 'quote': quote,
+                 'date_phrase': phrase, 'cancelled': cancelled}
+        if not cancelled and (start := _literal_date(phrase, source, semester)) and len(start) > 10:
+            event['ends_at'] = _end_time(quote[quote.index(phrase) + len(phrase):], start)
+        yield event
+
+
+def course_exam_schedule(sources, semester, *, suggestions=()):
     """Return supported dates and excerpts that still need a human reading."""
     sources = [{**source, 'id': str(index),
                 'text': unicodedata.normalize('NFKC', source['text']),
@@ -155,6 +186,10 @@ def course_exam_schedule(sources, semester):
                         'label': source['title'], 'url': source['url'],
                     })
     events = reconcile_analysis({'events': candidates}, sources, {}, {}, semester)['events']
+    inferred = list(_ai_candidates(suggestions, by_id, semester))
+    if inferred:
+        events = reconcile_analysis({'events': inferred}, sources, events, {}, semester)['events']
+        candidates.extend(inferred)
     # Unnumbered quiz notices can describe separate quizzes. Keep each distinct
     # dated instance when it has no change or cancellation wording.
     quizzes = {}

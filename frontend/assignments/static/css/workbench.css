@@ -1822,6 +1822,11 @@ html[data-theme="dark"] #flatTable .assignment-new-badge {
   display: grid;
   gap: 18px;
 }
+#courseExamAiDisclosure {
+  margin: 0;
+  color: var(--muted);
+  font-size: .83rem;
+}
 #viewCourse .course-card {
   border-radius: 8px;
   overflow: hidden;

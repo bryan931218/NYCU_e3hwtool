@@ -13,11 +13,13 @@
     </div>
     {% if error %}<p role="status">{{ error }}</p>{% endif %}
     {% if schedule %}
-    <p class="course-exam-note">依官方課綱、E3 公告與可讀取的線上測驗時間整理。時間以台灣時間顯示。</p>
+    <p class="course-exam-note">{% if schedule.ai_status == 'used' %}Gemini 協助整理已讀取的課綱、公告、課程信件與教材，每場考試附原始來源。{% else %}依已讀取的課綱、E3 訊息、教材及線上測驗時間整理。{% endif %}時間以台灣時間顯示。</p>
+    {% if schedule.ai_status == 'unavailable' %}<p class="course-exam-note" role="status">AI 暫時無法使用，以下顯示能從來源核對的考試資訊。</p>{% endif %}
+    {% if schedule.offer_ai_setup %}<p class="course-exam-note"><a href="{{ url_for('course_exam_ai_settings') }}">設定 Gemini 以使用 AI 整理</a></p>{% endif %}
     {% if schedule.expired %}
     <p class="course-exam-note" role="status">E3 登入已失效，請登出本站後重新登入，以讀取最新公告。</p>
     {% elif schedule.partial %}
-    <p class="course-exam-note" role="status">部分來源未能讀取，請一併查看 E3 最新公告。</p>
+    <p class="course-exam-note" role="status">部分來源未能讀取，請到 E3 核對最新資訊。</p>
     {% endif %}
     {% if schedule.entries %}
     <ol class="course-exam-list">

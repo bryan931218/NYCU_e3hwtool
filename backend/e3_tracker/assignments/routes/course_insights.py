@@ -21,6 +21,16 @@ ERRORS = {
     'provider': 'Gemini 暫時無法使用，請稍後再試。',
     'output': 'Gemini 回傳格式有誤，請稍後再試。',
 }
+COURSE_AI_KEY_ERROR = '請輸入有效的 Gemini API 金鑰，並確認課程資料的使用方式。'
+
+
+def configure_course_ai(storage, username, form):
+    action = form.get('action')
+    key = form.get('api_key', '').strip()
+    if action == 'disconnect':
+        return storage.configure(username, None)
+    return (action == 'connect' and form.get('consent') == 'yes'
+            and bool(re.fullmatch(r'[A-Za-z0-9_.=-]{24,512}', key)) and storage.configure(username, key))
 
 
 def overview_version(courses, snapshots):
@@ -86,18 +96,12 @@ def register_course_insight_routes(app, current_user, login_required, service):
             return_args = {'semester': semester} if semester else {}
             if selected in {str(course['id']) for course in courses}:
                 return_args['course'] = selected
-            action = request.form.get('action')
-            key = request.form.get('api_key', '').strip()
-            if action == 'disconnect':
-                service.storage.configure(name, None)
-                return redirect(url_for('course_overviews', **return_args))
-            if (action == 'connect' and request.form.get('consent') == 'yes'
-                    and re.fullmatch(r'[A-Za-z0-9_.=-]{24,512}', key)):
-                if service.storage.configure(name, key):
+            if configure_course_ai(service.storage, name, request.form):
+                if request.form.get('action') == 'connect':
                     service.start_worker(app)
-                    return redirect(url_for('course_overviews', **return_args))
-            error = '請輸入有效的 Gemini API 金鑰，並確認課程資料的使用方式。'
-            return overview_view(name, semester, courses, semesters, service.storage.settings(name), error=error), 400, {'Cache-Control': 'no-store'}
+                return redirect(url_for('course_overviews', **return_args))
+            return overview_view(name, semester, courses, semesters, service.storage.settings(name),
+                                 error=COURSE_AI_KEY_ERROR), 400, {'Cache-Control': 'no-store'}
         return redirect(url_for('course_overviews', setup=1, semester=request.args.get('semester'),
                                 course=request.args.get('course'), _anchor='courseSetup'))
 

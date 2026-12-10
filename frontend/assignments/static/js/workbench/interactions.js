@@ -53,7 +53,8 @@ export function initialize(ctx) {
   window.addEventListener("pageshow", () => {
     document.querySelectorAll('[data-course-exam-form][aria-busy="true"]').forEach(form => {
       form.removeAttribute("aria-busy");
-      form.querySelector("button").textContent = "整理考試日程";
+      const button = form.querySelector("button");
+      button.textContent = button.dataset.examLabel || "整理考試日程";
     });
   });
   ctx.deadlineFilter = document.getElementById("assignmentDeadlineFilter");
