@@ -182,6 +182,11 @@
         {% if is_graded %}<span class="badge graded">已評分</span>{% endif %}
         {% if primary_status == 'pending' %}<span class="badge nodue">未完成</span>{% endif %}
     </div>{% if primary_status in ['pending', 'overdue'] and not is_admin_view %}<button type="button" class="row-ignore-btn" data-ignore-assignment="{{ item_uid }}">忽略</button>{% endif %}</div></td>
-    <td class="assignment-center assignment-link"><a class="btn" data-e3-assignment href="{{ item.url|safe_link }}" target="_blank" rel="noopener"><span>{{ '前往 E3' if due_view else '開啟' }}</span><span aria-hidden="true">↗</span></a></td>
+    <td class="assignment-center assignment-link"><div class="assignment-row-actions">
+        <a class="btn" data-e3-assignment href="{{ item.url|safe_link }}" target="_blank" rel="noopener"><span>{{ '前往 E3' if due_view else '開啟' }}</span><span aria-hidden="true">↗</span></a>
+        {% if user and not guest_mode and not is_admin_view and primary_status == 'pending' %}
+        <a class="assignment-line-reminder" data-assignment-line-reminder href="{{ url_for('assignment_plan_page', uid=item_uid|assignment_plan_key, line=1, semester=semester_key or 'other') }}">設定 LINE 提醒</a>
+        {% endif %}
+    </div></td>
 </tr>
 {%- endmacro %}

@@ -10,16 +10,29 @@ from e3_tracker.assignments.domain.assignment_actions import assignment_hash
 
 
 def register_assignment_action_routes(app, storage, account_only, actions):
+    app.add_template_filter(digest, 'assignment_plan_key')
+
     @app.get('/assignments/plan')
     @account_only
     def assignment_plan_page(username):
+        line_only = request.args.get('line') == '1'
+        semester = request.args.get('semester') if line_only else None
         try:
             key = request.args.get('uid', '')
-            item = actions.item(username, key)
+            item = actions.item(username, key, semester=semester)
         except ValueError as error:
             return render_template('assignments/pages/assignment_plan.html', item=None, error=str(error), plan_config={}), 404
+        line_error = ''
+        if line_only:
+            state = storage.notification_preferences(username)
+            if not actions.notifications.line_ready:
+                line_error = 'LINE 通知目前無法使用，請稍後再試。'
+            elif not state['line_linked'] or not state['preferences']['line_enabled']:
+                line_error = '請先在通知設定綁定 LINE 並啟用 LINE 通知。'
         return render_template('assignments/pages/assignment_plan.html', item=item, error='', plan_config={
-            'uid': key, 'request_id': secrets.token_hex(16), 'google_linked': bool(storage.load_google_tokens(username))})
+            'uid': key, 'request_id': secrets.token_hex(16), 'line_only': line_only, 'semester': semester,
+            'due_ts': item.get('due_ts'), 'google_linked': not line_only and bool(storage.load_google_tokens(username)),
+        }, line_error=line_error)
 
     @app.route('/api/assignments/plans', methods=['GET', 'POST', 'DELETE'])
     @account_only
@@ -36,12 +49,18 @@ def register_assignment_action_routes(app, storage, account_only, actions):
                 if not isinstance(raw.get('id'), str) or not re.fullmatch('[0-9a-f]{64}', raw['id']):
                     raise ValueError('安排資料無效。')
                 return {'ok': storage.cancel_assignment_plan(username, raw['id'])}
-            if not re.fullmatch('[0-9a-f]{32}', str(raw.get('request_id', ''))) or type(raw.get('google', False)) is not bool:
+            line_only = raw.get('line_only', False)
+            semester = raw.get('semester') if line_only else None
+            if (not re.fullmatch('[0-9a-f]{32}', str(raw.get('request_id', '')))
+                    or type(raw.get('google', False)) is not bool or type(line_only) is not bool
+                    or (semester is not None and (not isinstance(semester, str) or len(semester) > 16))):
                 raise ValueError('安排資料無效。')
             if not storage.consume_security_limit(f'assignment-plan:{username}', 30, 600):
                 return {'ok': False, 'error': '操作過於頻繁，請稍後再試。'}, 429
             return actions.schedule(username, raw.get('uid'), raw.get('start_ts'),
-                request_id=raw['request_id'], google=raw.get('google', False))
+                request_id=('web-line:' if line_only else '') + raw['request_id'],
+                google=raw.get('google', False) and not line_only,
+                line_only=line_only, semester=semester)
         except ValueError as error:
             return {'ok': False, 'error': str(error)}, 400
 

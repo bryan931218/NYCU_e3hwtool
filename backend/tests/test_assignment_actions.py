@@ -138,6 +138,36 @@ class AssignmentActionTests(unittest.TestCase):
             self.assertEqual(send.call_count, 1)
             self.assertEqual(send.call_args.args[1]['kind'], 'scheduled')
 
+    def test_website_line_reminder_requires_line_and_dispatches_only_there(self):
+        item = self.item('HW1', days=3, semester_key='114-2', course_title='1142.Test')
+        result = self.result(item)
+        result['courses'][0].update(semester_key='114-2', title='1142.Test')
+        self.storage.save_user_cache('student', {'result': result, 'ts': self.now})
+        key = assignment_hash(item, self.storage.assignment_uid)
+        page = f'/assignments/plan?uid={key}&line=1&semester=114-2'
+        raw = {'uid': key, 'line_only': True, 'semester': '114-2', 'start_ts': self.now + 3600, 'request_id': 'd'*32}
+        dashboard = self.client.get('/').get_data(as_text=True)
+        self.assertIn('data-assignment-line-reminder', dashboard)
+        self.assertIn(page.replace('&', '&amp;'), dashboard)
+        self.storage.save_notification_preferences('student', validate_preferences({'browser_enabled': True}))
+        self.assertIn('綁定 LINE', self.client.get(page).get_data(as_text=True))
+        self.assertEqual(self.client.post('/api/assignments/plans', json=raw).status_code, 400)
+        code = self.storage.create_line_link_code('student')
+        self.assertTrue(self.storage.consume_line_link_code(code, 'U'+'a'*32))
+        self.storage.save_notification_preferences('student', validate_preferences({'browser_enabled': True, 'line_enabled': True}))
+        page_response = self.client.get(page)
+        self.assertEqual(page_response.status_code, 200)
+        self.assertIn('設定 LINE 提醒', page_response.get_data(as_text=True))
+        response = self.client.post('/api/assignments/plans', json=raw)
+        self.assertEqual(response.status_code, 200, response.json)
+        with patch.object(self.service, 'deliver') as send:
+            self.service.dispatch(now=self.now+3601)
+            send.assert_called_once()
+            job, payload = send.call_args.args[:2]
+            self.assertEqual(job['channel'], 'line')
+            self.assertEqual(payload['assignment_url'], item['url'])
+            self.assertEqual(payload['url'], page)
+
     def test_line_postback_rejects_forgery_and_other_binding_and_replay_is_idempotent(self):
         item, key = self.seed()
         target = 'U'+'a'*32

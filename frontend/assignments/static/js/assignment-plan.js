@@ -5,10 +5,17 @@ const form = document.getElementById('assignmentPlanForm');
 if (form) {
   const start = document.getElementById('planStart');
   const status = document.getElementById('planMessage');
+  const google = document.getElementById('planGoogle');
+  const button = form.querySelector('[type="submit"]');
+  const submitLabel = button.textContent;
   const local = timestamp => new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit',
     day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).format(new Date(timestamp)).replace(' ', 'T');
-  start.value = local(Date.now()+3600000);
-  start.min = local(Date.now()+60000);
+  const now = Date.now();
+  const minimum = Math.ceil((now + 30000) / 60000) * 60000;
+  const maximum = Math.min(now + 370 * 86400000, config.due_ts ? config.due_ts * 1000 - 1 : Infinity);
+  start.min = local(minimum);
+  start.max = local(maximum);
+  start.value = local(Math.min(now + 3600000, maximum));
   const api = async (method, body) => {
     const response = await fetch('/api/assignments/plans', {method, credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
       signal: AbortSignal.timeout(60000), ...(body ? {body: JSON.stringify(body)} : {})});
@@ -18,6 +25,10 @@ if (form) {
     return data;
   };
   const show = (text, error = false) => {status.textContent = text; status.dataset.error = String(error);};
+  if (!button.disabled && maximum < minimum) {
+    start.disabled = button.disabled = true;
+    show('作業即將截止，已無可選的提醒時間。', true);
+  }
   const load = async () => {
     const data = await api('GET');
     const list = document.getElementById('assignmentPlans');
@@ -37,14 +48,16 @@ if (form) {
     }
   };
   form.addEventListener('submit', async event => {
-    event.preventDefault(); const button = form.querySelector('[type="submit"]'); button.disabled = true;
+    event.preventDefault();
+    if (button.disabled) return;
+    button.disabled = true;
     try {
       const data = await api('POST', {...config, start_ts: Math.floor(new Date(`${start.value}:00+08:00`).getTime()/1000),
-        google: document.getElementById('planGoogle').checked});
+        google: !!google?.checked});
       show(data.message, !!data.calendar_error);
-      button.textContent = data.calendar_error ? '重試日曆同步' : '安排提醒';
-      start.disabled = document.getElementById('planGoogle').disabled = !!data.calendar_error;
-      if (!data.calendar_error && !config.google_linked) document.getElementById('planGoogle').disabled = true;
+      button.textContent = data.calendar_error ? '重試日曆同步' : submitLabel;
+      start.disabled = !!data.calendar_error;
+      if (google) google.disabled = !!data.calendar_error || !config.google_linked;
       if (!data.calendar_error) config.request_id = crypto.randomUUID().replaceAll('-', '');
       await load();
     } catch (error) {show(error.message, true);}

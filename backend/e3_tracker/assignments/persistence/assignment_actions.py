@@ -2,6 +2,7 @@
 
 import json
 import time
+from urllib.parse import urlencode
 from sqlalchemy import Column, Integer, String, Table, Text, delete, insert, select, update
 from e3_tracker.platform.persistence.metadata import metadata
 from e3_tracker.platform.persistence.core_schema import users_table
@@ -117,7 +118,8 @@ class AssignmentActionStorage:
             targets.extend(('browser', key) for key in conn.execute(select(push_subscriptions.c.endpoint_hash).where(push_subscriptions.c.user_id == uid)).scalars())
         return prefs, targets
 
-    def schedule_assignment_plan(self, username, key, item, item_hash, start, *, line_job=None, line_target_hash=None):
+    def schedule_assignment_plan(self, username, key, item, item_hash, start, *, line_job=None, line_target_hash=None,
+                                 line_only=False, semester=None):
         with self._lock, self._engine.begin() as conn:
             uid = self._announcement_user(conn, username, write=True)
             if not uid:
@@ -136,6 +138,10 @@ class AssignmentActionStorage:
                 if old['state'] == 'cancelled':
                     raise ValueError('這項提醒已取消，請重新安排。')
                 return {**self._action_payload(work_plans, uid, key, old['payload']), 'duplicate': True}
+            if line_only:
+                targets = [target for target in targets if target[0] == 'line']
+                if not targets:
+                    raise ValueError('請先在通知設定綁定 LINE 並啟用 LINE 通知。')
             if not targets:
                 raise ValueError('請先在通知設定啟用 LINE 或瀏覽器通知。')
             plan = {'uid_hash': item_hash, 'title': item['title'], 'course_title': item.get('course_title', ''),
@@ -143,6 +149,12 @@ class AssignmentActionStorage:
             self._write_action(conn, work_plans, uid, key, plan)
             payload = {**notification_payload(item, 'due'), 'title': 'E3｜你安排的作業提醒', 'kind': 'scheduled',
                        'uid_hash': item_hash, 'due_ts': item.get('due_ts'), 'plan_id': key, 'url': f'/assignments/plan?uid={item_hash}'}
+            if semester:
+                payload['semester'] = semester
+            if line_only:
+                payload['url'] += '&line=1'
+                if semester:
+                    payload['url'] += '&' + urlencode({'semester': semester})
             self._queue_notification(conn, uid, f'plan:{key}', targets, payload, start, min(start+3600, item.get('due_ts') or start+3600))
             return plan
 

@@ -501,6 +501,9 @@ html[data-theme="dark"] .grade-pill {
   font-size: 13px;
   font-weight: 700;
 }
+.assignment-row-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 10px; }
+.assignment-line-reminder { display: inline-flex; align-items: center; min-height: 32px; color: var(--primary); font-size: 12px; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
+.assignment-line-reminder:hover { color: var(--fg); }
 .tc-left {
   display: flex;
   align-items: center;

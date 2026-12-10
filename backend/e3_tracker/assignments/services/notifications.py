@@ -268,7 +268,7 @@ class NotificationService:
                     selector = semester_assignments if payload.get('kind') == 'graded' else active_assignments
                     items = selector(
                         result,
-                        current_semester_key(),
+                        (payload.get('semester') if payload['kind'] == 'scheduled' else None) or current_semester_key(),
                         self.storage.assignment_uid,
                         self.storage.load_user_preferences(username).get(
                             "ignored_assignment_uids", []

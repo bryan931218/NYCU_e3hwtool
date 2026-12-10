@@ -29,10 +29,10 @@ class AssignmentActions:
         return active_assignments(self.result(username), semester or current_semester_key(), self.storage.assignment_uid,
             self.storage.load_user_preferences(username).get('ignored_assignment_uids', []))
 
-    def item(self, username, key):
+    def item(self, username, key, *, semester=None):
         if not isinstance(key, str) or not re.fullmatch('[0-9a-f]{64}', key):
             raise ValueError('作業資料無效。')
-        item = self.items(username).get(key)
+        item = self.items(username, semester).get(key)
         if not item or (item.get('due_ts') and item['due_ts'] <= time.time()):
             raise ValueError('作業已完成、忽略或截止，無法安排提醒。')
         return item
@@ -88,20 +88,25 @@ class AssignmentActions:
             return '請確認 Google 日曆已連結，或稍後重試同步。'
         return ''
 
-    def schedule(self, username, key, start, *, request_id, google=False, line_job=None, line_target_hash=None):
-        item = self.item(username, key)
+    def schedule(self, username, key, start, *, request_id, google=False, line_job=None, line_target_hash=None,
+                 line_only=False, semester=None):
+        if line_only and not self.notifications.line_ready:
+            raise ValueError('LINE 通知目前無法使用，請稍後再試。')
+        item = self.item(username, key, semester=semester)
         validate_future_time(start)
         if item.get('due_ts') and start >= item['due_ts']:
             raise ValueError('提醒時間必須在截止時間之前。')
         plan_id = digest(f'{key}:{request_id}')
         plan = self.storage.schedule_assignment_plan(username, plan_id, item, key, start,
-                                                     line_job=line_job, line_target_hash=line_target_hash)
+                                                     line_job=line_job, line_target_hash=line_target_hash,
+                                                     line_only=line_only, semester=semester)
         if plan.get('duplicate') and plan['start_ts'] != start:
             raise ValueError('這次安排已提交，請重新開啟頁面。')
         error = self.sync_calendar(username, item, plan={**plan, 'id': plan_id}) if google else ''
         if google and not error:
             self.storage.mark_plan_calendar_synced(username, plan_id)
-        return {'ok': True, 'id': plan_id, 'calendar_error': error, 'message': '提醒已安排。' + ('Google 日曆同步失敗，可重新嘗試同步。' if error else '')}
+        message = 'LINE 提醒已設定。' if line_only else '提醒已安排。'
+        return {'ok': True, 'id': plan_id, 'calendar_error': error, 'message': message + ('Google 日曆同步失敗，可重新嘗試同步。' if error else '')}
 
     def action_data(self, job, action='tonight', *, expires=None, start=None, minutes=None):
         expires = int(time.time()+7*86400) if expires is None else expires
@@ -149,7 +154,8 @@ class AssignmentActions:
                 raise ValueError('找不到這筆提醒，請回網站查看已安排的提醒。')
             self.storage.cancel_assignment_plan(username, plan_id)
             return {'type': 'text', 'text': '這筆提醒已取消。'}
-        item = self.item(username, key)
+        semester = delivery[2].get('semester')
+        item = self.item(username, key, semester=semester)
         from e3_tracker.assignments.domain.notifications import notification_time, notification_text
         link = safe_assignment_url(item.get('url'))
         suffix = f'\n\n開啟作業\n{link}' if link else '\n\n作業列表\n' + self.notifications.home_url
@@ -172,7 +178,8 @@ class AssignmentActions:
         else:
             if not self.storage.consume_security_limit(f'assignment-plan:{username}', 30, 600):
                 raise ValueError('操作過於頻繁，請稍後再試。')
-            self.schedule(username, key, start, request_id=request_id, line_job=job)
+            self.schedule(username, key, start, request_id=request_id, line_job=job,
+                          line_only=bool(semester), semester=semester)
             text = f"{notification_text(item['title'], 160)}\n已設定 {notification_time(start)}（台灣時間）提醒你。"
         response = {'type': 'text', 'text': text + suffix}
         choices = []

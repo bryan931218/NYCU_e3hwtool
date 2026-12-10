@@ -59,6 +59,7 @@ export function calendarAssignments(rows) {
       deadline,
       dueTs: deadline ? Number(row.dataset.dueTs) : Infinity,
       url: row.querySelector("[data-e3-assignment]")?.getAttribute("href") || "",
+      lineReminderUrl: row.querySelector("[data-assignment-line-reminder]")?.getAttribute("href") || "",
       row,
     };
   }).sort((a, b) => a.dueTs - b.dueTs || titleCollator.compare(a.title, b.title));
@@ -258,6 +259,11 @@ export function register(ctx) {
       const time = element("time", "calendar-task-time", item.deadline?.time || "無截止日期");
       if (item.deadline) time.dateTime = item.deadline.iso;
       const actions = element("div", "calendar-task-actions");
+      if (!ctx.IS_READONLY_VIEW && item.lineReminderUrl) {
+        const reminder = element("a", "assignment-line-reminder", "設定 LINE 提醒");
+        reminder.href = item.lineReminderUrl;
+        actions.append(reminder);
+      }
       if (!ctx.IS_READONLY_VIEW && item.status !== "exam") {
         actions.append(action("pencil", "修改繳交期限", "data-edit-due", item.uid));
         if (item.uid.startsWith("custom|")) {

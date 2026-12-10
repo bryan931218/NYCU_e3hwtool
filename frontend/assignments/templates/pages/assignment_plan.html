@@ -4,7 +4,7 @@
 {% include 'shared/components/security.html' %}
 {% include 'shared/components/page-transitions.html' %}
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>設定提醒時間 | E3作業追蹤系統</title>
+<title>{{ '設定 LINE 提醒' if plan_config.line_only else '設定提醒時間' }} | E3作業追蹤系統</title>
 {% include 'shared/components/e3-page-head.html' %}
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/notifications.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/assignment-actions.css') }}">
@@ -14,15 +14,16 @@
 <body class="notification-page e3-page">
 {% from 'shared/components/e3-page-header.html' import page_header with context %}
 <main class="notification-shell page-shell page-shell-narrow">
-{% call page_header('設定提醒時間', url_for('index')) %}
+{% call page_header('設定 LINE 提醒' if plan_config.line_only else '設定提醒時間', url_for('index')) %}
 <a class="btn" href="{{ url_for('notification_settings_page') }}">通知設定</a>
 {% endcall %}
 {% if item %}
 <section class="plan-subject"><p>{{ item.course_title }}</p><h2>{{ item.title }}</h2><p>截止：{{ item.due_at or '未設定' }}</p></section>
 <form id="assignmentPlanForm" class="plan-form">
-<label for="planStart">提醒時間</label><input type="datetime-local" id="planStart" title="台灣時間（UTC+8）" required>
-<label class="plan-calendar"><input type="checkbox" id="planGoogle" {% if not plan_config.google_linked %}disabled{% endif %}>同步到 Google 日曆{% if not plan_config.google_linked %}<a href="{{ url_for('google_authorize') }}">連結</a>{% endif %}</label>
-<div class="plan-submit"><button type="submit" class="save-button">安排提醒</button><p id="planMessage" role="status" aria-live="polite"></p></div>
+<label for="planStart">提醒時間（台灣時間）</label><input type="datetime-local" id="planStart" required{% if line_error %} disabled{% endif %}>
+{% if not plan_config.line_only %}<label class="plan-calendar"><input type="checkbox" id="planGoogle" {% if not plan_config.google_linked %}disabled{% endif %}>同步到 Google 日曆{% if not plan_config.google_linked %}<a href="{{ url_for('google_authorize') }}">連結</a>{% endif %}</label>{% endif %}
+{% if line_error %}<p>{{ line_error }}</p>{% endif %}
+<div class="plan-submit"><button type="submit" class="save-button"{% if line_error %} disabled{% endif %}>{{ '設定 LINE 提醒' if plan_config.line_only else '安排提醒' }}</button><p id="planMessage" role="status" aria-live="polite"></p></div>
 </form>
 <section><h2>已安排</h2><div id="assignmentPlans" class="plan-list"></div></section>
 {% else %}<p role="alert">{{ error }}</p>{% endif %}
