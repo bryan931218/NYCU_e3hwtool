@@ -6,7 +6,7 @@ import hmac
 import json
 import re
 from functools import wraps
-from flask import request, render_template, send_from_directory
+from flask import request, render_template, send_from_directory, url_for
 from e3_tracker.platform.paths import FRONTEND_ROOT
 from e3_tracker.platform.guest_privacy import is_guest_identity
 from e3_tracker.assignments.domain.notification_activity import (
@@ -66,7 +66,15 @@ def register_notification_routes(app, storage, current_user, login_required, ser
             storage.record_assignment_usage(username, "usage_notification_settings")
         except Exception:
             app.logger.warning("Assignment usage aggregate unavailable")
-        return render_template("assignments/settings/notifications.html", notification_config=status(username))
+        plan_uid = request.args.get("plan_uid", "")
+        plan_semester = request.args.get("plan_semester")
+        plan_return_url = None
+        if re.fullmatch(r"[0-9a-f]{64}", plan_uid) and (
+            plan_semester is None or re.fullmatch(r"(?:[0-9]{2,4}-(?:1|2|summer)|other)", plan_semester)
+        ):
+            plan_return_url = url_for("assignment_plan_page", uid=plan_uid, line=1, semester=plan_semester)
+        return render_template("assignments/settings/notifications.html", notification_config=status(username),
+                               plan_return_url=plan_return_url)
 
     @app.route("/api/notifications/settings", methods=["GET", "POST"])
     @account_only

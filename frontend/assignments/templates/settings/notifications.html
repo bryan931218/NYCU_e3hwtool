@@ -42,7 +42,7 @@
                 <div class="channel-actions"><button class="outline-button" id="enableBrowser" type="button">啟用此裝置</button><button class="outline-button" id="testBrowser" type="button" disabled>測試推播</button><button class="text-button" id="disableBrowser" type="button" hidden>移除此裝置</button></div>
                 <p id="browserDiagnostic" class="browser-diagnostic" role="status" aria-live="polite" hidden></p>
             </div>
-            <div class="channel-row">
+            <div class="channel-row" id="lineNotifications" tabindex="-1">
                 <label class="setting-row"><span><strong>LINE</strong><small id="lineStatus">讀取中…</small></span><input type="checkbox" role="switch" id="notifyLine" name="line_enabled"></label>
                 <label class="setting-row"><span><strong>系統公告</strong><small>透過 LINE 接收本站的新公告</small></span><input type="checkbox" role="switch" id="notifySiteAnnouncement" name="site_announcement"></label>
                 <div class="channel-actions"><button class="outline-button" id="linkLine" type="button">綁定 LINE</button><button class="outline-button" id="testLine" type="button" disabled>測試通知</button><button class="text-button" id="unlinkLine" type="button" hidden>解除綁定</button></div>
@@ -54,7 +54,11 @@
             </div>
         </section>
         <p class="sync-note" id="syncNote" role="status" aria-live="polite" hidden></p>
-        <footer class="settings-footer"><button class="save-button" type="submit" id="saveNotifications">儲存設定</button><p id="notificationMessage" role="status" aria-live="polite"></p></footer>
+        <footer class="settings-footer">
+            <button class="save-button" type="submit" id="saveNotifications">儲存設定</button>
+            {% if plan_return_url %}<a class="outline-button" href="{{ plan_return_url }}">返回作業提醒</a>{% endif %}
+            <p id="notificationMessage" role="status" aria-live="polite"></p>
+        </footer>
     </form>
 </main>
 </body>

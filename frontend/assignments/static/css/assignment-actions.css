@@ -1,13 +1,45 @@
-.plan-subject p { margin: 0 0 8px; color: var(--muted); overflow-wrap: anywhere; }
-.plan-subject h2 { font-size: 20px; line-height: 1.5; overflow-wrap: anywhere; }
-.plan-form { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 18px; align-items: center; padding: 28px 0; }
-.plan-form > input, .plan-form > select { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; color: var(--fg); background: var(--card); color-scheme: dark; }
-[data-theme="light"] .plan-form > input, [data-theme="light"] .plan-form > select { color-scheme: light; }
-.notification-page .plan-calendar, .plan-submit { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.plan-calendar a { color: var(--primary); }
-.plan-submit p { margin: 0; color: var(--primary); }
-.plan-submit p[data-error="true"] { color: var(--err-fg); }
-.plan-list-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.plan-card { min-width: 0; padding: 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+.plan-subject {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  margin-top: 24px;
+  border-color: color-mix(in srgb, var(--ok-fg) 24%, var(--border));
+  background: linear-gradient(105deg, color-mix(in srgb, var(--ok-bg) 72%, var(--card)), var(--card) 75%);
+}
+.plan-subject-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: var(--ok-bg); color: var(--ok-fg); }
+.plan-subject-icon .page-icon { --page-icon: url('/assets/shared/icons/bell.svg'); width: 22px; height: 22px; }
+.plan-subject-title p { margin: 0 0 4px; color: var(--muted); font-size: 13px; }
+.e3-page .plan-subject-title h2 { margin: 0; font-size: clamp(18px, 3vw, 23px); overflow-wrap: anywhere; }
+.plan-due { margin: 0; padding-inline-start: 14px; border-inline-start: 1px solid var(--border); font-size: 13px; }
+.plan-due dt { color: var(--muted); }
+.plan-due dd { margin: 3px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.plan-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; margin-top: 14px; align-items: start; }
+.e3-page .plan-layout h2 { margin: 0 0 14px; font-size: 16px; }
+.plan-editor-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.plan-editor-heading label { margin: 0; }
+.plan-editor-heading > span, .plan-editor > p, .plan-list[data-empty="true"] { color: var(--muted); font-size: 13px; }
+.plan-form { display: grid; gap: 12px; }
+.e3-page .plan-form #planStart { min-height: 46px; background: var(--bg); font-size: 16px; font-variant-numeric: tabular-nums; }
+.plan-calendar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.plan-calendar label { margin: 0; font-size: 13px; }
+.plan-calendar a { font-size: 13px; }
+.e3-page .plan-action { justify-self: start; min-height: 40px; padding-inline: 14px; }
+.plan-arrow { margin-inline-start: 3px; }
+.e3-page .plan-message { margin: 0; color: var(--ok-fg); font-size: 13px; }
+.e3-page .plan-message:not(:empty) { margin-top: 10px; }
+.e3-page .plan-message[data-error="true"], .e3-page .plan-unavailable { color: var(--err-fg); }
+.e3-page .plan-unavailable { margin-top: 24px; }
+.plan-list[data-empty="true"] { padding: 11px 12px; border: 1px dashed var(--border); border-radius: 6px; }
+.plan-list-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.plan-list-row + .plan-list-row { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.plan-list-row time { font-size: 13px; font-variant-numeric: tabular-nums; }
+@media (max-width: 620px) {
+  .plan-layout { grid-template-columns: minmax(0, 1fr); }
+  .plan-subject { grid-template-columns: auto minmax(0, 1fr); }
+  .plan-due { grid-column: 2; padding: 0; border: 0; }
+}
 .deadline-review { margin: 20px 0; padding: 16px 0 16px 16px; border-left: 3px solid var(--primary); }
 .deadline-review h3 { margin: 0 0 12px; font-size: 15px; color: var(--fg); }
 .deadline-review label { display: block; margin: 10px 0; color: var(--muted); font-size: 13px; }
@@ -18,4 +50,3 @@
 .deadline-actions button { min-height: 36px; }
 .deadline-review [role="status"] { font-size: 13px; color: var(--primary); }
 .deadline-review [role="status"][data-error="true"] { color: var(--err-fg); }
-@media (max-width: 480px) { .plan-form { grid-template-columns: minmax(0, 1fr); gap: 10px; } .plan-form > label:not(.plan-calendar) { margin-top: 10px; } .plan-list-row { flex-wrap: wrap; } }

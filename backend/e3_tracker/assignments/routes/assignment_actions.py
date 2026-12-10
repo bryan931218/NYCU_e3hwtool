@@ -21,18 +21,21 @@ def register_assignment_action_routes(app, storage, account_only, actions):
             key = request.args.get('uid', '')
             item = actions.item(username, key, semester=semester)
         except ValueError as error:
-            return render_template('assignments/pages/assignment_plan.html', item=None, error=str(error), plan_config={}), 404
-        line_error = ''
+            return render_template('assignments/pages/assignment_plan.html', item=None, error=str(error),
+                                   plan_config={'line_only': line_only}), 404
+        line_state = ''
         if line_only:
             state = storage.notification_preferences(username)
             if not actions.notifications.line_ready:
-                line_error = 'LINE 通知目前無法使用，請稍後再試。'
-            elif not state['line_linked'] or not state['preferences']['line_enabled']:
-                line_error = '請先在通知設定綁定 LINE 並啟用 LINE 通知。'
+                line_state = 'unavailable'
+            elif not state['line_linked']:
+                line_state = 'unlinked'
+            elif not state['preferences']['line_enabled']:
+                line_state = 'disabled'
         return render_template('assignments/pages/assignment_plan.html', item=item, error='', plan_config={
             'uid': key, 'request_id': secrets.token_hex(16), 'line_only': line_only, 'semester': semester,
             'due_ts': item.get('due_ts'), 'google_linked': not line_only and bool(storage.load_google_tokens(username)),
-        }, line_error=line_error)
+        }, line_state=line_state)
 
     @app.route('/api/assignments/plans', methods=['GET', 'POST', 'DELETE'])
     @account_only

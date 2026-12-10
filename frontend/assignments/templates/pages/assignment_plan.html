@@ -6,25 +6,64 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ '設定 LINE 提醒' if plan_config.line_only else '設定提醒時間' }} | E3作業追蹤系統</title>
 {% include 'shared/components/e3-page-head.html' %}
-<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/notifications.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/assignment-actions.css') }}">
 <script nonce="{{ csp_nonce() }}" type="application/json" id="assignment-plan-config">{{ plan_config|tojson }}</script>
 <script nonce="{{ csp_nonce() }}" type="module" src="{{ url_for('frontend_asset', filename='assignments/js/assignment-plan.js') }}"></script>
 </head>
-<body class="notification-page e3-page">
+<body class="e3-page assignment-plan-page">
 {% from 'shared/components/e3-page-header.html' import page_header with context %}
-<main class="notification-shell page-shell page-shell-narrow">
+<main class="page-shell page-shell-narrow">
+{% set settings_url = url_for('notification_settings_page', plan_uid=plan_config.uid, plan_semester=plan_config.semester, _anchor='lineNotifications') if item and plan_config.line_only else url_for('notification_settings_page') %}
 {% call page_header('設定 LINE 提醒' if plan_config.line_only else '設定提醒時間', url_for('index')) %}
-<a class="btn" href="{{ url_for('notification_settings_page') }}">通知設定</a>
+{% if not line_state %}<a class="btn" href="{{ settings_url }}">通知設定</a>{% endif %}
 {% endcall %}
 {% if item %}
-<section class="plan-subject"><p>{{ item.course_title }}</p><h2>{{ item.title }}</h2><p>截止：{{ item.due_at or '未設定' }}</p></section>
-<form id="assignmentPlanForm" class="plan-form">
-<label for="planStart">提醒時間（台灣時間）</label><input type="datetime-local" id="planStart" required{% if line_error %} disabled{% endif %}>
-{% if not plan_config.line_only %}<label class="plan-calendar"><input type="checkbox" id="planGoogle" {% if not plan_config.google_linked %}disabled{% endif %}>同步到 Google 日曆{% if not plan_config.google_linked %}<a href="{{ url_for('google_authorize') }}">連結</a>{% endif %}</label>{% endif %}
-{% if line_error %}<p>{{ line_error }}</p>{% endif %}
-<div class="plan-submit"><button type="submit" class="save-button"{% if line_error %} disabled{% endif %}>{{ '設定 LINE 提醒' if plan_config.line_only else '安排提醒' }}</button><p id="planMessage" role="status" aria-live="polite"></p></div>
-</form>
-<section><h2>已安排</h2><div id="assignmentPlans" class="plan-list"></div></section>
-{% else %}<p role="alert">{{ error }}</p>{% endif %}
+<section class="plan-card plan-subject" aria-labelledby="planSubjectTitle">
+    <span class="plan-subject-icon" aria-hidden="true"><span class="page-icon"></span></span>
+    <div class="plan-subject-title">
+        <p>{{ item.course_title }}</p>
+        <h2 id="planSubjectTitle">{{ item.title }}</h2>
+    </div>
+    <dl class="plan-due"><dt>作業截止</dt><dd>{{ item.due_at or '未設定' }}</dd></dl>
+</section>
+<div class="plan-layout">
+    <section class="plan-card plan-editor" aria-labelledby="planEditorTitle">
+        {% if line_state %}
+        {% if line_state == 'unlinked' %}
+        <h2 id="planEditorTitle">尚未綁定 LINE</h2>
+        <p>前往通知設定綁定 LINE，啟用 LINE 通知後儲存，再回來安排提醒。</p>
+        {% elif line_state == 'disabled' %}
+        <h2 id="planEditorTitle">LINE 通知尚未啟用</h2>
+        <p>開啟 LINE 通知並儲存後，即可安排提醒。</p>
+        {% else %}
+        <h2 id="planEditorTitle">LINE 通知暫時無法使用</h2>
+        <p>請稍後再試。</p>
+        {% endif %}
+        {% if line_state != 'unavailable' %}
+        <a class="btn primary plan-action" href="{{ settings_url }}">前往通知設定<span class="plan-arrow" aria-hidden="true">→</span></a>
+        {% endif %}
+        {% else %}
+        <div class="plan-editor-heading">
+            <h2 id="planEditorTitle"><label for="planStart">提醒時間</label></h2>
+            <span id="planTimeZone">台灣時間</span>
+        </div>
+        <form id="assignmentPlanForm" class="plan-form">
+            <input type="datetime-local" id="planStart" aria-describedby="planTimeZone" required>
+            {% if not plan_config.line_only %}
+            <div class="plan-calendar">
+                <label><input type="checkbox" id="planGoogle" {% if not plan_config.google_linked %}disabled{% endif %}> 同步到 Google 日曆</label>
+                {% if not plan_config.google_linked %}<a href="{{ url_for('google_authorize') }}">連結</a>{% endif %}
+            </div>
+            {% endif %}
+            <button type="submit" class="btn primary plan-action">{{ '儲存 LINE 提醒' if plan_config.line_only else '安排提醒' }}</button>
+        </form>
+        {% endif %}
+        <p id="planMessage" class="plan-message" role="status" aria-live="polite"></p>
+    </section>
+    <section class="plan-card plan-scheduled" aria-labelledby="planScheduledTitle">
+        <h2 id="planScheduledTitle">已安排的提醒</h2>
+        <div id="assignmentPlans" class="plan-list" data-empty="true">載入中…</div>
+    </section>
+</div>
+{% else %}<p class="plan-card plan-unavailable" role="alert">{{ error }}</p>{% endif %}
 </main></body></html>
