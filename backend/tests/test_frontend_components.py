@@ -4,6 +4,7 @@ import unittest
 
 from bs4 import BeautifulSoup
 from flask import Flask, render_template
+from e3_tracker.assignments.domain.notifications import digest
 from e3_tracker.platform.assets import configure_frontend
 
 
@@ -11,6 +12,7 @@ class FrontendComponentTests(unittest.TestCase):
     def render(self, *, grade_text=None, extra_courses=(), submitted_count=5, participant_count=10, surname='', guest_mode=False, overdue=True, completed=False, readonly=False, google_ready=False, google_linked=False, excel_data='', admin=False, view_mode='due'):
         app = Flask(__name__)
         configure_frontend(app)
+        app.add_template_filter(digest, 'assignment_plan_key')
         app.secret_key = 'component-test'
         app.jinja_env.globals['url_for'] = lambda endpoint, **kwargs: '/' + endpoint
         item = {
@@ -32,6 +34,14 @@ class FrontendComponentTests(unittest.TestCase):
                                    google_linked=google_linked, excel_data=excel_data, now_ts=200,
                                    last_updated_label='2026-09-26 13:31', stats={'online': 3, 'total': 3286})
         return BeautifulSoup(html, 'html.parser'), uid
+
+    def test_line_reminder_entry_in_both_assignment_views(self):
+        for view, selector in [('due', '#viewDue'), ('course', '#viewCourse')]:
+            for options, expected in [({}, 1), ({'guest_mode': True}, 0),
+                                      ({'readonly': True}, 0), ({'completed': True}, 0), ({'grade_text': '95'}, 0)]:
+                with self.subTest(view=view, options=options):
+                    page, _ = self.render(view_mode=view, overdue=False, **options)
+                    self.assertEqual(len(page.select(f'{selector} [data-assignment-line-reminder]')), expected)
 
     def test_more_operations_groups_download_calendar_and_extension_with_explicit_disconnect(self):
         page, _uid = self.render(google_ready=True, google_linked=True, excel_data='cHJldmlldw==', admin=True)
