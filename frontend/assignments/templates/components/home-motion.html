@@ -1,169 +1,170 @@
-{# The three illustrations share a drafting grid and the same light source. #}
-<svg class="motion-art" viewBox="0 0 640 460" fill="none" aria-hidden="true" focusable="false"
-     stroke-linecap="round" stroke-linejoin="round">
+{# All motion is applied to groups in the artwork's coordinate system. #}
+<svg class="motion-art" viewBox="0 0 660 480" fill="none" stroke="#121a25" stroke-width="4"
+     aria-hidden="true" focusable="false" stroke-linecap="round" stroke-linejoin="round">
     <defs>
-        <linearGradient id="paper" x2=".8" y2="1">
-            <stop stop-color="#fcffff"/><stop offset=".5" stop-color="#d4f3ef"/><stop offset="1" stop-color="#91cdc9"/>
-        </linearGradient>
-        <linearGradient id="edge" x2="1" y2=".1">
-            <stop stop-color="#b1ffe7"/><stop offset=".42" stop-color="#3f988f"/>
-            <stop offset=".54" stop-color="#216568"/><stop offset="1" stop-color="#73cbc5"/>
-        </linearGradient>
-        <linearGradient id="glass" x2=".95" y2=".3">
-            <stop stop-color="#156665" stop-opacity=".65"/><stop offset=".46" stop-color="#1f565d" stop-opacity=".85"/>
-            <stop offset="1" stop-color="#102f3c" stop-opacity=".95"/>
-        </linearGradient>
-        <linearGradient id="rim" x2=".5" y2="1">
-            <stop stop-color="#c8fff2"/><stop offset=".52" stop-color="#65f4ca"/><stop offset="1" stop-color="#1bcda6"/>
-        </linearGradient>
-        <linearGradient id="dark-rim" x2="0" y2="1">
-            <stop stop-color="#51ccba"/><stop offset=".14" stop-color="#1d525c"/><stop offset=".75" stop-color="#163b47"/><stop offset="1" stop-color="#33897e"/>
-        </linearGradient>
-        <radialGradient id="dial" cx=".2" cy=".2" r="1">
-            <stop stop-color="#275158"/><stop offset=".8" stop-color="#0f2833"/><stop offset="1" stop-color="#143d42"/>
-        </radialGradient>
-        <radialGradient id="pool">
-            <stop stop-color="#32cdb2" stop-opacity=".23"/><stop offset="1" stop-color="#32cdb2" stop-opacity="0"/>
-        </radialGradient>
-        <radialGradient id="fade">
-            <stop offset=".52" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
-        </radialGradient>
-        <pattern id="grid" width="80" height="42" patternUnits="userSpaceOnUse">
-            <path d="M0 0L80 42M80 0L0 42" stroke="currentColor" stroke-width=".7" opacity=".26"/>
-            <circle cx="40" cy="21" r="1.25" fill="currentColor" opacity=".6"/>
+        <pattern id="dots" width="6" height="6" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="1.2" fill="#172437" stroke="none"/>
         </pattern>
-        <mask id="horizon"><ellipse cx="320" cy="245" rx="327" ry="221" fill="url(#fade)"/></mask>
-        <g id="cross" stroke="currentColor"><path d="M-5 0H5M0-5V5"/></g>
-        <g id="card">
-            <rect width="244" height="241" rx="14" fill="url(#glass)" stroke="#62efce" stroke-width="1.7"/>
-            <rect x="10" y="10" width="224" height="221" rx="9" stroke="#91fff0" opacity=".28"/>
-            <path d="M28 205H95M28 215H60M222 29V86" stroke="#8cffe0" stroke-width="3" opacity=".55"/>
+        <path id="flash" fill="#ffbd53" stroke="none" d="M0-24Q3-3 20 0Q3 2 0 24Q-3 2-20 0Q-3-3 0-24"/>
+        <g id="peek">
+            <path fill="#151923" stroke="#fff6de" stroke-width="3.5" d="M-65 67Q-80 44-60 1L-57-46Q-56-56-47-50L-14-29Q0-32 18-28L49-51Q57-56 58-47L61 0Q75 36 62 67Z"/>
+            <g class="eyes">
+                <ellipse cx="-16" cy="7" rx="14" ry="19" fill="#fff5d9" stroke="none"/>
+                <ellipse cx="17" cy="7" rx="14" ry="19" fill="#fff5d9" stroke="none"/>
+                <g class="pupils" fill="#101822" stroke="none">
+                    <ellipse cx="-12" cy="4" rx="6.5" ry="11"/><ellipse cx="21" cy="4" rx="6.5" ry="11"/>
+                </g>
+            </g>
+            <path d="M-48 13L-77 7M-47 23L-76 26M48 13L77 7M47 23L76 26" stroke="#fff8e5" stroke-width="2.5"/>
         </g>
-        <g id="row">
-            <rect width="26" height="26" rx="5" fill="#12585b"/>
-            <path d="M7 13L12 18L20 8" stroke="#91ffe1" stroke-width="3.5"/>
-            <path d="M42 7H154" stroke="#38757b" stroke-width="7"/>
-            <path d="M42 21H116" stroke="#72a9a9" stroke-width="5"/>
+        <g id="paw">
+            <path fill="#151923" stroke="#fff7df" stroke-width="3" d="M-20 4C-21-18 20-19 20 4V15C20 35-20 36-20 15Z"/>
+            <path d="M-6 16V24M5 16V24" stroke="#fff7df" stroke-width="2"/>
         </g>
-        <g id="binding">
-            <circle r="8" fill="#102d37"/>
-            <path d="M0 0C0-45 28-43 27-15" stroke="#0f3541" stroke-width="10"/>
-            <path d="M-2-1C-2-43 25-41 25-16" stroke="url(#rim)" stroke-width="5"/>
+        <g id="paperclip">
+            <path d="M0-12V31C0 52 32 52 32 31V-24C32-39 11-39 11-24V28C11 35 21 35 21 28V-11" stroke="#15202c" stroke-width="10"/>
+            <path d="M0-12V31C0 52 32 52 32 31V-24C32-39 11-39 11-24V28C11 35 21 35 21 28V-11" stroke="#ffba48" stroke-width="5"/>
         </g>
-        <g id="hour-marks" stroke="#91cec7" stroke-width="2">
-            <path d="M0-137V-122" stroke-width="4" stroke="#eafffe"/>
-            {% for i in range(1,5) %}
-            <path d="M0-137V-131" transform="rotate({{ i*6 }})"/>
-            {% endfor %}
+        <g id="plane">
+            <path fill="#fffae8" d="M-89-35L96-30L-29 43L-37-4Z"/>
+            <path fill="#8da5f9" d="M-37-4L96-30L-29 43Z"/>
+            <path fill="#394582" d="M-29 43L-17 8L96-30Z"/>
+            <path fill="#faf5e3" d="M-17 8L96-30L39 46Z"/>
+            <path d="M-6 10L79-22L35 41Z" stroke="none" fill="url(#dots)" opacity=".35"/>
+            <path d="M-57-29L-36-17M-45-29L-27-19" stroke="#eb6d47" stroke-width="4"/>
+        </g>
+        <g id="pencil">
+            <path d="M0 0L49-18H274Q286-18 286-5V5Q286 18 274 18H49Z" fill="#ffbd51"/>
+            <path stroke="none" fill="#ec763b" d="M50 5H252V16H50Z"/>
+            <path d="M53-8H232" stroke="#fff3ad" stroke-width="5"/>
+            <path fill="#fff5da" d="M0 0L49-18L55-6L49 3L56 12L49 18Z"/>
+            <path fill="#18232f" d="M0 0L17-6L21 6Z"/>
+            <path fill="#ff805c" d="M252-18H274Q286-18 286-5V5Q286 18 274 18H252Z"/>
+            <rect x="228" y="-20" width="27" height="40" rx="4" fill="#c5d4ea"/>
+            <path d="M236-17V17M244-17V17" stroke-width="2.5"/>
+        </g>
+        <g id="clock">
+            <path d="M-44 48L-55 71M44 48L55 71" stroke="#fff5dc" stroke-width="13"/>
+            <path d="M-44 48L-55 71M44 48L55 71M0-57V-83M-9-83H9" stroke-width="7"/>
+            <path fill="#ffbb47" d="M-86-37C-97-77-60-103-27-79ZM86-37C97-77 60-103 27-79Z"/>
+            <circle cy="5" r="69" fill="#e75c36"/>
+            <circle r="69" fill="#ff8a58"/>
+            <circle r="55" fill="#fff6e0"/>
+            <path d="M0-47V-40M47 0H40M0 47V40M-47 0H-40M0 0L-22-16" stroke-width="6"/>
+            <path class="minute" d="M0 0V-37" stroke-width="5"/>
+            <circle r="5" fill="#ff7248"/>
         </g>
     </defs>
 
-    <g mask="url(#horizon)">
-        <path d="M0 0H640V460H0Z" fill="url(#grid)"/>
-        <path d="M0 378L640 42M0 42L640 378M320 0V460" stroke="currentColor" stroke-dasharray="3 6" opacity=".7"/>
-    </g>
-    <ellipse cx="327" cy="342" rx="252" ry="102" fill="url(#pool)"/>
-    <g opacity=".8">
-        <use href="#cross" x="80" y="126"/><use href="#cross" x="560" y="294"/>
-        <use href="#cross" x="160" y="378"/><use href="#cross" x="520" y="105"/>
-    </g>
-
-    <g class="scene scene-tasks">
-        <g stroke="currentColor" stroke-dasharray="2 5">
-            <path d="M96 141V317M542 133V314M313 18V193M325 263V438"/>
+    <g data-story="delivery">
+        <g class="wind">
+            <path d="M64 179C120 65 343 80 317 144C298 193 180 109 425 71" stroke="currentColor" stroke-width="2.7" stroke-dasharray="8 11"/>
         </g>
-        <g transform="matrix(.94 -.50 .90 .48 96 280)">
-            <use href="#card" y="6" opacity=".5"/>
-            <use href="#card"/>
+        <g transform="translate(510 80) rotate(-8) scale(.84)">
+            <g class="fly"><use href="#plane"/></g>
         </g>
-        <g class="middle-page">
-            <g transform="matrix(.94 -.50 .90 .48 96 231)">
-                <use href="#card" y="6" opacity=".75"/>
-                <use href="#card"/>
-            </g>
-        </g>
-        <g class="top-page">
-            <g transform="matrix(.94 -.50 .90 .48 96 182)">
-                <rect x="-6" y="6" width="244" height="241" rx="14" fill="url(#edge)" stroke="#90edd9"/>
-                <rect width="244" height="241" rx="14" fill="url(#paper)" stroke="white" stroke-width="2"/>
-                <g transform="translate(25 24)">
-                    <path d="M0 0H23V6H7V11H21V17H7V23H23V29H0ZM28 0H49V29H28V23H42V17H31V11H42V6H28Z" fill="#12545b"/>
-                    <path d="M144 6H193M166 19H193" stroke="#4e8689" stroke-width="5"/>
-                    <path d="M0 45H194" stroke="#85b5b7" stroke-width="1.5"/>
-                    <use href="#row" y="63"/>
-                    <use href="#row" y="112"/>
-                    <rect x="0" y="161" width="26" height="26" rx="5" stroke="#32696d" stroke-width="3"/>
-                    <path class="last-check" d="M6 174L12 180L21 168" stroke="#106455" stroke-width="4"/>
-                    <path d="M42 168H126" stroke="#38757b" stroke-width="7"/>
-                    <path d="M42 182H96" stroke="#72a9a9" stroke-width="5"/>
+        <g transform="rotate(-7 326 295)">
+            <path d="M128 371Q112 376 86 223Q82 196 106 193L221 184Q238 182 250 196L269 217H465Q484 217 489 237L520 404H157Z" fill="#398f84"/>
+            <g transform="translate(305 137) rotate(15 90 80)">
+                <g class="file-sheet">
+                    <path d="M0 0H144L184 39V198H0Z" fill="#fff8e5"/>
+                    <path d="M144 0V39H184" fill="#bbbee9"/>
+                    <path d="M20 28H93M20 43H65M21 103H125" stroke-width="7"/>
+                    <path d="M20 71H145M20 85H138" stroke-width="4" opacity=".6"/>
+                    <path class="red-check" pathLength="1" d="M98 38l16 15 33-42" stroke="#ed603e" stroke-width="10"/>
                 </g>
             </g>
-        </g>
-        <g transform="translate(473 278) skewY(-14) scale(.91 1)">
-            <g class="approval">
-                <circle cx="9" cy="6" r="57" fill="#14645c" stroke="#5dc8ad" stroke-width="2"/>
-                <circle r="57" fill="url(#rim)" stroke="#d4fff2" stroke-width="2"/>
-                <circle r="48" stroke="#19836f" opacity=".48"/>
-                <path class="approval-mark" d="M-24 0L-7 17L24-15" stroke="#093d3a" stroke-width="10"/>
+            <g transform="translate(225 217)">
+                <g class="lookout"><use href="#peek"/></g>
+            </g>
+            <g class="folder-lid">
+                <path d="M151 245H286L314 227H526Q546 227 540 252L507 402Q504 423 482 423H126Q106 423 111 402L134 261Q136 245 151 245Z" fill="#32ac98"/>
+                <path d="M146 239H286L314 219H526Q546 219 540 244L505 396Q501 414 482 414H125Q105 414 109 394L130 257Q133 239 146 239Z" fill="#80e4c3"/>
+                <path d="M117 394L149 273L166 277L148 385L491 385L486 407H119Z" stroke="none" fill="url(#dots)" opacity=".26"/>
+                <path d="M148 256H286L316 236H512" stroke="#d6ffde" stroke-width="4"/>
+                <g transform="translate(176 289) skewX(-10)">
+                    <rect width="136" height="75" rx="8" fill="#fff8e7"/>
+                    <path d="M18 23H75M18 38H111M18 52H90" stroke-width="5"/>
+                </g>
+                <g transform="translate(432 325) rotate(10)">
+                    <circle r="47" fill="#ffbf51"/>
+                    <circle r="39" stroke-width="2" stroke-dasharray="4 5"/>
+                    <path d="M-20-1L-6 14L20-16" stroke-width="8"/>
+                </g>
+                <use href="#paw" x="185" y="242"/><use href="#paw" x="268" y="242"/>
             </g>
         </g>
+        <g transform="translate(564 337) rotate(27)"><g class="drift"><use href="#paperclip"/></g></g>
+        <use href="#flash" x="107" y="134"/><use href="#flash" x="604" y="223"/>
     </g>
 
-    <g class="scene scene-calendar">
-        <path d="M139 397L224 432L514 320L466 54L432 269Z" fill="url(#glass)" stroke="#6cb4ad" stroke-width="2"/>
-        <path d="M148 391L436 280L514 320L224 432Z" fill="url(#dark-rim)" stroke="#62ddbd" stroke-width="2"/>
-        <g transform="matrix(.94 -.36 -.12 1 173 150)">
-            <rect x="6" y="7" width="310" height="250" rx="13" fill="url(#edge)" stroke="#82c0ba"/>
-            <rect width="310" height="250" rx="13" fill="url(#paper)" stroke="#fff" stroke-width="2"/>
-            <g class="calendar-leaf">
-                <rect y="61" width="310" height="187" rx="12" fill="url(#paper)"/>
-                <path stroke="#7db5b3" stroke-width="1" d="M22 107H288M22 140H288M22 173H288M22 206H288"/>
-                <g fill="#16474d" font-family="ui-monospace, monospace" font-weight="600" font-size="15" text-anchor="middle">
-                    {% for n in range(1,31) %}
-                    <text x="{{ 41 + ((n+1)%7)*38 }}" y="{{ 96 + ((n+1)//7)*33 }}">{{ n }}</text>
-                    {% endfor %}
-                </g>
-                <path d="M70 135H88M145 201H163M222 102H240" stroke="#178c75" stroke-width="3"/>
-                <g class="selected-day" transform="translate(193 157)">
-                    <rect x="-16" y="-15" width="32" height="30" rx="6" fill="#075951"/>
-                    <path d="M-8 0L-2 6L8-6" stroke="#89ffe2" stroke-width="4"/>
-                </g>
+    <g data-story="deadline">
+        <g transform="rotate(-9 306 278)">
+            <path d="M205 141H500L566 412H250Z" fill="#767fd1"/>
+            <path d="M118 393L495 377L566 412H157Z" fill="#505790"/>
+            <g transform="translate(308 88)">
+                <g class="snooze"><use href="#peek"/></g>
             </g>
-            <path d="M0 62V13Q0 0 13 0H297Q310 0 310 13V62Z" fill="url(#glass)" stroke="#8cead7" stroke-width="2"/>
-            {% for x in [28,70,112,155,198,240,282] %}
-            <use href="#binding" x="{{ x }}" y="25"/>
-            {% endfor %}
+            <g transform="translate(153 123) skewX(-8)">
+                <rect x="4" y="10" width="370" height="266" rx="16" fill="#a0a9e8"/>
+                <rect width="370" height="265" rx="16" fill="#fffae9"/>
+                <g class="leaf">
+                    <rect y="52" width="370" height="213" rx="15" fill="#fff8e6"/>
+                    <g fill="#242b34" stroke="none" font-family="system-ui, sans-serif" font-size="23" font-weight="700" text-anchor="middle">
+                        {% for day in range(1,31) %}
+                        <text x="{{ 41 + ((day+1)%7)*48 }}" y="{{ 97 + ((day+1)//7)*36 }}">{{ day }}</text>
+                        {% endfor %}
+                    </g>
+                    <path class="circled" pathLength="1" d="M241 145C214 137 196 165 219 177C240 189 266 150 230 143" stroke="#ef5e37" stroke-width="6"/>
+                </g>
+                <path d="M0 56V16Q0 0 16 0H354Q370 0 370 16V56Z" fill="#74e2ba"/>
+                {% for x in [29,81,233,289,341] %}
+                <circle cx="{{ x }}" cy="25" r="8" fill="#17282b"/>
+                <path d="M{{ x }} 25v-42" stroke-width="13"/>
+                <path d="M{{ x }} 23v-39" stroke="#fff9eb" stroke-width="5"/>
+                {% endfor %}
+            </g>
+            <use href="#paw" x="264" y="127"/><use href="#paw" x="349" y="127"/>
         </g>
-        <g class="sync-orbit" stroke-width="3">
-            <path d="M103 286C25 253 58 197 170 164M530 190C631 223 595 282 512 310" stroke="currentColor" opacity=".4" stroke-dasharray="2 8"/>
-            <path class="sync-trace" d="M103 286C25 253 58 197 170 164M530 190C631 223 595 282 512 310" stroke="var(--trace)"/>
-            <path d="M153 157L171 164L159 180M528 318L511 310L520 294" stroke="var(--trace)"/>
+        <g transform="translate(503 351) rotate(12)">
+            <g class="ring"><use href="#clock"/></g>
+            <path class="sound" stroke="currentColor" stroke-width="5" d="M71-99Q94-90 98-67M83-114Q109-104 117-77"/>
         </g>
+        <g transform="translate(527 93) rotate(-29)"><g class="drift"><use href="#paperclip"/></g></g>
+        <use href="#flash" x="125" y="77"/><use href="#flash" x="592" y="161"/>
     </g>
 
-    <g class="scene scene-reminder">
-        <g transform="translate(308 230) skewY(-12) scale(.91 1)">
-            <circle r="202" stroke="currentColor" stroke-dasharray="2 9"/>
-            <circle class="countdown" r="202" stroke="var(--trace)" stroke-width="3" stroke-dasharray="170 1099"/>
-            <circle cx="30" cy="12" r="172" fill="url(#dark-rim)" stroke="#71d9cb" stroke-width="2"/>
-            <path d="M0-172L30-160A172 172 0 0 1 30 184L0 172Z" fill="url(#dark-rim)"/>
-            <circle r="172" fill="url(#edge)" stroke="#acffeb" stroke-width="2"/>
-            <circle r="161" fill="url(#dial)" stroke="#133e46" stroke-width="4"/>
-            <circle r="151" stroke="#81d0b9" stroke-width="1" opacity=".65"/>
-            {% for i in range(12) %}
-            <use href="#hour-marks" transform="rotate({{ 30*i }})"/>
-            {% endfor %}
-            <circle r="95" stroke="#89ccc7" stroke-dasharray="1 9" opacity=".5"/>
-            <path class="hour-hand" d="M0 8V-75" stroke="#e5fffa" stroke-width="12"/>
-            <path class="minute-hand" d="M0 12V-108" stroke="#e5fffa" stroke-width="8"/>
-            <path class="second-hand" d="M0 23V-123" stroke="#50f2be" stroke-width="3"/>
-            <circle r="10" fill="url(#rim)" stroke="#1e4f50" stroke-width="3"/>
+    <g data-story="finish">
+        <g transform="rotate(-8 291 251)">
+            <g transform="translate(470 132) rotate(66)">
+                <g class="watch"><use href="#peek"/></g>
+            </g>
+            <rect x="121" y="74" width="321" height="365" rx="25" fill="#319582"/>
+            <rect x="119" y="66" width="318" height="365" rx="23" fill="#81e4bf"/>
+            <rect x="139" y="94" width="278" height="309" rx="6" fill="#fff8e3"/>
+            <path d="M148 403H418V373L390 403Z" fill="#b1bafa"/>
+            <path d="M200 110V77Q200 59 217 59H249A29 29 0 0 1 307 59H339Q356 59 356 77V110Z" fill="#a6b3f3"/>
+            <circle cx="278" cy="56" r="9" fill="#fff7de"/>
+            <use href="#paw" transform="translate(433 100) rotate(90) scale(.84)"/>
+            <use href="#paw" transform="translate(433 180) rotate(90) scale(.84)"/>
+            <g transform="translate(168 145)" stroke-width="3">
+                <path d="M0 0H114M0 14H69" stroke-width="7"/>
+                <path d="M0 36H219" stroke-width="2" opacity=".5"/>
+                {% for i in range(3) %}
+                <g transform="translate(0 {{ 58+i*55 }})">
+                    <rect x="0" y="0" width="28" height="28" rx="5" fill="{{ '#80e7bb' if i < 2 else '#fff9e7' }}"/>
+                    <path d="M47 6H204M47 22H135" stroke-width="6" opacity=".65"/>
+                    {% if i < 2 %}<path d="M6 13L12 20L23 7" stroke-width="4"/>{% endif %}
+                </g>
+                {% endfor %}
+            </g>
+            <path class="pencil-check" pathLength="1" d="M171 324L184 341L222 299" stroke="#f16140" stroke-width="9"/>
+            <g class="write">
+                <g transform="translate(222 299) rotate(-17) scale(1.24)"><use href="#pencil"/></g>
+            </g>
         </g>
-        <g transform="translate(466 300) skewY(-12)">
-            <circle class="ping" r="52" stroke="var(--trace)" stroke-width="3"/>
-            <rect x="-42" y="-38" width="96" height="96" rx="23" fill="#177864" stroke="#91ffe4"/>
-            <rect x="-48" y="-48" width="96" height="96" rx="23" fill="url(#rim)" stroke="#d7fff6" stroke-width="2"/>
-            <path class="bell" d="M-23 15H23C14 4 23-18 4-21V-25H-4V-21C-23-18-14 4-23 15ZM-6 21A6 6 0 0 0 6 21" stroke="#0f4c43" stroke-width="4.5"/>
-        </g>
+        <path class="flourish" d="M567 118l16-23M579 143l35-8M578 167l24 10" stroke="#ffae4f" stroke-width="6"/>
+        <g transform="translate(89 171) rotate(-28)"><g class="drift"><use href="#paperclip"/></g></g>
+        <use href="#flash" x="530" y="397"/><use href="#flash" x="69" y="260"/>
     </g>
 </svg>

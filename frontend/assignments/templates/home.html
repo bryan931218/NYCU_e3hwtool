@@ -18,12 +18,7 @@
 {% macro icon(name) -%}
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 {% if name == 'arrow' %}<path d="M5 12h14m-6-6 6 6-6 6"/>
-{% elif name == 'check' %}<path d="m5 12 4 4L19 6"/>
-{% elif name == 'list' %}<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7 8 1 1 2-2m-3 8 1 1 2-2m3-6h4m-4 7h4"/>
 {% elif name == 'calendar' %}<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-13 5h2m4 0h2"/>
-{% elif name == 'clock' %}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
-{% elif name == 'pause' %}<path stroke-width="3.5" d="M8 6v12M16 6v12"/>
-{% elif name == 'play' %}<path fill="currentColor" d="m7 5 11 7-11 7Z"/>
 {% elif name == 'sun' %}<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>
 {% elif name == 'moon' %}<path d="M20.9 13a9 9 0 1 1-9.9-9.9A7 7 0 0 0 20.9 13Z"/>
 {# Lucide icons; license: assignments/vendor/lucide-LICENSE.txt #}
@@ -37,7 +32,7 @@
 <a class="skip-link" href="#main">跳至主要內容</a>
 <div class="home-shell">
     <header class="home-header">
-        <a class="home-brand" href="{{ url_for('index') }}" aria-label="E3 作業追蹤系統首頁"><span class="brand-mark" aria-hidden="true">E3</span><h1>作業追蹤系統</h1></a>
+        <div class="cover-date" hidden>{{ icon('calendar') }} <time id="coverDate"></time></div>
         <nav class="home-nav" aria-label="主導覽">
             <button class="theme-toggle" id="homeThemeToggle" type="button" aria-label="切換深色模式" title="切換深色模式" aria-pressed="false" hidden><span class="icon-moon">{{ icon('moon') }}</span><span class="icon-sun">{{ icon('sun') }}</span></button>
             <a class="home-button button-small" href="{{ url_for('login') }}">登入 {{ icon('arrow') }}</a>
@@ -46,29 +41,19 @@
     <main id="main">
         <section class="home-hero" aria-label="首頁">
             <div class="hero-grid">
-                <div class="workspace-preview" id="workspace-preview">
-                    <div class="preview-heading">
-                        <h2>接下來的作業</h2>
-                        <span class="demo-label">範例</span>
-                    </div>
-                    <div class="preview-summary">
-                        <span>待處理 <b>2</b></span><span>已完成 <b>1</b></span>
-                        <span class="preview-view">依截止時間排序</span>
-                    </div>
-                    <div class="demo-assignment"><span class="demo-check" aria-hidden="true"></span><div class="assignment-copy"><p>資料結構與物件導向程式設計</p><h3>HW 03 · Binary Search Tree</h3></div><span class="due-tag urgent">明天截止</span></div>
-                    <div class="demo-assignment"><span class="demo-check" aria-hidden="true"></span><div class="assignment-copy"><p>計算機網路概論</p><h3>Lab 02 · Socket Programming</h3></div><span class="due-tag">剩餘 3 天</span></div>
-                    <div class="demo-assignment assignment-complete"><span class="demo-check checked" aria-hidden="true">{{ icon('check') }}</span><div class="assignment-copy"><p>資料庫系統概論</p><h3>HW 01 · SQL Practice</h3></div><span class="due-tag complete">已完成</span></div>
+                <div class="cover-title">
+                    <h1>
+                        <span class="cover-mark">E3<svg aria-hidden="true" viewBox="0 0 300 180" fill="none" stroke-linecap="round">
+                            <path class="marker-loop" pathLength="1" d="M224 22C151 -1 -4 50 9 119C22 189 258 154 265 76C270 22 183 8 112 31"/>
+                            <path class="marker-rays" d="M249 24L265 5M265 33L289 23M273 47L295 50"/>
+                        </svg></span>
+                        作業追蹤系統
+                    </h1>
                     <a class="home-button button-primary" href="{{ url_for('login') }}">登入 {{ icon('arrow') }}</a>
                 </div>
-                <div class="scene-view">
+                <figure class="scene-view" id="workspace-preview" aria-label="作業追蹤、日曆與截止提醒動畫">
                     {% include 'assignments/components/home-motion.html' %}
-                    <div class="scene-controls" role="group" aria-label="切換首頁動畫" hidden>
-                        <button type="button" data-animation="tasks">{{ icon('list') }} 作業追蹤</button>
-                        <button type="button" data-animation="calendar">{{ icon('calendar') }} 日曆同步</button>
-                        <button type="button" data-animation="reminder">{{ icon('clock') }} 截止提醒</button>
-                        <button type="button" id="pauseScene" aria-label="暫停動畫" title="暫停動畫"><span class="icon-pause">{{ icon('pause') }}</span><span class="icon-play">{{ icon('play') }}</span></button>
-                    </div>
-                </div>
+                </figure>
             </div>
             <dl class="home-stats" aria-label="網站使用統計">
                 <div><dt>今日使用<span class="stat-icon">{{ icon('calendar') }}</span></dt><dd><span data-traffic-stat="daily_users">{{ stats.daily_users if stats and stats.daily_users is not none else 0 }}</span><span>人</span></dd></div>

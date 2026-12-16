@@ -23,53 +23,45 @@
     save('e3_theme', root.dataset.theme);
   });
 
-  const pause = byId('pauseScene');
-  let stopped = read('e3_home_paused') === '1';
-  const updateMotion = () => {
-    root.classList.toggle('motion-paused', stopped || document.hidden);
-    root.classList.toggle('scene-stopped', stopped);
-    pause.title = stopped ? '繼續播放動畫' : '暫停動畫';
-    pause.setAttribute('aria-label', pause.title);
-  };
-  pause.addEventListener('click', () => {
-    stopped = !stopped;
-    save('e3_home_paused', stopped ? '1' : '0');
-    updateMotion();
-  });
-  document.addEventListener('visibilitychange', updateMotion);
-  updateMotion();
+  const date = byId('coverDate');
+  function updateDate() {
+    const now = new Date();
+    const day = now.toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
+    const weekday = now.toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei', weekday: 'long' });
+    date.dateTime = day;
+    date.textContent = day.replaceAll('-', ' . ') + '　' + weekday;
+    date.parentElement.hidden = false;
+  }
 
-  const controls = document.querySelector('.scene-controls');
-  const buttons = [...controls.querySelectorAll('[data-animation]')];
-  const scenes = buttons.map(button => button.dataset.animation);
+  function updateVisibility() {
+    root.classList.toggle('motion-paused', document.hidden);
+    if (!document.hidden) updateDate();
+  }
+  document.addEventListener('visibilitychange', updateVisibility);
+  updateVisibility();
+
+  const scenes = [...document.querySelectorAll('[data-story]')].map(el => el.dataset.story);
   const key = 'e3_home_scenes';
   let recent = '';
-  function changeScene(requested) {
-    // Use every scene once per round, avoiding a repeat across rounds or history restores.
+  function changeScene() {
+    // Deal all scenes once per round, including history restores and round boundaries.
     const used = (read(key) || recent).split(',').filter(name => scenes.includes(name));
-    const available = scenes.filter(name => name !== root.dataset.scene && name !== used.at(-1));
-    let options = available.filter(name => !used.includes(name));
-    if (!options.length || used.includes(requested)) {
-      options = available;
+    const choices = scenes.filter(name => name !== root.dataset.scene && name !== used.at(-1));
+    let remaining = choices.filter(name => !used.includes(name));
+    if (!remaining.length) {
+      remaining = choices;
       used.length = 0;
     }
-    const next = requested || options[Math.floor(Math.random() * options.length)];
+    const next = remaining[Math.floor(Math.random() * remaining.length)];
     root.dataset.scene = next;
-    for (const button of buttons) {
-      button.setAttribute('aria-pressed', String(button.dataset.animation === next));
-    }
     recent = [...used, next].join(',');
     save(key, recent);
   }
-
   changeScene();
-  controls.hidden = false;
-  for (const button of buttons) {
-    button.addEventListener('click', () => {
-      if (button.dataset.animation !== root.dataset.scene) changeScene(button.dataset.animation);
-    });
-  }
   window.addEventListener('pageshow', event => {
-    if (event.persisted) changeScene();
+    if (event.persisted) {
+      updateDate();
+      changeScene();
+    }
   });
 })();
