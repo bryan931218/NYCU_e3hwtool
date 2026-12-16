@@ -21,9 +21,13 @@ class AssignmentActions:
         self.storage, self.notifications, self.calendar_sync = storage, notifications, calendar_sync
 
     def result(self, username):
-        result = (self.storage.load_user_cache(username) or {}).get('result') or {}
+        return self.snapshot(username)[0]
+
+    def snapshot(self, username):
+        cache = self.storage.load_user_cache(username) or {}
+        result = cache.get('result') or {}
         annotate_result_semesters(result)
-        return effective_result(result, self.storage.personal_deadline_overrides(username), self.storage.assignment_uid)
+        return effective_result(result, self.storage.personal_deadline_overrides(username), self.storage.assignment_uid), cache.get('ts')
 
     def items(self, username, semester=None):
         return active_assignments(self.result(username), semester or current_semester_key(), self.storage.assignment_uid,

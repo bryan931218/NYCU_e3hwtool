@@ -24,6 +24,7 @@ from .notification_schema import (
     notification_seen as seen,
     push_subscriptions as subscriptions,
     line_bindings as bindings,
+    line_assistant as assistant,
     line_link_codes as codes,
     notification_jobs as jobs,
 )
@@ -236,6 +237,7 @@ class NotificationStorage:
                 return False
             try:
                 with conn.begin_nested():
+                    conn.execute(delete(assistant).where(assistant.c.user_id == row["user_id"]))
                     conn.execute(
                         delete(bindings).where(bindings.c.user_id == row["user_id"])
                     )
@@ -269,6 +271,7 @@ class NotificationStorage:
             ).where(condition)).scalar()
             removed = conn.execute(delete(bindings).where(condition))
             if uid is not None:
+                conn.execute(delete(assistant).where(assistant.c.user_id == uid))
                 conn.execute(delete(codes).where(codes.c.user_id == uid))
                 conn.execute(
                     update(jobs)
@@ -566,6 +569,9 @@ class NotificationStorage:
     def claim_notification_jobs(self, now, limit=50):
         claimed = []
         with self._lock, self._engine.begin() as conn:
+            conn.execute(update(assistant).where(
+                assistant.c.expires_at > 0, assistant.c.expires_at <= now,
+            ).values(context="{}", expires_at=0))
             conn.execute(
                 update(jobs)
                 .where(

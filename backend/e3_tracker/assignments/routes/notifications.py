@@ -24,11 +24,16 @@ from e3_tracker.assignments.routes.custom_todo_notifications import (
 from e3_tracker.assignments.routes.assignment_actions import register_assignment_action_routes
 from e3_tracker.assignments.services.line_reminder_menu import LineReminderMenu
 from e3_tracker.assignments.services.line_file_menu import LineFileMenu
+from e3_tracker.assignments.services.line_assistant import LineAssistant
+from e3_tracker.assignments.domain.line_assistant import command
+from e3_tracker.assignments.services.line_assistant_delivery import AssistantDelivery
 
 
 def register_notification_routes(app, storage, current_user, login_required, service, record_activity, *, file_service):
     line_menu = LineReminderMenu(storage, service)
     file_menu = LineFileMenu(storage, service, file_service, app)
+    assistant = AssistantDelivery(app, LineAssistant(line_menu, file_menu))
+    app.extensions['e3_line_assistant'] = assistant
     def activity(username, action, detail="", status="success"):
         if not username or is_guest_identity(username) or action not in NOTIFICATION_ACTION_LABELS:
             return
@@ -74,6 +79,7 @@ def register_notification_routes(app, storage, current_user, login_required, ser
         ):
             plan_return_url = url_for("assignment_plan_page", uid=plan_uid, line=1, semester=plan_semester)
         return render_template("assignments/settings/notifications.html", notification_config=status(username),
+                               line_assistant_available=service.line_ready and assistant.available(username),
                                plan_return_url=plan_return_url)
 
     @app.route("/api/notifications/settings", methods=["GET", "POST"])
@@ -207,6 +213,9 @@ def register_notification_routes(app, storage, current_user, login_required, ser
                 target = source.get("userId", "")
                 if source.get("type") != "user" or not re.fullmatch(r"U[0-9a-f]{32}", target):
                     continue
+                if event.get('type') == 'unsend':
+                    assistant.receive(event, target, '', unsend=True)
+                    continue
                 if event.get("type") == "unfollow":
                     owner = storage.unlink_line(target_hash=digest(target))
                     if owner:
@@ -216,6 +225,9 @@ def register_notification_routes(app, storage, current_user, login_required, ser
                     try:
                         postback = event.get('postback') or {}
                         data = postback.get('data')
+                        if isinstance(data, str) and data.startswith('la:'):
+                            assistant.receive(event, target, data, postback=True)
+                            continue
                         is_file = isinstance(data, str) and data.startswith('lf:')
                         if is_file:
                             if event.get('deliveryContext', {}).get('isRedelivery'):
@@ -273,6 +285,10 @@ def register_notification_routes(app, storage, current_user, login_required, ser
                             service.reply_linked(event["replyToken"])
                         except Exception:
                             app.logger.warning("LINE binding reply unavailable")
+                elif not match:
+                    question = command(text)
+                    if question:
+                        assistant.receive(event, target, question)
         except (ValueError, TypeError, AttributeError):
             return {"ok": False}, 400
         return {"ok": True}

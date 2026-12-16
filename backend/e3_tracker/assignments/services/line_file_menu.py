@@ -129,7 +129,14 @@ class LineFileMenu:
             subtitle += ' · 需回網站重新登入 E3' if '登入已失效' in data['error'] else ' · 部分來源尚待更新'
         return self._bubble('找附件', subtitle, rows or [{'type': 'text', 'text': '尚無課程資料', 'wrap': True}], actions)
 
-    def results(self, owner, target, data, course='', query='', offset=0):
+    def assistant_search(self, owner, target, query):
+        """Keep the assistant's result and actions scoped to non-mail sources."""
+        data = self._snapshot(owner, target)
+        visible = [item for item in data['items'] if item['origins'] and
+                   all(origin['kind'] in ('course', 'assignment', 'announcements') for origin in item['origins'])]
+        return self.results(owner, target, {**data, 'items': visible}, query=self.query(query), assistant=True)
+
+    def results(self, owner, target, data, course='', query='', offset=0, *, assistant=False):
         semester = data['semester']
         if course and course not in {str(entry['id']) for entry in data['courses']}:
             raise ValueError('找不到該課程，請重新選擇。')
@@ -177,6 +184,9 @@ class LineFileMenu:
             subtitle += ' · 需回網站重新登入 E3' if '登入已失效' in data['error'] else ' · 部分來源尚待更新'
         elif data.get('limited'):
             subtitle += ' · 附件較多，目前為部分結果'
+        if assistant:
+            title = '課程附件（不含信件）'
+            actions = [{'type': 'uri', 'label': '開啟附件收納', 'uri': self.web_url(semester, course, query)}]
         return self._bubble(title, subtitle, rows, actions)
 
     def handle_text(self, text, target):

@@ -33,6 +33,14 @@ line_bindings = Table(
     Column("target_hash", String(64), nullable=False, unique=True),
     Column("target", Text, nullable=False),
 )
+line_assistant = Table(
+    "assignment_line_assistant", metadata,
+    Column("user_id", Integer, primary_key=True),
+    Column("target_hash", String(64), nullable=False, unique=True),
+    Column("revision", String(32), nullable=False),
+    Column("context", Text, nullable=False, default="{}"),
+    Column("expires_at", Float, nullable=False, default=0, index=True),
+)
 line_link_codes = Table(
     "assignment_line_link_codes",
     metadata,
@@ -66,6 +74,7 @@ notification_jobs = Table(
 )
 
 NOTIFICATION_TABLES = (
+    line_assistant,
     notification_jobs,
     notification_seen,
     push_subscriptions,
