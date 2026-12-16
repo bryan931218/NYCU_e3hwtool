@@ -18,17 +18,19 @@ class AssistantDelivery:
         return self.assistant.available(owner)
 
     def receive(self, event, target, question, *, postback=False, unsend=False):
-        if not self.assistant.enabled and not unsend and question not in ('關閉助理', '清除對話'):
+        if not self.assistant.enabled:
             return
         token = event.get('replyToken')
         if not unsend and (not token or event.get('deliveryContext', {}).get('isRedelivery')):
             return
         try:
             started = time.monotonic()
+            owner = self.storage.line_reminder_owner(digest(target))
+            if not self.available(owner):
+                return
             event_id = event.get('webhookEventId') or (event.get('message') or {}).get('id')
             if event_id and not self.storage.consume_security_limit(f'line-question:{event_id}', 1, 600):
                 return
-            owner = self.storage.line_reminder_owner(digest(target))
             # Complete local state changes in arrival order, even for a batch of events.
             try:
                 answer = self.assistant.handle(question, target, postback=postback, unsend=unsend)
@@ -50,7 +52,8 @@ class AssistantDelivery:
 
     def _send(self, target, owner, token, answer, started, version):
         try:
-            if time.monotonic() - started >= 45 or self.storage.line_reminder_owner(digest(target)) != owner:
+            if (not self.available(owner) or time.monotonic() - started >= 45
+                    or self.storage.line_reminder_owner(digest(target)) != owner):
                 return
             if version and self.assistant.state.read(owner, digest(target))[0] != version:
                 return

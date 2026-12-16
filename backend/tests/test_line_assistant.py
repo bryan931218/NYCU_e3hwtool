@@ -1,5 +1,6 @@
 """Synthetic accounts and fake transports only. No school, model or LINE traffic."""
 import json
+import os
 import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
@@ -25,11 +26,12 @@ class AssistantTests(unittest.TestCase):
     choices = fixture.choices
 
     def setUp(self):
-        self.fixture.setUp(self)
+        with patch.dict(os.environ, {'E3_ADMIN_USER_ID': 'student', 'E3_LINE_ASSISTANT': '1',
+                                     'E3_LINE_ASSISTANT_USERS': 'other,second-admin'}):
+            self.fixture.setUp(self)
         self.service.home_url = 'https://www.e3hwtool.space/'
         self.delivery = self.app.extensions['e3_line_assistant']
         self.bot = self.delivery.assistant
-        self.bot.enabled, self.bot.allow = True, set()
         _, self.hw, self.key, self.target = self.menu()
         self.ask('開啟助理')
 
@@ -199,10 +201,14 @@ class AssistantTests(unittest.TestCase):
         self.assertNotIn('lf:',answer)
 
     def test_disable_and_restrict_pilot(self):
-        self.bot.allow = {'another'}
+        self.assertTrue(self.bot.available('student'))
+        self.assertFalse(self.bot.available('other'))
+        self.assertFalse(self.bot.available(None))
+        self.bot.admin_user_id = ''
+        self.assertFalse(self.bot.available(''))
         self.assertIsNone(self.ask('我的作業'))
         self.bot.enabled = False
-        self.bot.allow = set()
+        self.bot.admin_user_id = 'student'
         self.assertIsNone(self.ask('我的作業'))
 
     def test_same_hw_in_two_courses_and_explicit_course_disambiguation(self):
@@ -254,7 +260,7 @@ class AssistantTests(unittest.TestCase):
         self.storage.consume_line_link_code(self.storage.create_line_link_code('other'), target)
         self.bot.handle('開啟助理',target)
         bad = self.bot.handle(self.choices(draft)[0]['data'],target,postback=True)
-        self.assertIn('失效',bad['text'])
+        self.assertIsNone(bad)
         self.assertEqual(self.plans(),{})
         rev, state = self.bot.state.read('student',digest(self.target))
         self.ask('清除對話')
@@ -280,8 +286,38 @@ class AssistantTests(unittest.TestCase):
 
     def test_discoverable_on_settings_only_for_allowed_accounts(self):
         self.assertIn('E3 助理', self.client.get('/settings/notifications').get_data(as_text=True))
-        self.bot.allow = {'not-student'}
+        self.bot.admin_user_id = 'not-student'
         self.assertNotIn('E3 助理', self.client.get('/settings/notifications').get_data(as_text=True))
+
+    def test_exclusive_pilot_ignores_other_accounts_and_keeps_existing_menu(self):
+        draft = self.ask('明晚八點提醒我寫HW1')
+        data = self.choices(draft)[0]['data']
+        with patch.object(self.delivery.pool, 'submit') as submit, patch.object(self.service, 'line_request') as send:
+            for i, name in enumerate(('other', 'second-admin', None)):
+                target = 'U' + 'bcd'[i] * 32
+                if name:
+                    self.storage.save_web_session('session-' + name, name, is_admin=name == 'second-admin')
+                    self.storage.consume_line_link_code(self.storage.create_line_link_code(name), target)
+                    self.assertEqual(self.storage.line_reminder_owner(digest(target)), name)
+                    with self.client.session_transaction() as session:
+                        session['session_token'] = 'session-' + name
+                    page = self.client.get('/settings/notifications')
+                    self.assertEqual(page.status_code, 200)
+                    self.assertNotIn('E3 助理', page.get_data(as_text=True))
+                base = {'type':'message', 'source':{'type':'user','userId':target}, 'replyToken':'fake'}
+                for text in ('E3 助理','開啟助理','今天作業','清除對話','關閉助理','第一份','幫我找微積分的講義'):
+                    self.assertEqual(self.webhook(dict(base, message={'type':'text','text':text})).status_code, 200)
+                self.webhook(dict(base, type='postback', postback={'data':data}))
+                self.webhook(dict(base, type='unsend'))
+                if name:
+                    self.assertEqual(self.bot.state.read(name,digest(target)), (None,{}))
+            submit.assert_not_called()
+            send.assert_not_called()
+            self.assertEqual(self.plans(), {})
+            self.webhook({'type':'message','source':{'type':'user','userId':'U'+'b'*32},
+                          'replyToken':'fake','message':{'type':'text','text':'設定提醒'}})
+            send.assert_called_once()
+            self.assertIn('LINE 通知目前關閉', str(send.call_args))
 
     def test_do_not_send_pending_private_answers_after_opt_out(self):
         event = {'replyToken':'test', 'type':'message','source':{'type':'user','userId':self.target},

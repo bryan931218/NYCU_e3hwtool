@@ -927,7 +927,7 @@ def register_assignment_site(
     register_course_insight_routes(app, current_user, login_required, course_insights)
     course_insights.start_worker(app)
     register_notification_routes(app, storage, current_user, login_required, notification_service, record_activity,
-        file_service=course_files)
+        file_service=course_files, admin_user_id=admin_user_id)
     notification_service.start(app, fetch_assignments_for, set_assign_cache_for_user)
     session_identity_sync.start(app)
     return list_admin_view_options

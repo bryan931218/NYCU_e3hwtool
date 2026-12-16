@@ -63,7 +63,7 @@ def freshness(stamp, now, partial=False):
 class LineAssistant:
     PAGE = 6
 
-    def __init__(self, reminders, files):
+    def __init__(self, reminders, files, *, admin_user_id):
         self.menu = reminders
         self.storage = reminders.storage
         self.service = reminders.service
@@ -72,10 +72,12 @@ class LineAssistant:
         self.state = AssistantState(self.storage)
         self.reply = reminders.reply
         self.enabled = os.getenv('E3_LINE_ASSISTANT', '1').lower() not in ('0', 'off', 'false')
-        self.allow = {s.strip() for s in os.getenv('E3_LINE_ASSISTANT_USERS', '').split(',') if s.strip()}
+        # Use exactly the principal selected by the login flow, never a display name
+        # or a list that could expand this private pilot to additional accounts.
+        self.admin_user_id = (admin_user_id or '').strip()
 
     def available(self, owner):
-        return self.enabled and (not self.allow or owner in self.allow)
+        return self.enabled and bool(self.admin_user_id) and owner == self.admin_user_id
 
     def welcome(self):
         return self.reply('E3 個人助理｜試用版\n\n'
@@ -87,9 +89,7 @@ class LineAssistant:
     def handle(self, text, target, *, postback=False, unsend=False):
         target_hash = digest(target)
         owner = self.storage.line_reminder_owner(target_hash)
-        if not owner:
-            if self.enabled and (text in language.HELP or text == '開啟助理'):
-                return self.reply('請先綁定 E3 帳號，再使用個人助理。', [say('綁定教學')])
+        if not self.available(owner):
             return None
         rev, ctx = self.state.read(owner, target_hash)
         if unsend or text in ('關閉助理', '清除對話'):
@@ -98,8 +98,6 @@ class LineAssistant:
             if unsend:
                 return None
             return self.reply('助理已關閉，不影響已安排的提醒。' if text == '關閉助理' else '已清除追問與未確認的草稿。')
-        if not self.available(owner):
-            return None
         if not self.storage.consume_security_limit(f'line-assistant:{owner}', 60, 600):
             return self.reply('查詢較頻繁，請稍後再試。')
         if text == '開啟助理' and not postback:
