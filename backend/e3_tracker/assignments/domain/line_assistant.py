@@ -7,7 +7,7 @@ from e3_tracker.platform.constants import TAIPEI_TZ
 
 HELP = {'助理', '個人助理', 'E3助理', 'AI助理', '使用助理', '助理說明'}
 CONTROL = {'開啟助理', '關閉助理', '清除對話', '取消這次設定'}
-ORDINAL = re.compile(r'第([一二三四五六七八九\d])(?:個|份|筆|項|門)')
+ORDINAL = re.compile(r'第([一二三四五六七八九兩\d])(?:個|份|筆|項|門|題|件|個的|項目|張|科|堂|(?=呢|$))')
 HW = re.compile(r'(?:homework|hw|作業|lab|實驗|習題|報告)[ #_-]*0*(\d{1,4})(?!\d)', re.I)
 NUMBER = '零一二三四五六七八九'
 POINTING = re.compile(r'這份|那份|這個|那個|它|那一份|這一份|這門|那門')
@@ -23,18 +23,22 @@ def normalize(value):
 
 
 def command(raw):
-    """Leave binding codes, tutorials, support, legacy commands and chatter alone."""
-    if not isinstance(raw, str) or len(raw) > 180 or SENSITIVE.search(raw):
+    """Only reserve non-assistant traffic. Unknown questions go to the opted-in conversation."""
+    if not isinstance(raw, str) or SENSITIVE.search(raw):
         return ''
     text = normalize(raw)
     if text in HELP | CONTROL:
         return text
-    if text.startswith(('E3', '綁定', '通知說明', '設定提醒', '回報')) or re.search(
-            '取消提醒|不要提醒|不用提醒|別提醒|提醒.*(?:失敗|沒有收到|收不到)|錯誤|異常|壞掉|登不進|無法使用', text):
+    if re.match(r'(?i)^e3[a-z0-9_-]{12,}', text) or text.startswith(('綁定', '通知說明', '回報')) or re.search(
+            '取消提醒|不要提醒|不用提醒|別提醒|提醒.*(?:失敗|沒有收到|收不到)|錯誤|異常|壞掉|登不進|無法使用|麻煩幫忙$', text):
         return ''
-    if text.isdecimal() and len(text) == 1:
-        return text
-    return text if any(p.search(text) for p in (ORDINAL, FILES, HW, NEWS, SUBMISSIONS, QUERY, POINTING)) else ''
+    if len(text) > 240:
+        return '訊息過長，請分段'
+    return text
+
+
+def explicit(text):
+    return text in HELP or any(p.search(text) for p in (ORDINAL, FILES, HW, NEWS, SUBMISSIONS, QUERY))
 
 
 def compact(value):
@@ -62,8 +66,18 @@ def hw_match(query, title):
 
 def period(query, now):
     today = datetime.fromtimestamp(now, TAIPEI_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    weekday = re.search(r'(下|本|這)?(?:個)?(?:星期|禮拜|週|周)([一二三四五六日天1-7])', query)
+    if weekday:
+        digit = weekday[2]
+        index = int(digit)-1 if digit.isdigit() else '一二三四五六日'.index(digit.replace('天', '日'))
+        offset = index - today.weekday()
+        if weekday[1] == '下' or (not weekday[1] and offset < 0):
+            offset += 7
+        start = today + timedelta(days=offset)
+        return start.strftime('%m/%d'), start.timestamp(), (start+timedelta(days=1)).timestamp()
     for label, pattern, offset, count in [
-        ('後天', '後天', 2, 1), ('明天', '明天|明晚|明早', 1, 1),
+        ('週末', '週末|周末', (7 if re.search('下(?:個)?[週周]末', query) else 0)+5-today.weekday(), 2),
+        ('大後天', '大後天', 3, 1), ('後天', '後天', 2, 1), ('明天', '明天|明晚|明早|明日', 1, 1),
         ('今天', '今天|今日|今晚|今早', 0, 1),
         ('下週', '下(?:一?個|一)?(?:星期|禮拜|週|周)', 7-today.weekday(), 7),
         ('本週', '(?:這|本)(?:個)?(?:星期|禮拜|週|周)', -today.weekday(), 7),
@@ -78,7 +92,7 @@ def ordinal(text):
     found = ORDINAL.search(text)
     value = found[1] if found else text if len(text) == 1 and text.isdecimal() else ''
     if value:
-        return int(value) if value.isdecimal() else NUMBER.index(value)
+        return int(value) if value.isdecimal() else NUMBER.index(value.replace('兩','二'))
     return None
 
 

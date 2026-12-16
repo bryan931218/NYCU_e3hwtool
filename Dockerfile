@@ -14,5 +14,8 @@ COPY requirements.txt requirements-build.txt requirements-security-constraints.t
 RUN python -m pip install -r requirements-build.txt \
     && python -m pip install -r requirements.txt \
     && python -m playwright install --with-deps --only-shell chromium
+COPY backend/tools/build_line_encoder.py backend/tools/
+COPY backend/e3_tracker/assignments/domain/line_semantics.py backend/e3_tracker/assignments/domain/
+RUN python backend/tools/build_line_encoder.py
 COPY . .
 CMD ["sh", "-c", "exec gunicorn --chdir backend --bind 0.0.0.0:${PORT:-8000} --workers 1 --threads 8 --timeout 240 wsgi:app"]

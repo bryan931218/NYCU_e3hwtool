@@ -1,4 +1,4 @@
-"""Opt-in LINE assistant. Only local, account-scoped lookups; no model or E3 fetches."""
+"""Opt-in LINE assistant. Local inference and account-scoped lookups, without E3 fetches."""
 import os
 import re
 import secrets
@@ -6,6 +6,7 @@ import time
 from urllib.parse import urljoin
 
 from e3_tracker.assignments.domain import line_assistant as language
+from e3_tracker.assignments.domain import line_conversation as conversation
 from e3_tracker.assignments.domain.assignment_actions import safe_assignment_url
 from e3_tracker.assignments.domain.course_announcements import announcement_url
 from e3_tracker.assignments.domain.line_announcement_search import search as search_announcements
@@ -81,7 +82,7 @@ class LineAssistant:
 
     def welcome(self):
         return self.reply('E3 個人助理｜試用版\n\n'
-            '「今天還有什麼作業？」\n「第一份有幾個人交了？」\n「今晚八點提醒我」\n'
+            '「最近哪個最急？」\n「那第二份呢？」\n「還剩多久？」\n「今晚八點提醒我」\n'
             '也可以問「幫我找微積分的講義」或「資料結構有延期公告嗎？」\n\n'
             '只查已同步的資料。輸入「清除對話」或「關閉助理」即可停止追問或停用。',
             [say('今天的作業'), say('本週作業'), say('逾期未交'), say('找附件'), say('最新公告'), say('關閉助理')])
@@ -104,7 +105,7 @@ class LineAssistant:
             self.state.enable(owner, target_hash)
             return self.welcome()
         if not rev:
-            if postback or text.isdecimal():
+            if postback or not language.explicit(text):
                 return None
             return self.reply('E3 個人助理能查你的作業、公告、個人待辦與附件，並在確認後設定提醒。'
                 '可引用已同步的公告原文。啟用後以站內資料處理提問，不送外部 AI。追問所需的項目代號暫存 10 分鐘，'
@@ -112,7 +113,8 @@ class LineAssistant:
                 [say('開啟助理'), link('隱私權政策', urljoin(self.service.home_url, '/privacy'))])
         if text in language.HELP:
             return self.welcome()
-        if ctx.get('semester') != current_semester_key():
+        semester = current_semester_key()
+        if ctx.get('semester') != semester:
             ctx = {}
         if postback:
             parts = text.split(':')
@@ -123,66 +125,119 @@ class LineAssistant:
                 return self.confirm(owner, target, rev, ctx, text)
             if not re.fullmatch('next|[1-6]', text):
                 return None
-        if text == '取消這次設定':
+        if text == '取消這次設定' or (ctx.get('start') and text in ('算了','取消','不用了','先不要')):
             self.state.save(target_hash, rev, {})
-            return self.reply('已清除草稿。')
-        files = language.FILES.fullmatch(text)
-        if files:
-            self.state.save(target_hash, rev, {})
-            return self.files.assistant_search(owner, target, files[1])
+            return self.reply('已清除草稿，沒有新增提醒。')
+        if ctx.get('start') and text in ('好','好的','好啊','確認','確定','可以','沒問題','就這樣'):
+            return self.reply(f"要安排 {notification_time(ctx['start'])} 的提醒，請按下方確認。",
+                              [button('確認提醒', 'confirm', ctx['ref']), button('取消', 'cancel', ctx['ref'])])
+        social = conversation.social(text)
+        if social == 'help':
+            return self.welcome()
+        if social == 'hello':
+            return self.reply('嗨，想先看看最近哪份最急，還是查一門課？也可以直接打課名。', self.shortcuts())
+        if social == 'thanks':
+            return self.reply('不客氣！還想看別的課程或下一份作業，直接告訴我就好。', self.shortcuts())
+        now = time.time()
+        period = language.period(text, now)
+        intent = 'more' if postback and text == 'next' else conversation.intent(text, ctx)
+        if intent == 'help':
+            return self.welcome()
+        if intent == 'long':
+            return self.reply('這段訊息比較長，可以先告訴我最想查哪一件事嗎？', self.shortcuts())
+        if intent == 'unsupported':
+            return self.reply('我目前能查 E3 作業、課程公告和附件，也可以幫你排提醒。這個問題我還無法可靠回答。',
+                              self.shortcuts())
+
         result, stamp = self.service.actions.snapshot(owner)
-        semester = current_semester_key()
         ignore = self.storage.load_user_preferences(owner).get('ignored_assignment_uids', [])
         items = semester_assignments(result, semester, self.storage.assignment_uid, ignore)
         for todo in self.storage.list_custom_todos(owner):
             items[digest('todo:' + todo['uid'])] = {
                 'todo': True, 'title': todo['title'], 'course_title': todo['course'],
                 'due_ts': todo['due_ts']}
-        now = time.time()
         fresh = freshness(stamp, now, bool(result.get('errors')))
         courses = {str(c['id']): c.get('title', '') for c in result.get('courses', [])
                    if c.get('semester_key') == semester}
         if not courses:
             fresh += '\n缺少當期 E3 課程，請回網站確認學期與同步狀態。'
+        matched = {cid for cid, name in courses.items() if language.course_matches(text, name)}
+        number = language.HW.search(text)
+        query = language.compact(text)
+        named = [k for k, row in items.items() if len(language.compact(row['title'])) >= 3
+                 and language.compact(row['title']) in query]
+        if intent == 'files':
+            self.state.save(target_hash, rev, {})
+            return self.files.assistant_search(owner, target, conversation.filename(
+                text, {k:courses[k] for k in matched}))
         if not items and not courses:
             return self.reply(fresh, [link('前往網站', self.service.home_url)])
 
-        def remember(keys, **extra):
-            context = dict(keys=keys, ref=secrets.token_hex(12), semester=semester, **extra)
+        keys = ctx.get('keys', [])
+        focus = ctx.get('focus') or (keys[0] if len(keys) == 1 else None)
+        position = language.ordinal(text)
+        # Carry the previous filter only for a continuation, not an unrelated new question.
+        continuing = text.startswith(('那','換','改看','再看','只看')) or text.endswith(('呢','的咧'))
+        scope = set(matched)
+        if continuing and not matched and (period[1] or number):
+            scope = set(ctx.get('courses', [])) & set(courses)
+        if (period[1] or matched) and (intent in ('', 'other') or re.fullmatch(
+                r'(?:那|換|改看|再看|只看)?(?:大?後天|[今明][天早晚日]|[本這下]?(?:個)?(?:星期|禮拜|週|周)[一二三四五六日天末1-7]?)(?:呢|的咧)?',text)):
+            intent = ctx.get('filter', 'pending') if continuing else 'pending'
+        if intent in ('', 'other'):
+            if number or named or matched or period[1]:
+                intent = 'pending'
+            else:
+                return self.clarify(items, focus)
+        if intent == 'more':
+            if len(keys) <= self.PAGE:
+                return self.reply('目前沒有下一頁了。想改看另一個日期或課程嗎？', self.shortcuts())
+            scope = set(ctx.get('courses', []))
+        if intent in ('next_item','previous'):
+            current = keys.index(focus) if focus in keys else 0
+            position = current + (2 if intent == 'next_item' else 0)
+            if position < 1 or position > len(keys):
+                return self.reply('已到這份清單的開頭或結尾了。', self.shortcuts())
+
+        def remember(ordered, **extra):
+            context = dict(keys=ordered, ref=secrets.token_hex(12), semester=semester,
+                           conversation=ctx.get('conversation', rev),
+                           courses=sorted(scope), **extra)
+            if intent in ('pending', 'completed', 'overdue', 'urgent','progress'):
+                context['filter'] = intent
+            elif ctx.get('filter'):
+                context['filter'] = ctx['filter']
             self.state.save(target_hash, rev, context)
             return context['ref']
 
-        keys = ctx.get('keys', [])
-        if postback and text == 'next':
-            if 'heading' not in ctx:
-                return None
-            return self.page([k for k in keys[self.PAGE:] if k in items], items, now, ctx['heading'], fresh, remember)
-        position = language.ordinal(text)
-        remind = '提醒我' in text or '幫我提醒' in text
-        news = language.NEWS.search(text)
-        matched_courses = {cid for cid, name in courses.items() if language.course_matches(text, name)}
-        number = language.HW.search(text)
-        specific = bool(number or matched_courses)
-        named = [k for k, item in items.items() if len(language.compact(item['title'])) >= 3
-                 and language.compact(item['title']) in language.compact(text)]
-        follow = (language.POINTING.search(text) or remind or language.SUBMISSIONS.search(text)
-                  or (news and keys and re.search('遲交|晚交|補交|延期|改期|格式', text))
-                  or re.search('幾點|何時|什麼時候', text))
-        if position is not None or (follow and not specific and not named):
-            visible = keys[:self.PAGE]
-            if position is None and len(visible) > 1:
-                return self.reply('請指定哪一份，例如「第二份有幾個人交了？」。', [say('我的作業')])
-            index = 1 if position is None else position
-            if not 1 <= index <= len(visible) or visible[index-1] not in items:
-                return self.reply('找不到對應的作業，請重新查詢後再選。', [say('我的作業')])
-            selected = [visible[index-1]]
+        if intent == 'more':
+            return self.page([k for k in keys[self.PAGE:] if k in items], items, now,
+                             ctx.get('heading','其他項目'), fresh, remember)
+        remind = intent == 'remind'
+        news = intent == 'news'
+        specific = bool(number or matched or named)
+        follow = intent in ('selected','submissions','remind','due') or (
+            news and keys and (language.POINTING.search(text) or re.search('遲交|晚交|補交|延期|改期|格式',text)))
+        selecting = position is not None or (follow and not specific)
+        if selecting:
+            if position is not None:
+                window = keys if intent in ('next_item','previous') else keys[:self.PAGE]
+                focus = window[position-1] if 1 <= position <= len(window) else None
+            if position is None and not focus and keys:
+                return self.reply('你指的是哪一份？直接點選，或說「第二份有幾個人交了？」。',
+                    [say(line_text(f'{i}. {items[k]["title"]}',20),f'第{i}份')
+                     for i,k in enumerate(keys[:self.PAGE],1) if k in items])
+            if focus not in items:
+                return self.reply('找不到對應的作業，請重新查詢後再選。可以直接告訴我課名或作業名稱。',
+                                  self.shortcuts())
+            selected = [focus]
+            scope = set(ctx.get('courses', []))
             if news:
-                item = items[selected[0]]
-                remember(selected)
-                return self.announcements(owner, courses, text, now, item)
+                remember(keys, focus=focus)
+                return self.announcements(owner, courses, text, now, items[focus])
         elif news:
             matches = [k for k, row in items.items() if number and language.hw_match(text, row['title'])
-                       and (not matched_courses or str(row.get('course_id')) in matched_courses)]
+                       and (not matched or str(row.get('course_id')) in matched)]
             if len(matches) == 1:
                 remember(matches)
                 return self.announcements(owner, courses, text, now, items[matches[0]])
@@ -191,11 +246,11 @@ class LineAssistant:
             remember([])
             return self.announcements(owner, courses, text, now)
         else:
-            label, start, end = language.period('' if remind else text, now)
+            label, start, end = language.period('', now) if remind else period
             selected = []
             missing = 0
             for key, item in items.items():
-                if matched_courses and str(item.get('course_id')) not in matched_courses:
+                if scope and str(item.get('course_id')) not in scope:
                     continue
                 if number and not language.hw_match(text, item['title']):
                     continue
@@ -204,16 +259,19 @@ class LineAssistant:
                 due = item.get('due_ts')
                 if '待辦' in text and not item.get('todo'):
                     continue
-                if '逾期' in text:
+                if intent == 'progress':
+                    if item.get('todo'):
+                        continue
+                elif intent == 'overdue':
                     if not due or due > now or done(item):
                         continue
                 elif '未標期限' in text or '未設定期限' in text:
                     if due or done(item):
                         continue
-                elif re.search('已完成|已繳|已交', text):
+                elif intent == 'completed':
                     if not done(item):
                         continue
-                elif not (number or named or language.SUBMISSIONS.search(text)):
+                elif not (number or named or intent in ('submissions','due')):
                     if done(item) or (due and due <= now):
                         continue
                 if start is not None:
@@ -224,8 +282,17 @@ class LineAssistant:
                         continue
                 selected.append(key)
             selected.sort(key=lambda k: (items[k].get('due_ts') or float('inf'), k))
+            if scope:
+                label = '、'.join(line_text(courses[c], 32) for c in sorted(scope)[:2] if c in courses) + ' · ' + label
+            if intent == 'progress':
+                return self.progress(selected,items,now,label,fresh,remember,missing)
+            if intent == 'urgent' and selected:
+                return self.priority(selected,items,now,label,fresh,remember,missing)
             if len(selected) != 1 or (missing and not remind):
-                heading = label + ('・符合條件的項目' if selected else '・目前資料未找到符合的項目')
+                category = {'pending':'待處理','completed':'已完成','overdue':'逾期未交'}.get(intent,'符合條件的項目')
+                if number or named:
+                    category = '符合條件的項目'
+                heading = label + ('・'+category if selected else '・目前資料未找到符合的項目')
                 if remind and len(selected) > 1:
                     heading = '請先選擇作業再設定提醒，尚未排程'
                 if missing:
@@ -235,8 +302,55 @@ class LineAssistant:
         item = items[key]
         if remind and not item.get('todo'):
             return self.reminder(owner, target, item, key, text, now, remember)
-        remember(selected)
+        remember(keys if selecting else selected, focus=key)
         return self.detail(owner, target, item, key, fresh, now)
+
+    @staticmethod
+    def shortcuts():
+        return [say('哪份最急？'), say('我還有哪些沒做？'), say('這週進度'), say('最新公告'), say('找附件')]
+
+    def clarify(self, items, focus):
+        if focus in items:
+            name = line_text(items[focus]['title'], 60)
+            return self.reply(f'你是在問「{name}」嗎？想查期限、同學繳交情況，還是老師的公告？',
+                [say('還剩多久？'), say('大家都交了嗎？'), say('相關公告','這份的公告'), say('其他作業','我的作業')])
+        return self.reply('我還沒弄清楚你想查什麼。是想知道先做哪份、還有幾份沒交，還是老師最近說了什麼？',
+                          self.shortcuts())
+
+    def progress(self, keys, items, now, label, fresh, remember, missing):
+        complete = sum(bool(done(items[k])) for k in keys)
+        late = sum(status(items[k],now) == '逾期未交' for k in keys)
+        pending = [k for k in keys if not done(items[k]) and status(items[k],now) != '逾期未交']
+        remember(pending, focus=pending[0] if pending and items[pending[0]].get('due_ts') else None)
+        if not keys:
+            return self.reply(f'{label} 沒有可計算進度的作業。\n{fresh}', self.shortcuts())
+        rows = [f'{label} · 已完成 {complete}／{len(keys)} 份（{complete/len(keys):.0%}）',
+                f'還有 {len(pending)} 份待處理，{late} 份逾期未交。']
+        if pending:
+            first = items[pending[0]]
+            rows.append(f"接下來是「{line_text(first['title'], 65)}」 · {due_text(first)}")
+        if missing:
+            rows.append(f'另外有 {missing} 份未標期限，未列入這段期間。')
+        return self.reply('\n'.join([*rows, fresh]), self.shortcuts())
+
+    def priority(self, keys, items, now, label, fresh, remember, missing):
+        dated = [k for k in keys if items[k].get('due_ts')]
+        if not dated:
+            return self.page(keys, items, now, '這些項目都沒有期限，暫時無法排序', fresh, remember)
+        first = items[dated[0]]
+        ref = remember(dated, focus=dated[0])
+        rows = [f"{label} · 建議先處理「{line_text(first['title'],70)}」",
+                f"{line_text(first['course_title'],55)} · {due_text(first)}",
+                '這份最早到期，' + conversation.relative_time(first['due_ts'],now) + '。']
+        choices = []
+        for index,key in enumerate(dated[:3],1):
+            row = items[key]
+            if index > 1:
+                rows.append(f"{index}. {line_text(row['title'],60)} · {due_text(row)}")
+            choices.append(button(line_text(f"{index}. {row['title']}",20),str(index),ref))
+        if missing + len(keys) > len(dated):
+            rows.append('未標期限的項目未列入排序。')
+        return self.reply('\n'.join([*rows, fresh]), choices + [say('全部待處理','我的作業')])
 
     def page(self, keys, items, now, heading, fresh, remember):
         ref = remember(keys, heading=heading)
@@ -260,10 +374,12 @@ class LineAssistant:
         rows = [line_text(item.get('title'), 110), line_text(item.get('course_title'), 80),
                 f'{status(item, now)} · {due_text(item)}']
         choices = []
+        if not done(item) and item.get('due_ts'):
+            rows.append(conversation.relative_time(item['due_ts'],now))
         if not item.get('todo'):
             count, total = item.get('submitted_count'), item.get('participant_count')
             if count is not None and total and 0 <= count <= total:
-                rows.append(f'已繳交 {count}／{total} 人（{count/total:.0%}）')
+                rows.append(f'已繳交 {count}／{total} 人（{count/total:.0%}），還有 {total-count} 人未交。')
             else:
                 rows.append('目前沒有繳交人數資料。')
             url = safe_assignment_url(item.get('url'))

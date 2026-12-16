@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from sqlalchemy import select, update
 from tests import test_line_reminder_menu as reminders
+from e3_tracker.assignments.domain import line_semantics
 from e3_tracker.assignments.domain.line_assistant import command, reminder_time
 from e3_tracker.assignments.domain.notifications import digest
 from e3_tracker.assignments.persistence.assignment_actions import work_plans
@@ -328,6 +329,55 @@ class AssistantTests(unittest.TestCase):
             self.ask('關閉助理')
             fn(*args)
             send.assert_not_called()
+
+    def test_free_form_webhook_and_rapid_followups(self):
+        self.save(self.item('HW1', days=1), self.item('HW2', days=2))
+        with patch.object(self.service, 'line_request') as send, patch.object(
+                self.delivery.pool, 'submit') as submit:
+            for text in ('我還欠老師什麼？', '那第二個呢', '還剩多久？', '嗨'):
+                self.webhook({'replyToken':'fake', 'type':'message',
+                              'source':{'type':'user','userId':self.target},
+                              'message':{'type':'text','text':text}})
+            self.assertEqual(submit.call_count, 4)
+            for call in submit.call_args_list:
+                fn, *args = call.args
+                fn(*args)
+            self.assertEqual(send.call_count,4)
+            self.assertIn('HW1', str(send.call_args_list[0]))
+            self.assertIn('HW2', str(send.call_args_list[1]))
+            self.assertIn('還剩', str(send.call_args_list[2]))
+            self.assertIn('嗨', str(send.call_args_list[3]))
+
+    def test_priority_scope_detail_and_progress(self):
+        self.save(self.item('HW1',days=1), self.item('HW2',days=2,submitted_count=12,participant_count=30),
+                  self.item('HW3',completed=True))
+        self.assertIn('建議先處理「HW1」', self.ask('我現在該優先處理哪個')['text'])
+        self.assertIn('HW2', self.ask('那第二個呢')['text'])
+        self.assertIn('12／30', self.ask('其他同學交了嗎')['text'])
+        self.assertIn('HW2', self.ask('剩多少時間')['text'])
+        self.assertIn('HW1', self.ask('上一份')['text'])
+        self.assertIn('1／3', self.ask('這學期的進度如何')['text'])
+        self.assertIn('HW2', self.ask('你可以幫我看看我有什麼要交嗎')['text'])
+        tomorrow = self.ask('那明天呢')['text']
+        self.assertIn('HW1', tomorrow)
+        self.assertNotIn('HW2', tomorrow)
+        self.assertIn('無法可靠回答',self.ask('今天天氣如何')['text'])
+        self.assertEqual(self.plans(), {})
+
+    def test_unclear_question_preserves_selection_without_model(self):
+        with patch('e3_tracker.assignments.domain.line_conversation.predict',return_value=''):
+            self.ask('我的作業')
+            self.assertIn('你是在問「HW1」', self.ask('嗯嗯所以咧')['text'])
+            self.assertIn('HW1', self.ask('還剩多久')['text'])
+            self.ask('清除對話')
+            self.assertIn('還沒弄清楚', self.ask('嗯嗯所以咧')['text'])
+
+    @unittest.skipUnless((line_semantics.ROOT/'intent_vectors.npy').is_file(), 'requires offline model')
+    def test_offline_paraphrase_without_keyword(self):
+        question = '我剛到家該從哪裡開始寫'
+        self.assertEqual(line_semantics.predict(question), 'urgent')
+        self.assertIn('建議先處理「HW1」', self.ask(question)['text'])
+        self.assertEqual(self.plans(), {})
 
     def test_help_and_customer_support_never_pass_as_queries(self):
         self.assertEqual(command('E3 助理'),'E3助理')

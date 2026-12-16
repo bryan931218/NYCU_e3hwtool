@@ -17,6 +17,12 @@ class AssistantDelivery:
     def available(self, owner):
         return self.assistant.available(owner)
 
+    def conversation(self, owner, target):
+        # Successive questions can share a delivery window. Clearing, opting out
+        # or rebinding invalidates all private replies still in the queue.
+        revision, context = self.assistant.state.read(owner, digest(target))
+        return context.get('conversation', revision)
+
     def receive(self, event, target, question, *, postback=False, unsend=False):
         if not self.assistant.enabled:
             return
@@ -36,13 +42,16 @@ class AssistantDelivery:
                 answer = self.assistant.handle(question, target, postback=postback, unsend=unsend)
             except ValueError:
                 answer = self.assistant.reply('作業、綁定或設定已變更，請重新查詢後再試。')
+            except Exception:
+                self.app.logger.warning('LINE assistant could not answer this request')
+                answer = self.assistant.reply('這次查詢暫時無法完成，請稍後再試。')
             if unsend or not answer:
                 return
             if not self.slots.acquire(blocking=False):
                 self.app.logger.warning('LINE assistant reply capacity reached')
                 return
             try:
-                version = self.assistant.state.read(owner, digest(target))[0] if owner else None
+                version = self.conversation(owner, target)
                 self.pool.submit(self._send, target, owner, token, answer, started, version)
             except Exception:
                 self.slots.release()
@@ -55,7 +64,7 @@ class AssistantDelivery:
             if (not self.available(owner) or time.monotonic() - started >= 45
                     or self.storage.line_reminder_owner(digest(target)) != owner):
                 return
-            if version and self.assistant.state.read(owner, digest(target))[0] != version:
+            if version and self.conversation(owner, target) != version:
                 return
             self.assistant.service.line_request('reply', {'replyToken': token, 'messages': [answer]})
         except Exception:
