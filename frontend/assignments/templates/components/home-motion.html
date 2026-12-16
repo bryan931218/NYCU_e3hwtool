@@ -1,0 +1,169 @@
+{# The three illustrations share a drafting grid and the same light source. #}
+<svg class="motion-art" viewBox="0 0 640 460" fill="none" aria-hidden="true" focusable="false"
+     stroke-linecap="round" stroke-linejoin="round">
+    <defs>
+        <linearGradient id="paper" x2=".8" y2="1">
+            <stop stop-color="#fcffff"/><stop offset=".5" stop-color="#d4f3ef"/><stop offset="1" stop-color="#91cdc9"/>
+        </linearGradient>
+        <linearGradient id="edge" x2="1" y2=".1">
+            <stop stop-color="#b1ffe7"/><stop offset=".42" stop-color="#3f988f"/>
+            <stop offset=".54" stop-color="#216568"/><stop offset="1" stop-color="#73cbc5"/>
+        </linearGradient>
+        <linearGradient id="glass" x2=".95" y2=".3">
+            <stop stop-color="#156665" stop-opacity=".65"/><stop offset=".46" stop-color="#1f565d" stop-opacity=".85"/>
+            <stop offset="1" stop-color="#102f3c" stop-opacity=".95"/>
+        </linearGradient>
+        <linearGradient id="rim" x2=".5" y2="1">
+            <stop stop-color="#c8fff2"/><stop offset=".52" stop-color="#65f4ca"/><stop offset="1" stop-color="#1bcda6"/>
+        </linearGradient>
+        <linearGradient id="dark-rim" x2="0" y2="1">
+            <stop stop-color="#51ccba"/><stop offset=".14" stop-color="#1d525c"/><stop offset=".75" stop-color="#163b47"/><stop offset="1" stop-color="#33897e"/>
+        </linearGradient>
+        <radialGradient id="dial" cx=".2" cy=".2" r="1">
+            <stop stop-color="#275158"/><stop offset=".8" stop-color="#0f2833"/><stop offset="1" stop-color="#143d42"/>
+        </radialGradient>
+        <radialGradient id="pool">
+            <stop stop-color="#32cdb2" stop-opacity=".23"/><stop offset="1" stop-color="#32cdb2" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="fade">
+            <stop offset=".52" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+        </radialGradient>
+        <pattern id="grid" width="80" height="42" patternUnits="userSpaceOnUse">
+            <path d="M0 0L80 42M80 0L0 42" stroke="currentColor" stroke-width=".7" opacity=".26"/>
+            <circle cx="40" cy="21" r="1.25" fill="currentColor" opacity=".6"/>
+        </pattern>
+        <mask id="horizon"><ellipse cx="320" cy="245" rx="327" ry="221" fill="url(#fade)"/></mask>
+        <g id="cross" stroke="currentColor"><path d="M-5 0H5M0-5V5"/></g>
+        <g id="card">
+            <rect width="244" height="241" rx="14" fill="url(#glass)" stroke="#62efce" stroke-width="1.7"/>
+            <rect x="10" y="10" width="224" height="221" rx="9" stroke="#91fff0" opacity=".28"/>
+            <path d="M28 205H95M28 215H60M222 29V86" stroke="#8cffe0" stroke-width="3" opacity=".55"/>
+        </g>
+        <g id="row">
+            <rect width="26" height="26" rx="5" fill="#12585b"/>
+            <path d="M7 13L12 18L20 8" stroke="#91ffe1" stroke-width="3.5"/>
+            <path d="M42 7H154" stroke="#38757b" stroke-width="7"/>
+            <path d="M42 21H116" stroke="#72a9a9" stroke-width="5"/>
+        </g>
+        <g id="binding">
+            <circle r="8" fill="#102d37"/>
+            <path d="M0 0C0-45 28-43 27-15" stroke="#0f3541" stroke-width="10"/>
+            <path d="M-2-1C-2-43 25-41 25-16" stroke="url(#rim)" stroke-width="5"/>
+        </g>
+        <g id="hour-marks" stroke="#91cec7" stroke-width="2">
+            <path d="M0-137V-122" stroke-width="4" stroke="#eafffe"/>
+            {% for i in range(1,5) %}
+            <path d="M0-137V-131" transform="rotate({{ i*6 }})"/>
+            {% endfor %}
+        </g>
+    </defs>
+
+    <g mask="url(#horizon)">
+        <path d="M0 0H640V460H0Z" fill="url(#grid)"/>
+        <path d="M0 378L640 42M0 42L640 378M320 0V460" stroke="currentColor" stroke-dasharray="3 6" opacity=".7"/>
+    </g>
+    <ellipse cx="327" cy="342" rx="252" ry="102" fill="url(#pool)"/>
+    <g opacity=".8">
+        <use href="#cross" x="80" y="126"/><use href="#cross" x="560" y="294"/>
+        <use href="#cross" x="160" y="378"/><use href="#cross" x="520" y="105"/>
+    </g>
+
+    <g class="scene scene-tasks">
+        <g stroke="currentColor" stroke-dasharray="2 5">
+            <path d="M96 141V317M542 133V314M313 18V193M325 263V438"/>
+        </g>
+        <g transform="matrix(.94 -.50 .90 .48 96 280)">
+            <use href="#card" y="6" opacity=".5"/>
+            <use href="#card"/>
+        </g>
+        <g class="middle-page">
+            <g transform="matrix(.94 -.50 .90 .48 96 231)">
+                <use href="#card" y="6" opacity=".75"/>
+                <use href="#card"/>
+            </g>
+        </g>
+        <g class="top-page">
+            <g transform="matrix(.94 -.50 .90 .48 96 182)">
+                <rect x="-6" y="6" width="244" height="241" rx="14" fill="url(#edge)" stroke="#90edd9"/>
+                <rect width="244" height="241" rx="14" fill="url(#paper)" stroke="white" stroke-width="2"/>
+                <g transform="translate(25 24)">
+                    <path d="M0 0H23V6H7V11H21V17H7V23H23V29H0ZM28 0H49V29H28V23H42V17H31V11H42V6H28Z" fill="#12545b"/>
+                    <path d="M144 6H193M166 19H193" stroke="#4e8689" stroke-width="5"/>
+                    <path d="M0 45H194" stroke="#85b5b7" stroke-width="1.5"/>
+                    <use href="#row" y="63"/>
+                    <use href="#row" y="112"/>
+                    <rect x="0" y="161" width="26" height="26" rx="5" stroke="#32696d" stroke-width="3"/>
+                    <path class="last-check" d="M6 174L12 180L21 168" stroke="#106455" stroke-width="4"/>
+                    <path d="M42 168H126" stroke="#38757b" stroke-width="7"/>
+                    <path d="M42 182H96" stroke="#72a9a9" stroke-width="5"/>
+                </g>
+            </g>
+        </g>
+        <g transform="translate(473 278) skewY(-14) scale(.91 1)">
+            <g class="approval">
+                <circle cx="9" cy="6" r="57" fill="#14645c" stroke="#5dc8ad" stroke-width="2"/>
+                <circle r="57" fill="url(#rim)" stroke="#d4fff2" stroke-width="2"/>
+                <circle r="48" stroke="#19836f" opacity=".48"/>
+                <path class="approval-mark" d="M-24 0L-7 17L24-15" stroke="#093d3a" stroke-width="10"/>
+            </g>
+        </g>
+    </g>
+
+    <g class="scene scene-calendar">
+        <path d="M139 397L224 432L514 320L466 54L432 269Z" fill="url(#glass)" stroke="#6cb4ad" stroke-width="2"/>
+        <path d="M148 391L436 280L514 320L224 432Z" fill="url(#dark-rim)" stroke="#62ddbd" stroke-width="2"/>
+        <g transform="matrix(.94 -.36 -.12 1 173 150)">
+            <rect x="6" y="7" width="310" height="250" rx="13" fill="url(#edge)" stroke="#82c0ba"/>
+            <rect width="310" height="250" rx="13" fill="url(#paper)" stroke="#fff" stroke-width="2"/>
+            <g class="calendar-leaf">
+                <rect y="61" width="310" height="187" rx="12" fill="url(#paper)"/>
+                <path stroke="#7db5b3" stroke-width="1" d="M22 107H288M22 140H288M22 173H288M22 206H288"/>
+                <g fill="#16474d" font-family="ui-monospace, monospace" font-weight="600" font-size="15" text-anchor="middle">
+                    {% for n in range(1,31) %}
+                    <text x="{{ 41 + ((n+1)%7)*38 }}" y="{{ 96 + ((n+1)//7)*33 }}">{{ n }}</text>
+                    {% endfor %}
+                </g>
+                <path d="M70 135H88M145 201H163M222 102H240" stroke="#178c75" stroke-width="3"/>
+                <g class="selected-day" transform="translate(193 157)">
+                    <rect x="-16" y="-15" width="32" height="30" rx="6" fill="#075951"/>
+                    <path d="M-8 0L-2 6L8-6" stroke="#89ffe2" stroke-width="4"/>
+                </g>
+            </g>
+            <path d="M0 62V13Q0 0 13 0H297Q310 0 310 13V62Z" fill="url(#glass)" stroke="#8cead7" stroke-width="2"/>
+            {% for x in [28,70,112,155,198,240,282] %}
+            <use href="#binding" x="{{ x }}" y="25"/>
+            {% endfor %}
+        </g>
+        <g class="sync-orbit" stroke-width="3">
+            <path d="M103 286C25 253 58 197 170 164M530 190C631 223 595 282 512 310" stroke="currentColor" opacity=".4" stroke-dasharray="2 8"/>
+            <path class="sync-trace" d="M103 286C25 253 58 197 170 164M530 190C631 223 595 282 512 310" stroke="var(--trace)"/>
+            <path d="M153 157L171 164L159 180M528 318L511 310L520 294" stroke="var(--trace)"/>
+        </g>
+    </g>
+
+    <g class="scene scene-reminder">
+        <g transform="translate(308 230) skewY(-12) scale(.91 1)">
+            <circle r="202" stroke="currentColor" stroke-dasharray="2 9"/>
+            <circle class="countdown" r="202" stroke="var(--trace)" stroke-width="3" stroke-dasharray="170 1099"/>
+            <circle cx="30" cy="12" r="172" fill="url(#dark-rim)" stroke="#71d9cb" stroke-width="2"/>
+            <path d="M0-172L30-160A172 172 0 0 1 30 184L0 172Z" fill="url(#dark-rim)"/>
+            <circle r="172" fill="url(#edge)" stroke="#acffeb" stroke-width="2"/>
+            <circle r="161" fill="url(#dial)" stroke="#133e46" stroke-width="4"/>
+            <circle r="151" stroke="#81d0b9" stroke-width="1" opacity=".65"/>
+            {% for i in range(12) %}
+            <use href="#hour-marks" transform="rotate({{ 30*i }})"/>
+            {% endfor %}
+            <circle r="95" stroke="#89ccc7" stroke-dasharray="1 9" opacity=".5"/>
+            <path class="hour-hand" d="M0 8V-75" stroke="#e5fffa" stroke-width="12"/>
+            <path class="minute-hand" d="M0 12V-108" stroke="#e5fffa" stroke-width="8"/>
+            <path class="second-hand" d="M0 23V-123" stroke="#50f2be" stroke-width="3"/>
+            <circle r="10" fill="url(#rim)" stroke="#1e4f50" stroke-width="3"/>
+        </g>
+        <g transform="translate(466 300) skewY(-12)">
+            <circle class="ping" r="52" stroke="var(--trace)" stroke-width="3"/>
+            <rect x="-42" y="-38" width="96" height="96" rx="23" fill="#177864" stroke="#91ffe4"/>
+            <rect x="-48" y="-48" width="96" height="96" rx="23" fill="url(#rim)" stroke="#d7fff6" stroke-width="2"/>
+            <path class="bell" d="M-23 15H23C14 4 23-18 4-21V-25H-4V-21C-23-18-14 4-23 15ZM-6 21A6 6 0 0 0 6 21" stroke="#0f4c43" stroke-width="4.5"/>
+        </g>
+    </g>
+</svg>

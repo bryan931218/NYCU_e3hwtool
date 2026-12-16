@@ -119,39 +119,108 @@ test('page transitions are opted in by E3 templates, not study templates, and re
   assert.doesNotMatch(read('../study/templates/admin_study_home.html'), /page-transitions/);
 });
 
-test('every continuous homepage animation can pause and respects reduced motion', () => {
+const homeSource = readFileSync(new URL('../assignments/static/js/home.js', import.meta.url), 'utf8');
+const sceneNames = ['tasks', 'calendar', 'reminder'];
+
+test('the homepage pauses all motion, respects reduced motion, and keeps art out of the interaction layer', () => {
   const css = readFileSync(new URL('../assignments/static/css/home.css', import.meta.url), 'utf8');
-  const paused = css.slice(css.indexOf('html.motion-paused'));
-  const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
-  for (const selector of ['.stationery-paper', '.demo-check.checked', '.demo-check.checked path', '.due-tag.complete', '.assignment-complete h3::after']) {
-    assert.ok(paused.includes(selector), `must pause ${selector}`);
-    assert.ok(reduced.includes(selector), `must disable ${selector}`);
-  }
-  assert.match(paused, /animation-play-state: paused/);
-  assert.match(reduced, /animation: none/);
-  assert.doesNotMatch(css, /(?:stat-shimmer|stat-pulse|perspective\(|ambient-drift|preview-float)/);
   const template = readFileSync(new URL('../assignments/templates/home.html', import.meta.url), 'utf8');
-  assert.doesNotMatch(template, /home-ambient/);
-  assert.match(template, /class="home-stationery" aria-hidden="true"/);
-  assert.equal((template.match(/class="stationery-paper"/g) || []).length, 4);
-  assert.match(css, /\.home-stationery\s*\{[^}]*pointer-events: none/);
-  assert.match(reduced, /\.home-stationery\s*\{\s*display: none/);
-  for (const frames of css.match(/@keyframes [^\n]+/g)) {
+  const art = readFileSync(new URL('../assignments/templates/components/home-motion.html', import.meta.url), 'utf8');
+  assert.match(css, /html\.motion-paused \.home-hero \*,\s*html\.motion-paused \.home-hero \*::after \{ animation-play-state: paused/);
+  assert.match(css, /prefers-reduced-motion: reduce[\s\S]*\.home-page \*, \.home-page \*::after \{ animation: none/);
+  assert.doesNotMatch(css, /(?:stat-shimmer|stat-pulse|perspective\(|ambient-drift|preview-float)/);
+  assert.match(art, /<svg class="motion-art"[^>]*aria-hidden="true"/);
+  assert.match(css, /\.motion-art\s*\{[^}]*pointer-events: none/);
+  assert.deepEqual([...template.matchAll(/data-animation="([^"]+)"/g)].map(match => match[1]), sceneNames);
+  for (const name of sceneNames) {
+    assert.ok(art.includes('class="scene scene-' + name + '"'));
+    assert.ok(css.includes('[data-scene="' + name + '"] .scene-' + name));
+  }
+  for (const [frames] of css.matchAll(/@keyframes [^{]+\{(?:[^{}]|\{[^{}]*\})*\}/g)) {
     assert.doesNotMatch(frames, /\b(?:width|height|top|left|margin|padding|filter|box-shadow)\s*:/);
   }
 });
 
-test('homepage pauses motion in a hidden tab and resumes without a timer loop', () => {
-  const code = readFileSync(new URL('../assignments/static/js/home.js', import.meta.url), 'utf8');
-  const listeners = new Map();
+function homeFixture(storage = new Map()) {
+  const listeners = {};
   const classes = new Map();
-  const root = { dataset: { theme: 'dark' }, style: {}, classList: { toggle: (name, value) => classes.set(name, value) } };
-  const button = { setAttribute() {}, addEventListener() {} };
-  const document = { hidden: true, documentElement: root, getElementById: () => button, addEventListener: (name, callback) => listeners.set(name, callback) };
-  runInNewContext(code, { document, localStorage: { getItem: () => null } });
-  assert.equal(classes.get('motion-paused'), true);
-  document.hidden = false;
-  listeners.get('visibilitychange')();
-  assert.equal(classes.get('motion-paused'), false);
-  assert.equal(button.hidden, false);
+  const root = { dataset: { theme: 'dark' }, classList: { toggle: (name, value) => classes.set(name, value) } };
+  const button = animation => ({
+    dataset: { animation }, hidden: true,
+    setAttribute(key, value) { this[key] = value; },
+    addEventListener(name, callback) { this[name] = callback; },
+  });
+  const buttons = sceneNames.map(button);
+  const homeThemeToggle = button();
+  const pauseScene = button();
+  const controls = { hidden: true, querySelectorAll: () => buttons };
+  const addEventListener = (name, callback) => { listeners[name] = callback; };
+  const document = {
+    hidden: true, documentElement: root, addEventListener,
+    getElementById: id => ({ homeThemeToggle, pauseScene })[id],
+    querySelector: selector => selector === '.scene-controls' ? controls : null,
+  };
+  const localStorage = storage
+    ? { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) }
+    : { getItem() { throw Error('blocked'); }, setItem() { throw Error('blocked'); } };
+  runInNewContext(homeSource, { document, window: { addEventListener }, localStorage });
+  return { document, root, classes, listeners, controls, buttons, homeThemeToggle, pauseScene };
+}
+
+test('homepage rotates through all three illustrations before repeating, including cached visits', () => {
+  const storage = new Map();
+  const seen = [];
+  for (let i = 0; i < 12; i++) {
+    const { root, listeners, controls, buttons } = homeFixture(storage);
+    const scene = root.dataset.scene;
+    assert.equal(controls.hidden, false);
+    assert.deepEqual(buttons.filter(b => b['aria-pressed'] === 'true').map(b => b.dataset.animation), [scene]);
+    listeners.pageshow({ persisted: false });
+    assert.equal(root.dataset.scene, scene);
+    assert.notEqual(scene, seen.at(-1));
+    seen.push(scene);
+    if (seen.length % 3 === 0) assert.deepEqual(seen.slice(-3).sort(), [...sceneNames].sort());
+    if (i === 11) {
+      listeners.pageshow({ persisted: true });
+      assert.notEqual(root.dataset.scene, scene);
+    }
+  }
+});
+
+test('homepage auto-pauses in a hidden tab and keeps manual pause and theme preferences', () => {
+  const storage = new Map();
+  const f = homeFixture(storage);
+  assert.equal(f.classes.get('motion-paused'), true);
+  f.document.hidden = false;
+  f.listeners.visibilitychange();
+  assert.equal(f.classes.get('motion-paused'), false);
+  f.pauseScene.click();
+  f.homeThemeToggle.click();
+  const g = homeFixture(storage);
+  assert.equal(g.homeThemeToggle.hidden, false);
+  assert.equal(g.root.dataset.theme, 'light');
+  g.document.hidden = false;
+  g.listeners.visibilitychange();
+  assert.equal(g.classes.get('motion-paused'), true);
+  g.pauseScene.click();
+  assert.equal(g.classes.get('motion-paused'), false);
+});
+
+test('manual selection determines the next visit and remains usable without browser storage', () => {
+  for (const storage of [new Map(), null]) {
+    const f = homeFixture(storage);
+    for (const button of f.buttons) {
+      button.click();
+      assert.equal(f.root.dataset.scene, button.dataset.animation);
+      assert.equal(button['aria-pressed'], 'true');
+    }
+    f.homeThemeToggle.click();
+    f.pauseScene.click();
+    f.listeners.pageshow({ persisted: true });
+    assert.notEqual(f.root.dataset.scene, 'reminder');
+    if (storage) {
+      f.buttons[0].click();
+      assert.notEqual(homeFixture(storage).root.dataset.scene, 'tasks');
+    }
+  }
 });
