@@ -99,11 +99,14 @@ html[data-theme="dark"] .icon-sun { display: inline; }
 .marker-rays { stroke: #ffac48; stroke-width: 7; }
 .scene-view { margin: 0; min-width: 0; }
 .motion-art { display: block; width: 100%; height: auto; color: var(--secondary); pointer-events: none; }
-[data-story] { display: none; }
-html:not([data-scene]) [data-story="delivery"],
-[data-scene="delivery"] [data-story="delivery"],
-[data-scene="deadline"] [data-story="deadline"],
-[data-scene="finish"] [data-story="finish"] { display: inline; }
+/* SVG descendants can keep animating under a hidden group. Only run the visible story. */
+html[data-scene]:not([data-scene="delivery"]) [data-story="delivery"],
+html:not([data-scene="deadline"]) [data-story="deadline"],
+html:not([data-scene="finish"]) [data-story="finish"] {
+  display: none;
+  animation: none;
+  & * { animation: none; }
+}
 
 .home-stats {
   display: grid;
@@ -170,21 +173,24 @@ html:not([data-scene]) [data-story="delivery"],
   .cover-date { font-size: 11px; }
 }
 
-/* The final pose is readable without animation. Each vignette plays once. */
+/* Keep the final pose readable without motion. Only small details loop after the entrance. */
 .eyes, .snooze, .ring, .lookout, .watch, .leaf, .folder-lid {
   transform-box: fill-box;
   transform-origin: center;
 }
 .minute { transform: rotate(44deg); }
 @media (prefers-reduced-motion: no-preference) {
+  .motion-art { --idle-start: 4.7s; }
   .marker-loop { stroke-dasharray: 1; animation: sketch .85s .15s ease-out backwards; }
   .marker-rays, .flourish { animation: appear .3s .9s ease-out backwards; }
   [data-story] { animation: enter .55s cubic-bezier(.18,.83,.37,1); }
-  .eyes { animation: blink 4.5s steps(1); }
-  .pupils { animation: follow 4.2s ease-in-out; }
-  .drift { animation: drift 2.3s ease-in-out 2; }
+  .eyes { animation: blink 4.5s steps(1), blink 7.3s var(--idle-start) steps(1) infinite; }
+  .pupils { animation: follow 4.2s ease-in-out, glance 9s var(--idle-start) ease-in-out infinite; }
+  .drift { animation: drift 2.3s ease-in-out 2, sway 5.6s var(--idle-start) ease-in-out infinite; }
+  .motion-art use[href="#flash"] { animation: glimmer 4.8s var(--idle-start) ease-in-out infinite; }
+  .motion-art use[href="#flash"]:last-child { animation-delay: calc(var(--idle-start) + 2.4s); }
   .wind { animation: breeze 4.2s linear; }
-  .fly { animation: fly 4.7s ease-in-out; }
+  .fly { animation: fly var(--idle-start) ease-in-out, glide 4.4s var(--idle-start) ease-in-out infinite; }
   .lookout { animation: peek 4.5s ease-out; }
   .folder-lid { transform-origin: bottom; animation: open-folder 4.3s ease-out; }
   .file-sheet { animation: collect 4.3s ease-in-out; }
@@ -192,11 +198,13 @@ html:not([data-scene]) [data-story="delivery"],
   .leaf { transform-origin: top; animation: flip .95s .32s ease-in-out; }
   .circled { stroke-dasharray: 1; animation: sketch .48s 1.4s ease-out backwards; }
   .minute { animation: hurry 1.7s .2s ease-in-out; }
+  .second-hand { animation: tick 60s var(--idle-start) steps(60) infinite; }
   .ring { animation: alarm .26s 1.85s ease-in-out 5; }
   .sound { animation: chime .52s 1.85s ease-out 3; }
   .snooze { animation: wake 4.5s ease-out; }
   .watch { animation: inspect 4s ease-in-out; }
   .write { animation: write 4s ease-in-out; }
+  .balanced-pencil { animation: balance 5s var(--idle-start) ease-in-out infinite; }
   .pencil-check { stroke-dasharray: 1; animation: check 4s linear; }
 }
 @keyframes enter { from { transform: translateY(12px); opacity: .3; } }
@@ -246,6 +254,15 @@ html:not([data-scene]) [data-story="delivery"],
   80% { transform: translate(8px, -4px); }
 }
 @keyframes check { 0%, 29% { stroke-dashoffset: 1; } 34% { stroke-dashoffset: .72; } 46%, 100% { stroke-dashoffset: 0; } }
+@keyframes glance {
+  0%, 26%, 61%, 100% { transform: none; }
+  31%, 50% { transform: translate(-6px, 3px); }
+}
+@keyframes sway { 50% { transform: translateY(-5px) rotate(-4deg); } }
+@keyframes glimmer { 50% { opacity: .46; } }
+@keyframes glide { 50% { transform: translate(4px, -8px) rotate(-3deg); } }
+@keyframes tick { to { transform: rotate(360deg); } }
+@keyframes balance { 50% { transform: rotate(-1.4deg); } }
 html.motion-paused .home-hero * { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .home-page * { animation: none !important; transition: none !important; }

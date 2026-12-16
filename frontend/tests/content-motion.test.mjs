@@ -122,23 +122,33 @@ test('page transitions are opted in by E3 templates, not study templates, and re
 const homeSource = readFileSync(new URL('../assignments/static/js/home.js', import.meta.url), 'utf8');
 const sceneNames = ['delivery', 'deadline', 'finish'];
 
-test('cover illustrations are decorative, finish on their own and respect reduced motion', () => {
+test('cover illustrations stay decorative and respect reduced motion and hidden tabs', () => {
   const css = readFileSync(new URL('../assignments/static/css/home.css', import.meta.url), 'utf8');
   const template = readFileSync(new URL('../assignments/templates/home.html', import.meta.url), 'utf8');
   const art = readFileSync(new URL('../assignments/templates/components/home-motion.html', import.meta.url), 'utf8');
   assert.match(css, /html\.motion-paused \.home-hero \* \{ animation-play-state: paused/);
   assert.match(css, /prefers-reduced-motion: reduce[\s\S]*\.home-page \* \{ animation: none/);
-  assert.doesNotMatch(css, /infinite|background-image|stat-shimmer|stat-pulse/);
+  assert.doesNotMatch(css, /background-image|stat-shimmer|stat-pulse/);
   assert.doesNotMatch(template, /scene-controls|data-animation|hero-description/);
   assert.match(art, /<svg class="motion-art"[^>]*aria-hidden="true"/);
   assert.match(css, /\.motion-art\s*\{[^}]*pointer-events: none/);
   assert.deepEqual([...art.matchAll(/data-story="([^"]+)"/g)].map(match => match[1]), sceneNames);
   for (const name of sceneNames) {
-    assert.ok(css.includes('[data-scene="' + name + '"] [data-story="' + name + '"]'));
+    assert.ok(css.includes(':not([data-scene="' + name + '"]) [data-story="' + name + '"]'));
   }
   for (const [frames] of css.matchAll(/@keyframes [^{]+\{(?:[^{}]|\{[^{}]*\})*\}/g)) {
     assert.doesNotMatch(frames, /\b(?:width|height|top|left|margin|padding|filter|box-shadow)\s*:/);
   }
+});
+
+test('only small details keep moving after the cover entrance in every scene', () => {
+  const css = readFileSync(new URL('../assignments/static/css/home.css', import.meta.url), 'utf8');
+  const loops = [...css.matchAll(/animation:\s*([^;]+infinite);/g)].map(match => match[1].split(',').at(-1).trim());
+  assert.deepEqual(loops.map(loop => loop.split(' ')[0]).sort(),
+    ['balance', 'blink', 'glance', 'glide', 'glimmer', 'sway', 'tick']);
+  for (const loop of loops) assert.ok(loop.includes('var(--idle-start)'), loop);
+  assert.match(css, /\.fly \{ animation: fly var\(--idle-start\)/);
+  assert.doesNotMatch(homeSource, /setInterval|requestAnimationFrame|setTimeout/);
 });
 
 function homeFixture(storage = new Map()) {
