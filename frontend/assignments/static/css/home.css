@@ -102,7 +102,11 @@ html[data-theme="dark"] .icon-sun { display: inline; }
 /* SVG descendants can keep animating under a hidden group. Only run the visible story. */
 html[data-scene]:not([data-scene="delivery"]) [data-story="delivery"],
 html:not([data-scene="deadline"]) [data-story="deadline"],
-html:not([data-scene="finish"]) [data-story="finish"] {
+html:not([data-scene="finish"]) [data-story="finish"],
+html:not([data-scene="mail"]) [data-story="mail"],
+html:not([data-scene="notify"]) [data-story="notify"],
+html:not([data-scene="export"]) [data-story="export"],
+html:not([data-scene="files"]) [data-story="files"] {
   display: none;
   animation: none;
   & * { animation: none; }
@@ -174,7 +178,7 @@ html:not([data-scene="finish"]) [data-story="finish"] {
 }
 
 /* Keep the final pose readable without motion. Only small details loop after the entrance. */
-.eyes, .snooze, .ring, .lookout, .watch, .leaf, .folder-lid {
+.eyes, .snooze, .ring, .lookout, .watch, .leaf, .folder-lid, .handset, .saucer, .beam {
   transform-box: fill-box;
   transform-origin: center;
 }
@@ -206,6 +210,47 @@ html:not([data-scene="finish"]) [data-story="finish"] {
   .write { animation: write 4s ease-in-out; }
   .balanced-pencil { animation: balance 5s var(--idle-start) ease-in-out infinite; }
   .pencil-check { stroke-dasharray: 1; animation: check 4s linear; }
+
+  /* Mail arrives before the flag flips up. */
+  .letter { animation: post 2.1s ease-out; }
+  .mail-sorter { animation: peek 3.8s ease-out; }
+  .take-mail { animation: catch-letter 2.1s ease-out; }
+  .post-flag { animation: raise-flag 2.8s ease-out, wave 4.6s var(--idle-start) ease-in-out infinite; }
+
+  /* The phone buzzes once. The chat bubble stays active. */
+  .handset { animation: buzz .2s .7s ease-in-out 3; }
+  .message-cat { animation: wake 3.6s ease-out; }
+  .notification { animation: pop .65s .75s ease-out backwards; }
+  .reply { animation: pop .65s 2.5s ease-out backwards; }
+  .little-bell {
+    transform-origin: 0 -41px;
+    animation: alarm .33s 1.25s ease-in-out 4, bell-sway 5.4s var(--idle-start) ease-in-out infinite;
+  }
+  .message-progress { animation: sketch 1.1s 1.4s ease-out backwards; }
+  .typing { animation: typing 3s var(--idle-start) ease-in-out infinite; }
+  .typing:nth-child(2) { animation-delay: calc(var(--idle-start) + .18s); }
+  .typing:nth-child(3) { animation-delay: calc(var(--idle-start) + .36s); }
+
+  /* The feed and output rollers move in sync. */
+  .printer-cat { animation: inspect 3.4s ease-in-out; }
+  .feed { animation: feed 2.4s .3s ease-in-out backwards; }
+  .spreadsheet { animation: print-rows 2.4s .3s ease-in-out backwards; }
+  .download-seal { animation: pop .58s 2.5s ease-out backwards; }
+  .export-arrow { animation: more-rows 4.2s var(--idle-start) ease-in-out infinite; }
+  .lamp { animation: scan 3.6s var(--idle-start) ease-in-out infinite; }
+  .lamp:nth-child(2) { animation-delay: calc(var(--idle-start) + .36s); }
+  .lamp:nth-child(3) { animation-delay: calc(var(--idle-start) + .72s); }
+
+  /* Files fan out from one point beneath the saucer. */
+  .saucer { animation: arrival 1.2s ease-out, hover-craft 5.4s var(--idle-start) ease-in-out infinite; }
+  .beam { transform-origin: top; animation: project .45s .87s ease-out backwards; }
+  .course-file { animation: receive .98s ease-out backwards; }
+  .file-1 { --launch-x: 106px; animation-delay: 1.12s; }
+  .file-2 { --launch-x: -106px; animation-delay: 1.75s; }
+  .file-3 { --launch-x: 0px; animation-delay: 2.38s; }
+  .transfer { animation: appear .45s 3.35s ease-out backwards, transfer 3.2s var(--idle-start) ease-in-out infinite; }
+  .porthole { animation: scan 3s var(--idle-start) ease-in-out infinite; }
+  .porthole:nth-of-type(even) { animation-delay: calc(var(--idle-start) + 1.5s); }
 }
 @keyframes enter { from { transform: translateY(12px); opacity: .3; } }
 @keyframes appear { from { opacity: 0; transform: translate(-4px, 5px); } }
@@ -263,6 +308,51 @@ html:not([data-scene="finish"]) [data-story="finish"] {
 @keyframes glide { 50% { transform: translate(4px, -8px) rotate(-3deg); } }
 @keyframes tick { to { transform: rotate(360deg); } }
 @keyframes balance { 50% { transform: rotate(-1.4deg); } }
+@keyframes post {
+  0% { transform: translate(-163px, -103px) rotate(-23deg) scale(.35); opacity: 0; }
+  35% { transform: translate(-64px, -70px) rotate(12deg); opacity: 1; }
+  68% { transform: translateY(8px) rotate(-4deg); }
+  80% { transform: translateY(-5px); }
+}
+@keyframes catch-letter { 0%, 50% { transform: translateY(-29px); opacity: 0; } 69% { transform: translateY(5px); opacity: 1; } }
+@keyframes raise-flag {
+  0%, 52% { transform: rotate(-85deg); }
+  76% { transform: rotate(8deg); }
+  89% { transform: rotate(-4deg); }
+}
+@keyframes wave { 50% { transform: rotate(2.8deg); } }
+@keyframes buzz { 25% { transform: rotate(-1.6deg); } 75% { transform: rotate(1.6deg); } }
+@keyframes pop {
+  from { transform: translateY(20px) scale(.4); opacity: 0; }
+  62% { transform: translateY(-4px) scale(1.07); opacity: 1; }
+  83% { transform: scale(.97); }
+}
+@keyframes bell-sway {
+  0%, 22%, 100% { transform: none; }
+  6% { transform: rotate(6deg); }
+  15% { transform: rotate(-5deg); }
+}
+@keyframes typing { 0%, 25%, 100% { transform: none; } 12% { transform: translateY(-8px); } }
+@keyframes feed { from { transform: translateY(-22px); } }
+@keyframes print-rows {
+  from { transform: translate(42px, -166px); }
+  28%, 38% { transform: translate(21px, -105px); }
+  63%, 73% { transform: translate(7px, -54px); }
+}
+@keyframes more-rows { 0%, 37%, 100% { transform: none; } 18% { transform: translateY(5px); } }
+@keyframes scan { 0%, 54%, 100% { opacity: 1; } 24% { opacity: .32; } }
+@keyframes arrival {
+  0% { transform: translate(163px, -45px) rotate(-15deg) scale(.5); opacity: 0; }
+  67% { transform: translate(-13px, 8px) rotate(3deg); opacity: 1; }
+}
+@keyframes project { from { transform: scaleY(.08); opacity: 0; } }
+@keyframes receive {
+  0% { transform: translate(var(--launch-x), -78px) scale(.15); opacity: 0; }
+  75% { transform: translateY(6px); opacity: 1; }
+  88% { transform: translateY(-3px); }
+}
+@keyframes hover-craft { 50% { transform: translate(5px, -8px) rotate(-2deg); } }
+@keyframes transfer { 0%, 54%, 100% { transform: none; opacity: 1; } 27% { transform: translateY(8px); opacity: .45; } }
 html.motion-paused .home-hero * { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .home-page * { animation: none !important; transition: none !important; }

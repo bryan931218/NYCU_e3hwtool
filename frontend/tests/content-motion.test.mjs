@@ -120,7 +120,7 @@ test('page transitions are opted in by E3 templates, not study templates, and re
 });
 
 const homeSource = readFileSync(new URL('../assignments/static/js/home.js', import.meta.url), 'utf8');
-const sceneNames = ['delivery', 'deadline', 'finish'];
+const sceneNames = ['delivery', 'deadline', 'finish', 'mail', 'notify', 'export', 'files'];
 
 test('cover illustrations stay decorative and respect reduced motion and hidden tabs', () => {
   const css = readFileSync(new URL('../assignments/static/css/home.css', import.meta.url), 'utf8');
@@ -144,8 +144,11 @@ test('cover illustrations stay decorative and respect reduced motion and hidden 
 test('only small details keep moving after the cover entrance in every scene', () => {
   const css = readFileSync(new URL('../assignments/static/css/home.css', import.meta.url), 'utf8');
   const loops = [...css.matchAll(/animation:\s*([^;]+infinite);/g)].map(match => match[1].split(',').at(-1).trim());
-  assert.deepEqual(loops.map(loop => loop.split(' ')[0]).sort(),
-    ['balance', 'blink', 'glance', 'glide', 'glimmer', 'sway', 'tick']);
+  const idleNames = new Set(loops.map(loop => loop.split(' ')[0]));
+  assert.deepEqual(idleNames, new Set([
+    'balance', 'blink', 'glance', 'glide', 'glimmer', 'sway', 'tick',
+    'wave', 'bell-sway', 'typing', 'more-rows', 'scan', 'hover-craft', 'transfer',
+  ]));
   for (const loop of loops) assert.ok(loop.includes('var(--idle-start)'), loop);
   assert.match(css, /\.fly \{ animation: fly var\(--idle-start\)/);
   assert.doesNotMatch(homeSource, /setInterval|requestAnimationFrame|setTimeout/);
@@ -174,22 +177,29 @@ function homeFixture(storage = new Map()) {
   return { document, root, classes, listeners, homeThemeToggle, coverDate };
 }
 
-test('homepage rotates through all three illustrations before repeating, including cached visits', () => {
+test('homepage rotates through all illustrations before repeating, including cached visits', () => {
   const storage = new Map([['e3_home_scenes', 'tasks,calendar,reminder']]);
   const seen = [];
-  for (let i = 0; i < 12; i++) {
+  const count = sceneNames.length;
+  for (let i = 0; i < count * 4; i++) {
     const { root, listeners } = homeFixture(storage);
     const scene = root.dataset.scene;
     listeners.pageshow({ persisted: false });
     assert.equal(root.dataset.scene, scene);
     assert.notEqual(scene, seen.at(-1));
     seen.push(scene);
-    if (seen.length % 3 === 0) assert.deepEqual(seen.slice(-3).sort(), [...sceneNames].sort());
-    if (i === 11) {
+    if (seen.length % count === 0) assert.deepEqual(seen.slice(-count).sort(), [...sceneNames].sort());
+    if (i === count * 4 - 1) {
       listeners.pageshow({ persisted: true });
       assert.notEqual(root.dataset.scene, scene);
     }
   }
+});
+
+test('returning visitors who saw the previous three scenes get all four new stories next', () => {
+  const storage = new Map([['e3_home_scenes', 'delivery,finish,deadline']]);
+  const seen = Array.from({ length: 4 }, () => homeFixture(storage).root.dataset.scene);
+  assert.deepEqual(seen.sort(), ['export', 'files', 'mail', 'notify']);
 });
 
 test('homepage pauses in a hidden tab and shows the date and preferred theme on return', () => {

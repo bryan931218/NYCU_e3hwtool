@@ -168,4 +168,198 @@
         <g transform="translate(89 171) rotate(-28)"><g class="drift"><use href="#paperclip"/></g></g>
         <use href="#flash" x="530" y="397"/><use href="#flash" x="69" y="260"/>
     </g>
+
+    {# A new course message arrives and the mailbox flag springs up. #}
+    <g data-story="mail">
+        <path class="wind" d="M86 300C-7 142 227 35 201 117C185 169 70 62 317 47" stroke="currentColor" stroke-width="2.7" stroke-dasharray="8 11"/>
+        <g transform="rotate(-6 330 251)">
+            <path fill="#f4ac48" d="M302 309H393V431H302Z"/>
+            <path fill="#d67543" d="M365 329H393V431H365Z"/>
+            <path d="M316 368V406M330 374V389" stroke="#fff0ac"/>
+            <rect x="215" y="315" width="282" height="36" rx="10" fill="#ffcd79"/>
+            <path d="M242 340H480" stroke="#bf703b" stroke-width="6"/>
+            <path fill="#7be2c2" d="M236 104H432C500 104 536 153 536 214V325H290Z"/>
+            <path fill="#32ac98" stroke="none" d="M329 287H517V178Q534 202 534 236V323H336Z"/>
+            <path d="M325 122H431Q479 122 500 158" stroke="#cbffe6" stroke-width="6"/>
+            <path fill="#48b8a4" d="M136 325V209A105 105 0 0 1 346 209V325Z"/>
+            <path fill="#344165" d="M151 309V209A90 90 0 0 1 331 209V309Z"/>
+            <path fill="url(#dots)" stroke="none" d="M152 308V210Q171 262 245 260H331V308Z"/>
+            <g transform="translate(242 223)">
+                <g class="mail-sorter">{{ cat() }}</g>
+            </g>
+            <path fill="#389781" d="M137 311H344L279 372Q268 384 249 384H75Q44 384 64 362Z"/>
+            <path fill="#7be2c2" d="M137 308H344L274 363Q263 372 245 372H73Q52 372 65 359Z"/>
+            <path d="M369 302H505" stroke="#216d62" stroke-width="5"/>
+            <circle cx="372" cy="263" r="5" fill="#fff6de"/><circle cx="504" cy="263" r="5" fill="#fff6de"/>
+            <g transform="translate(424 230)">
+                <g class="post-flag">
+                    <rect x="-10" y="-162" width="20" height="165" rx="9" fill="#fff5dc"/>
+                    <path fill="#ff7954" d="M-10-156Q-10-168 2-168H90L73-139L90-109H-10Z"/>
+                    <path d="M3-155H63" stroke="#ffc89b" stroke-width="5"/>
+                    <path fill="url(#dots)" stroke="none" opacity=".35" d="M-7-128H72L86-111H-7Z"/>
+                </g>
+                <circle r="21" fill="#ffbd53"/><circle r="7" fill="#fff8e3"/>
+            </g>
+            <g transform="translate(188 306) rotate(13)">
+                <g class="letter">
+                    <rect x="-94" y="-58" width="188" height="118" rx="10" fill="#fff6df"/>
+                    <path d="M-91 56L-7-12Q0-19 7-12L91 56" fill="#ffe7bf"/>
+                    <path d="M-91-54L-10 12Q0 20 10 12L91-54" fill="#fffdf1"/>
+                    <circle cy="9" r="19" fill="#ff7853"/>
+                    <path d="M-8 9L-2 15L9 3" stroke="#fff7e2" stroke-width="5"/>
+                </g>
+            </g>
+            <use class="take-mail" href="#paw" x="228" y="256"/>
+            <use href="#paw" x="304" y="304"/>
+        </g>
+        <g transform="translate(561 346) rotate(33)"><g class="drift"><use href="#paperclip"/></g></g>
+        <use href="#flash" x="333" y="67"/><use href="#flash" x="584" y="159"/>
+    </g>
+
+    {# A mobile assignment reminder lands, then the bell and typing dots keep time. #}
+    <g data-story="notify">
+        <g transform="rotate(-9 317 235)">
+            <g class="handset">
+                <rect x="204" y="44" width="239" height="392" rx="42" fill="#626bb0"/>
+                <rect x="194" y="36" width="238" height="390" rx="40" fill="#aeb9ff"/>
+                <rect x="210" y="52" width="206" height="357" rx="26" fill="#fff9e9"/>
+                <rect x="269" y="52" width="89" height="20" rx="10" fill="#151923"/>
+                <circle cx="345" cy="61" r="4" fill="#7be2c2" stroke="none"/>
+                <path d="M193 127V161M193 177V211M441 145V199" stroke-width="7"/>
+                <path d="M280 395H347" stroke-width="7"/>
+                <path d="M232 93H268M232 106H252" stroke-width="5" opacity=".6"/>
+                <g transform="translate(315 195) scale(.9)">
+                    <g class="message-cat">{{ cat() }}</g>
+                </g>
+                <g class="alert-card">
+                    <rect x="227" y="220" width="174" height="142" rx="16" fill="#80e4c3"/>
+                    <circle cx="262" cy="262" r="19" fill="#fff8e3"/>
+                    <path d="M254 262L261 269L272 254M299 255H374M299 270H342" stroke-width="6"/>
+                    <path d="M246 300H378M246 316H335" stroke-width="5"/>
+                    <path d="M248 340H376" stroke="#319582" stroke-width="9"/>
+                    <path class="message-progress" d="M248 340H353" pathLength="1" stroke-width="9" stroke-dasharray="1"/>
+                    <use href="#paw" x="272" y="222"/><use href="#paw" x="351" y="222"/>
+                </g>
+            </g>
+        </g>
+        <g transform="translate(461 133) rotate(8)">
+            <g class="notification">
+                <path fill="#2aa486" d="M-86-39Q-86-61-61-61H63Q91-61 91-35V35Q91 60 65 60H-14L-53 88V60H-62Q-86 60-86 36Z"/>
+                <path fill="#80e4c3" d="M-90-47Q-90-69-65-69H60Q87-69 87-43V27Q87 52 62 52H-18L-57 80V52H-66Q-90 52-90 28Z"/>
+                <g class="little-bell">
+                    <circle cy="16" r="12" fill="#f17b41"/>
+                    <path d="M-37 13C-16-2-40-32-6-41V-46Q0-54 6-46V-41C40-32 16-2 37 13V17H-37Z" fill="#ffbb49"/>
+                    <path d="M-14-12Q-14-25-6-27" stroke="#fff5cf" stroke-width="5"/>
+                </g>
+                <path d="M-46-30L-56-39M-50-14H-65M46-30L56-39M50-14H65" stroke-width="5"/>
+                <g transform="translate(77 -60)">
+                    <circle r="29" fill="#ff7853"/><path d="M-5-5L3-12V12" stroke-width="6"/>
+                </g>
+            </g>
+        </g>
+        <g transform="translate(139 250) rotate(-9)">
+            <g class="reply">
+                <path fill="#ffbe55" d="M-70-19Q-70-42-46-42H46Q70-42 70-18V14Q70 38 45 38H39V59L8 38H-46Q-70 38-70 14Z"/>
+                <g fill="#151923" stroke="none">
+                    <circle class="typing" cx="-31" cy="-2" r="8"/><circle class="typing" cy="-2" r="8"/><circle class="typing" cx="31" cy="-2" r="8"/>
+                </g>
+            </g>
+        </g>
+        <g transform="translate(525 348) rotate(24)"><g class="drift"><use href="#paperclip"/></g></g>
+        <use href="#flash" x="116" y="128"/><use href="#flash" x="576" y="260"/>
+    </g>
+
+    {# The assignment export rolls out one row at a time. #}
+    <g data-story="export">
+        <g transform="rotate(-6 333 269)">
+            <path d="M163 189L182 96Q185 82 204 82H438Q457 82 460 96L474 189Z" fill="#416c79"/>
+            <g class="feed">
+                <path d="M216 170L208 40H428L420 170Z" fill="#fff6df"/>
+                <path d="M233 65H402M232 83H352M232 100H393" stroke="#657184" stroke-width="6"/>
+            </g>
+            <g transform="translate(183 127) rotate(-8)"><g class="printer-cat">{{ cat() }}</g></g>
+            <rect x="105" y="159" width="437" height="181" rx="33" fill="#388f85"/>
+            <rect x="105" y="147" width="437" height="174" rx="33" fill="#81e3c0"/>
+            <path d="M124 185Q124 164 147 164H500" stroke="#c9ffe1" stroke-width="6"/>
+            <path fill="url(#dots)" opacity=".35" stroke="none" d="M109 268L148 251V317Q109 317 109 281ZM507 247L540 231V286Q540 316 507 317Z"/>
+            <use href="#paw" x="142" y="151"/><use href="#paw" x="222" y="151"/>
+            <rect x="142" y="193" width="93" height="31" rx="11" fill="#285560"/>
+            <g stroke="none" fill="#baffcf">
+                <circle class="lamp" cx="162" cy="208" r="7"/><circle class="lamp" cx="188" cy="208" r="7"/><circle class="lamp" cx="214" cy="208" r="7"/>
+            </g>
+            <g transform="translate(452 206)">
+                <circle r="17" fill="#ffbd53"/><circle cx="47" r="17" fill="#ff805e"/>
+                <path d="M-5 0H5M47-5V5"/>
+            </g>
+            <rect x="146" y="248" width="353" height="48" rx="16" fill="#182a39"/>
+            <path d="M165 265H480" stroke="#517480" stroke-width="6"/>
+            <g transform="translate(181 273)">
+                <clipPath id="output-slot"><path d="M-66 0H327V173H-66Z"/></clipPath>
+                <g clip-path="url(#output-slot)">
+                    <g class="spreadsheet">
+                        <path d="M1-8H284Q280 86 246 158H-42Q-4 75 1-8Z" fill="#fff9e9"/>
+                        <g transform="translate(18 18) skewX(-13)">
+                            <rect width="244" height="115" rx="5" fill="#fff9e9" stroke-width="3"/>
+                            <path d="M0 0H244V27H0Z" fill="#37b48d" stroke-width="3"/>
+                            <path d="M0 57H244M0 86H244M41 0V115M171 0V115" stroke-width="2.5"/>
+                            <path d="M59 42H144M59 71H117M59 100H133" stroke-width="5"/>
+                            <path d="M189 42H222M189 71H215M189 100H221" stroke-width="9" stroke="#a7b3fb"/>
+                            <path d="M13 40L19 47L29 35M13 70L19 77L29 65" stroke="#087963" stroke-width="5"/>
+                            <circle cx="21" cy="100" r="6" fill="#ffb94d" stroke-width="2"/>
+                        </g>
+                    </g>
+                </g>
+            </g>
+        </g>
+        <g transform="translate(503 352) rotate(9)">
+            <g class="download-seal">
+                <circle cy="6" r="61" fill="#6d76bf"/>
+                <circle r="61" fill="#b5bcff"/>
+                <circle r="49" fill="#fff9e8" stroke-width="3"/>
+                <path class="export-arrow" d="M0-30V10M-17-6L0 11L17-6" stroke-width="9"/>
+                <path d="M-23 24H23" stroke-width="7"/>
+            </g>
+        </g>
+        <g transform="translate(512 79) rotate(32)"><g class="drift"><use href="#paperclip"/></g></g>
+        <use href="#flash" x="74" y="311"/><use href="#flash" x="604" y="196"/>
+    </g>
+
+    {# A flying saucer downloads course files into a document tray. #}
+    <g data-story="files">
+        <path class="beam" d="M283 176L170 379H488L377 176Z" fill="#ffc255" fill-opacity=".18" stroke="#ffbd53" stroke-width="2.5" stroke-dasharray="6 9"/>
+        <path d="M146 388L192 329Q198 319 212 319H449Q463 319 470 331L515 389Z" fill="#d78345"/>
+        <path d="M180 379L210 338H450L483 379Z" fill="#82534a"/>
+        {% for x,y,angle,ink in [(232,306,-19,'#b2bcff'),(417,307,18,'#85e9c8'),(326,286,-4,'#fff9e7')] %}
+        <g transform="translate({{ x }} {{ y }}) rotate({{ angle }})">
+            <g class="course-file file-{{ loop.index }}">
+                <path fill="{{ ink }}" d="M-55-30H19L53 4V88H-55Z"/>
+                <path d="M19-30V4H53" fill="#fff1c5"/>
+                <path d="M-35-7H-5M-35 15H31M-35 34H17" stroke-width="6"/>
+            </g>
+        </g>
+        {% endfor %}
+        <path fill="#f37b4b" d="M142 386H517L502 433Q499 446 483 446H175Q159 446 155 432Z"/>
+        <path fill="#ffbf53" d="M143 369H254L279 398H380L405 369H518L505 421Q502 433 486 433H172Q157 433 154 421Z"/>
+        <path d="M173 383H232M424 383H490" stroke="#fff0b8" stroke-width="6"/>
+        <path d="M246 402L267 421H180Q166 421 166 402Z" stroke="none" fill="url(#dots)" opacity=".3"/>
+        <g class="saucer">
+            <g transform="rotate(5 330 153)">
+                <ellipse cx="330" cy="166" rx="126" ry="39" fill="#5e6eb7"/>
+                <ellipse cx="330" cy="185" rx="75" ry="19" fill="#ffcc63"/>
+                <path d="M213 139Q224 24 330 24Q437 24 448 139Z" fill="#a5d7eb"/>
+                <path d="M236 109Q248 65 282 52M295 46L306 43" stroke="#fff9e7" stroke-width="8"/>
+                <g transform="translate(335 84) scale(.8)">{{ cat() }}</g>
+                <path d="M137 151Q159 103 335 117Q499 115 523 151V162C523 210 137 210 137 162Z" fill="#438d84"/>
+                <ellipse cx="330" cy="145" rx="192" ry="38" fill="#81e6bf"/>
+                <path d="M172 140Q200 122 275 123" stroke="#d8ffe9" stroke-width="5"/>
+                <use href="#paw" x="299" y="114"/><use href="#paw" x="368" y="114"/>
+                {% for x,y in [(185,146),(253,156),(330,160),(407,156),(475,146)] %}
+                <ellipse class="porthole" cx="{{ x }}" cy="{{ y }}" rx="15" ry="9" fill="#fff3ac"/>
+                {% endfor %}
+            </g>
+        </g>
+        <path class="transfer" d="M312 221L330 235L348 221" stroke="#ffbd53" stroke-width="8"/>
+        <g transform="translate(117 231) rotate(-21)"><g class="drift"><use href="#paperclip"/></g></g>
+        <use href="#flash" x="157" y="75"/><use href="#flash" x="563" y="279"/>
+    </g>
 </svg>
