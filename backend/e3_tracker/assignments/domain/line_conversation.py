@@ -35,13 +35,13 @@ def intent(text, ctx):
         return 'progress'
     if re.search('大家|同學|有誰|幾成|剩幾人|多少人|班上|繳交率|多少個人', text) or language.SUBMISSIONS.search(text):
         return 'submissions'
-    if re.search('進度|完成率|完成比例|做完了嗎|都交完|全部交了|都繳完|還差幾份', text):
+    if re.search('進度|完成率|完成比例|做完了嗎|都交完|全部交了|都繳完|還差幾份|(?:做|寫|完成|繳|交)了(?:多少|幾份)', text):
         return 'progress'
     if re.search('逾期|過期|漏交|漏掉|錯過|忘.*交|來不及交', text):
         return 'overdue'
     if re.search('已完成|已繳|已交|交過哪些|做完了哪些|寫完的|繳過哪些', text):
         return 'completed'
-    if re.search('先[寫弄忙做交繳]|先處理|最[快趕急早]|下一份要交|優先|來不及|快.*(?:截止|到期|死線)|最迫切', text):
+    if re.search('先[寫弄忙做交繳把]|先處理|最[快趕急早]|下一份要交|優先|來不及|快.*(?:截止|到期|死線)|最迫切', text):
         return 'urgent'
     if re.search('多久|幾小時|剩幾天|還有時間嗎|何時|到幾點|什麼時候|幾點|幾號|哪天|最晚|剩多少時間', text):
         return 'due'

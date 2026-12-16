@@ -372,6 +372,14 @@ class AssistantTests(unittest.TestCase):
             self.ask('清除對話')
             self.assertIn('還沒弄清楚', self.ask('嗯嗯所以咧')['text'])
 
+    def test_week_is_not_a_reference_to_previous_assignment(self):
+        self.save(self.item('HW1', days=8))
+        self.ask('我的作業')
+        week = self.ask('這個星期要忙什麼')['text']
+        self.assertIn('本週', week)
+        self.assertIn('本週', self.ask('這週做了多少了')['text'])
+        self.assertIn('建議先處理', self.ask('我該先把哪門搞定')['text'])
+
     @unittest.skipUnless((line_semantics.ROOT/'intent_vectors.npy').is_file(), 'requires offline model')
     def test_offline_paraphrase_without_keyword(self):
         question = '我剛到家該從哪裡開始寫'
