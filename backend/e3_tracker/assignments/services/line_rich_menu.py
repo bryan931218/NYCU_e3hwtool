@@ -50,12 +50,17 @@ class RichMenuRelease:
         self.pending = None
         self.uploaded = False
 
-    def _call(self, session, method, path, *, stage, content=False, missing=False, **kwargs):
+    def _call(self, session, method, path, *, stage, content=False, **kwargs):
         self.state = stage
         response = session.request(method,(CONTENT if content else API)+path,timeout=(4,12),
                                    allow_redirects=False,**kwargs)
-        if missing and response.status_code == 404:
-            return {}
+        if method=='GET' and path=='/user/all/richmenu':
+            # Only this lookup uses 403 for an existing Manager-managed default.
+            # Its ID cannot be read through Messaging API. Keep it as the fallback.
+            if response.status_code == 403:
+                return {'richMenuId':'manager'}
+            if response.status_code == 404:
+                return {}
         if response.status_code != 200:
             self.state = stage+'-'+str(response.status_code)
             raise ValueError('LINE API request failed')
@@ -71,7 +76,7 @@ class RichMenuRelease:
             self.state = 'account-mismatch'
             return
         def current():
-            return self._call(session,'GET','/user/all/richmenu',missing=True,stage='default').get('richMenuId')
+            return self._call(session,'GET','/user/all/richmenu',stage='default').get('richMenuId')
         active = current()
         menus = self._call(session,'GET','/richmenu/list',stage='list')['richmenus']
         found = next((row['richMenuId'] for row in menus if row.get('name')==spec['name']),None)
@@ -88,7 +93,7 @@ class RichMenuRelease:
                 return
             self._call(session,'POST','/richmenu/validate',stage='validate',json=spec)
             self.pending = self._call(session,'POST','/richmenu',stage='create',json=spec)['richMenuId']
-        if not re.fullmatch(r'richmenu-[a-f0-9]{32}',self.pending):
+        if not re.fullmatch(r'richmenu-[A-Za-z0-9_-]{1,100}',self.pending):
             raise ValueError('Invalid menu id')
         if not self.uploaded:
             self._call(session,'POST',f'/richmenu/{self.pending}/content',stage='image',content=True,

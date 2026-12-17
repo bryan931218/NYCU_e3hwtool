@@ -11,6 +11,7 @@ class RichMenuTests(unittest.TestCase):
         self.session = Mock()
         self.session.request.side_effect=self.call
         self.active = None
+        self.manager = False
         self.items = []
         self.key = 'richmenu-'+'a'*32
         self.account = '@account'
@@ -24,6 +25,8 @@ class RichMenuTests(unittest.TestCase):
         elif url==API+'/user/all/richmenu':
             if self.active:
                 body={'richMenuId':self.active}
+            elif self.manager:
+                status=403
             else:
                 status=404
         elif url==API+'/richmenu/list':
@@ -62,6 +65,21 @@ class RichMenuTests(unittest.TestCase):
         other=RichMenuRelease(self.release.service)
         other.install(self.session)
         self.assertEqual(other.state,'not-default')
+        self.assertIsNone(self.active)
+
+    def test_manager_default_is_preserved_as_fallback(self):
+        self.manager=True
+        self.release.install(self.session)
+        self.assertEqual(self.active,self.key)
+        self.assertEqual(self.release.state,'verified')
+        self.assertNotIn('DELETE',[c.args[0] for c in self.session.request.call_args_list])
+
+    def test_upload_forbidden_is_still_an_error(self):
+        self.manager=True
+        self.upload=403
+        with self.assertRaises(ValueError):
+            self.release.install(self.session)
+        self.assertEqual(self.release.state,'image-403')
         self.assertIsNone(self.active)
 
     def test_wrong_bot_or_failed_upload_keeps_old_default(self):
