@@ -85,7 +85,7 @@ class LineAssistant:
             '「最近哪個最急？」\n「那第二份呢？」\n「還剩多久？」\n「今晚八點提醒我」\n'
             '也可以問「幫我找微積分的講義」或「資料結構有延期公告嗎？」\n\n'
             '點「閱讀公告」可在聊天室看內文，附件可在 LINE 內開啟。輸入「清除對話」或「關閉助理」即可停止追問或停用。',
-            [say('今天的作業'), say('本週作業'), say('逾期未交'), say('找附件'), say('最新公告'), say('關閉助理')])
+            [say('今日日報','日報'),say('今天的作業'), say('本週作業'), say('逾期未交'), say('找附件'), say('最新公告'), say('關閉助理')])
 
     def handle(self, text, target, *, postback=False, unsend=False):
         target_hash = digest(target)

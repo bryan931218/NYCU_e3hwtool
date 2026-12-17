@@ -30,6 +30,28 @@ test('settings keep the sync notice empty and hidden until an error, and clear i
   assert.equal(byId('syncNote').textContent, '');
 });
 
+test('daily brief requires an active LINE binding, while preview stays accessible', () => {
+  const source = readFileSync(new URL('../assignments/static/js/notifications.js', import.meta.url), 'utf8');
+  const elements = {};
+  const byId = id => elements[id] ??= {};
+  const state = {line_ready:true, line_linked:false};
+  const render = source.slice(source.indexOf('function updateDaily()'),source.indexOf('function applyPreferences('));
+  const run = () => vm.runInNewContext(render+'\nupdateDaily();', {byId,state});
+  byId('notifyLine').checked=true;
+  run();
+  assert.equal(byId('notifyDaily').disabled,true);
+  assert.match(byId('dailyHint').textContent,/預覽/);
+  state.line_linked=true;
+  byId('notifyDaily').checked=true;
+  run();
+  assert.equal(byId('dailyTime').disabled,false);
+  assert.equal(byId('dailyQuietRow').hidden,false);
+  byId('notifyLine').checked=false;
+  run();
+  assert.equal(byId('notifyDaily').checked,false);
+  assert.equal(byId('dailyTime').disabled,true);
+});
+
 function workerBridge() {
   let listener;
   return {

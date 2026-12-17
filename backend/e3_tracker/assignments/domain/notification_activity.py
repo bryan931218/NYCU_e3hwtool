@@ -16,6 +16,8 @@ def notification_setting_changes(before, after):
     labels = {
         "browser_enabled": "瀏覽器通知",
         "line_enabled": "LINE 通知",
+        "line_daily": "LINE 日報",
+        "daily_quiet": "日報只傳有重點的日子",
         "new_assignment": "新作業通知",
         "assignment_graded": "作業評分通知",
         "new_announcement": "課程公告通知",
@@ -28,6 +30,8 @@ def notification_setting_changes(before, after):
         f"{label}：{'啟用' if after.get(key, False) else '關閉'}"
         for key, label in labels.items() if before.get(key, False) != after.get(key, False)
     ]
+    if before.get("daily_time","08:00") != after.get("daily_time","08:00"):
+        changes.append(f"日報時間 {after['daily_time']}")
     if before.get("days_before") != after["days_before"]:
         days = "、".join(str(day) for day in after["days_before"])
         changes.append(f"到期前 {days} 天提醒")

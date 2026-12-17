@@ -8,6 +8,8 @@ import time
 import uuid
 from urllib.parse import quote, urljoin
 from e3_tracker.assignments.domain.assignment_actions import safe_assignment_url, tonight_time
+from e3_tracker.assignments.domain.line_daily import message as daily_message, window as daily_window
+from e3_tracker.assignments.services.line_daily import build_report
 
 import requests
 from e3_tracker.assignments.domain.notifications import (
@@ -100,13 +102,18 @@ class NotificationService:
                         "text": "E3 帳號已綁定。你可以在 LINE 設定作業提醒，或傳送「找附件 關鍵字」搜尋課程附件。",
                         "quickReply": {"items": [{"type": "action", "action": {
                             "type": "message", "label": "設定提醒", "text": "設定作業提醒",
-                        }}, {"type": "action", "action": {"type": "message", "label": "找附件", "text": "找附件"}}]},
+                        }}, {"type": "action", "action": {"type": "message", "label": "找附件", "text": "找附件"}},
+                            {"type":"action","action":{"type":"message","label":"預覽日報","text":"日報"}}]},
                     }
                 ],
             },
         )
 
     def deliver(self, job, payload, target):
+        if job['channel']=='line' and payload.get('kind')=='line_daily':
+            self.line_request('push',{'to':target,'messages':[daily_message(payload['report'],self.home_url)]},
+                              str(uuid.UUID(job['id'][:32])))
+            return
         public = {key: payload[key] for key in ("title", "body", "url")}
         public["tag"] = job["event_key"]
         if job["channel"] == "line":
@@ -211,7 +218,19 @@ class NotificationService:
                     )
                     continue
 
-                if payload.get('kind') == 'deadline_change':
+                if payload.get('kind') == 'line_daily':
+                    schedule = daily_window(prefs,now)
+                    if not schedule or schedule[0]!=payload['day']:
+                        self.storage.finish_notification_job(job,'cancelled',now=now)
+                        continue
+                    report = build_report(self,username,now)
+                    current = self.storage.notification_delivery(job)
+                    if (not current or current[0]!=username or current[3]!=target or not report['available']
+                            or (current[1].get('daily_quiet') and not report['important'])):
+                        self.storage.finish_notification_job(job,'cancelled',now=now)
+                        continue
+                    payload['report'] = report
+                elif payload.get('kind') == 'deadline_change':
                     from e3_tracker.assignments.persistence.assignment_actions import deadline_proposals
                     from e3_tracker.assignments.domain.assignment_actions import source_version
                     proposal = self.storage.assignment_action_records(username, deadline_proposals).get(payload['proposal_id'])
@@ -381,6 +400,11 @@ class NotificationService:
                     self.observe(username, cache["result"])
             except Exception:
                 logger.warning("Assignment notification scan will retry")
+        if self.line_ready:
+            try:
+                self.storage.queue_line_daily(time.time())
+            except Exception:
+                logger.warning('LINE daily scheduling will retry')
         self.dispatch()
 
     def baseline_course_messages(self, username):

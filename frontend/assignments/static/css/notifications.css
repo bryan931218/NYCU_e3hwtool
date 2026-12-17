@@ -42,6 +42,28 @@
 .channel-row { padding-bottom: 18px; }
 .channel-row + .channel-row { border-top: 1px solid var(--border); margin-top: 8px; }
 #lineNotifications { scroll-margin-top: 16px; }
+.daily-settings { padding: 0 16px 15px; margin: 6px 0 18px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); scroll-margin-top: 16px; }
+.daily-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.daily-controls label { font-size: 13px; color: var(--muted); }
+#dailyTime { background: var(--card); color: var(--fg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; font-size: 16px; min-width: 108px; min-height: 40px; }
+#dailyPreview { margin-left: auto; }
+.daily-card { background: #fff; color: #243853; max-width: 365px; margin: 18px auto 4px; border-radius: 18px; overflow: hidden; border: 1px solid var(--border); overflow-wrap: anywhere; }
+.daily-card .daily-head { padding: 15px 18px; background: #182e48; color: #e5eff8; font-size: 13px; }
+.daily-card .daily-head b { color: #9ae7d6; font-size: 14px; }
+.daily-head strong { display: block; color: white; font-size: 21px; margin: 5px 0; }
+.daily-card .daily-list { padding: 14px 16px; }
+.daily-week { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; margin: 7px 0 12px; }
+.daily-week span { background: #edf3f7; border-radius: 8px; color: #536a80; text-align: center; font-size: 12px; padding: 6px 0; }
+.daily-week b { display: block; font-size: 15px; }
+.daily-week span.busy { color: #994423; background: #ffeddd; }
+.daily-week span:first-child { color: #fff; background: #087966; }
+.daily-card .daily-task { padding: 10px 0; border-top: 1px solid #e2e9ef; }
+.daily-card .daily-task b { color: #087966; display: block; font-size: 13px; }
+.daily-card .daily-task.today b { color: #a34222; }
+.daily-card .daily-task strong { display: block; font-size: 16px; }
+.daily-card small { display: block; font-size: 12px; color: #536a80; white-space: pre-line; }
+.daily-card small.stale { color: #994423; }
+.daily-card p { font-size: 13px; margin: 5px 0 10px; }
 .channel-actions { margin-top: 2px; }
 .browser-diagnostic { margin: 12px 0 0; padding: 10px 12px; border-left: 2px solid var(--primary); background: var(--card); color: var(--muted); font-size: 12px; }
 .browser-diagnostic[data-error="true"] { border-color: var(--err-fg); color: var(--err-fg); }

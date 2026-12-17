@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import re
 from datetime import datetime
 from urllib.parse import urlsplit
 
@@ -19,6 +20,9 @@ DEFAULT_NOTIFICATION_PREFERENCES = {
     "days_before": [1],
     "browser_enabled": False,
     "line_enabled": False,
+    "line_daily": False,
+    "daily_time": "08:00",
+    "daily_quiet": False,
 }
 
 
@@ -45,6 +49,12 @@ def validate_preferences(raw):
     ):
         raise ValueError("請設定 1 至 30 天，最多 5 個提醒時間")
     result["days_before"] = sorted(set(days), reverse=True)
+    clock = raw.get("daily_time", result["daily_time"])
+    if not isinstance(clock,str) or not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]",clock):
+        raise ValueError("請指定有效的日報時間（台灣時間）")
+    result["daily_time"] = clock
+    if not result["line_enabled"]:
+        result["line_daily"] = False
     return result
 
 

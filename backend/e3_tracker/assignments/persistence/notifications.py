@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 from e3_tracker.platform.persistence.core_schema import announcements_table, users_table, web_sessions_table
 from e3_tracker.platform.guest_privacy import is_guest_identity
 from e3_tracker.platform.moodle_credentials import unpack_moodle_credential
+from e3_tracker.assignments.domain.line_daily import DAILY_KEYS, window
 from e3_tracker.assignments.domain.notifications import (
     DEFAULT_NOTIFICATION_PREFERENCES,
     active_assignments,
@@ -18,6 +19,7 @@ from e3_tracker.assignments.domain.notifications import (
     notification_payload,
     notification_text,
     course_message_notification_payload,
+    validate_preferences,
 )
 from .notification_schema import (
     notification_settings as settings,
@@ -93,7 +95,7 @@ class NotificationStorage:
             )
         return {
             "preferences": (
-                {**DEFAULT_NOTIFICATION_PREFERENCES, **json.loads(row["preferences"])}
+                validate_preferences(json.loads(row["preferences"]))
                 if row
                 else dict(DEFAULT_NOTIFICATION_PREFERENCES)
             ),
@@ -106,7 +108,15 @@ class NotificationStorage:
     def save_notification_preferences(self, username, preferences):
         with self._lock, self._engine.begin() as conn:
             uid = self._ensure_user(conn, username)
-            values = {"preferences": json.dumps(preferences), "sync_after": 0}
+            previous = self._locked_preferences(conn,uid)
+            prefs = self._with_daily_start(previous,preferences)
+            daily_only = previous and all(previous.get(k,default)==prefs.get(k,default)
+                                          for k,default in DEFAULT_NOTIFICATION_PREFERENCES.items()
+                                          if k not in DAILY_KEYS)
+            if daily_only:
+                conn.execute(update(settings).where(settings.c.user_id==uid).values(preferences=json.dumps(prefs)))
+                return
+            values = {"preferences": json.dumps(prefs), "sync_after": 0}
             if not conn.execute(
                 update(settings).where(settings.c.user_id == uid).values(**values)
             ).rowcount:
@@ -116,9 +126,78 @@ class NotificationStorage:
             conn.execute(
                 update(jobs)
                 .where(jobs.c.user_id == uid, jobs.c.state == "pending", ~jobs.c.event_key.like('plan:%'),
-                       ~jobs.c.event_key.like('site_announcement:%'))
+                       ~jobs.c.event_key.like('site_announcement:%'), ~jobs.c.event_key.like('daily:%'))
                 .values(state="cancelled")
             )
+
+    @staticmethod
+    def _locked_preferences(conn, uid):
+        if conn.dialect.name == 'sqlite':
+            conn.execute(update(settings).where(settings.c.user_id==uid).values(initialized=settings.c.initialized))
+        raw = conn.execute(select(settings.c.preferences).where(settings.c.user_id==uid).with_for_update()).scalar()
+        return json.loads(raw or '{}')
+
+    @staticmethod
+    def _with_daily_start(previous, preferences):
+        prefs = dict(preferences)
+        if prefs.get('line_daily') and prefs.get('line_enabled'):
+            same = previous.get('line_daily') and previous.get('daily_time')==prefs['daily_time']
+            prefs['_daily_since'] = previous.get('_daily_since',0) if same else time.time()
+        else:
+            prefs['line_daily'] = False
+            prefs.pop('_daily_since',None)
+        return prefs
+
+    def change_line_daily(self, username, target_hash, version, changes):
+        """Chat controls may write only the daily settings of the issuing binding."""
+        if not changes or not set(changes).issubset(DAILY_KEYS):
+            raise ValueError('請重新開啟日報設定。')
+        with self._lock, self._engine.begin() as conn:
+            uid = self._notification_user(conn,username)
+            binding = conn.execute(select(bindings.c.target).where(bindings.c.user_id==uid,
+                bindings.c.target_hash==target_hash).with_for_update()).scalar()
+            if not binding or digest(binding)!=version:
+                raise ValueError('綁定已改變，請重新開啟日報設定。')
+            previous = self._locked_preferences(conn,uid)
+            if not previous.get('line_enabled'):
+                raise ValueError('請先到通知設定開啟 LINE 通知。')
+            prefs = validate_preferences({**previous,**changes})
+            conn.execute(update(settings).where(settings.c.user_id==uid).values(
+                preferences=json.dumps(self._with_daily_start(previous,prefs))))
+            return prefs
+
+    def _reset_line_daily(self,conn,uid):
+        prefs = self._locked_preferences(conn,uid)
+        if prefs.get('line_daily'):
+            prefs['line_daily'] = False
+            prefs.pop('_daily_since',None)
+            conn.execute(update(settings).where(settings.c.user_id==uid).values(preferences=json.dumps(prefs)))
+
+    def queue_line_daily(self, now):
+        """One logical job per account and local date. Compose the report only on delivery."""
+        with self._lock, self._engine.begin() as conn:
+            rows = conn.execute(select(settings.c.user_id,settings.c.preferences,bindings.c.target_hash).select_from(settings)
+                .join(bindings,bindings.c.user_id==settings.c.user_id)
+                .join(users_table,users_table.c.id==settings.c.user_id).where(users_table.c.is_guest==0)).all()
+            queued = None
+            for uid, raw, target in rows:
+                prefs = json.loads(raw)
+                schedule = window(prefs,now)
+                if not schedule:
+                    continue
+                day,expires = schedule
+                event = 'daily:'+day
+                if queued is None:
+                    queued = set(conn.execute(select(jobs.c.user_id).where(jobs.c.event_key==event)).scalars())
+                if uid in queued:
+                    continue
+                try:
+                    self._queue_notification(conn,uid,event,[('line',target)],
+                        {'kind':'line_daily','day':day,'clock':prefs['daily_time'],
+                         'since':prefs.get('_daily_since',0)},now,expires)
+                except IntegrityError:
+                    # Another worker committed this day's unique job first.
+                    continue
 
     def store_push_subscription(self, username, subscription):
         endpoint_hash = digest(subscription["endpoint"])
@@ -246,6 +325,7 @@ class NotificationStorage:
                 return False
             try:
                 with conn.begin_nested():
+                    self._reset_line_daily(conn,row["user_id"])
                     conn.execute(delete(assistant).where(assistant.c.user_id == row["user_id"]))
                     conn.execute(
                         delete(bindings).where(bindings.c.user_id == row["user_id"])
@@ -280,6 +360,7 @@ class NotificationStorage:
             ).where(condition)).scalar()
             removed = conn.execute(delete(bindings).where(condition))
             if uid is not None:
+                self._reset_line_daily(conn,uid)
                 conn.execute(delete(assistant).where(assistant.c.user_id == uid))
                 conn.execute(delete(codes).where(codes.c.user_id == uid))
                 conn.execute(
@@ -599,7 +680,7 @@ class NotificationStorage:
                 conn.execute(
                     select(jobs)
                     .where(eligible)
-                    .order_by(jobs.c.created_at)
+                    .order_by(jobs.c.event_key.like('daily:%'),jobs.c.created_at)
                     .limit(limit)
                 )
                 .mappings()
@@ -642,7 +723,10 @@ class NotificationStorage:
             preference = {'new':'new_assignment', 'due':'due_reminder', 'graded':'assignment_graded',
                           'new_announcement':'new_announcement', 'site_announcement':'site_announcement',
                           'new_mail':'new_mail', 'deadline_change':'deadline_changes',
-                          'scheduled':'scheduled'}.get(payload.get('kind'))
+                          'line_daily':'line_daily','scheduled':'scheduled'}.get(payload.get('kind'))
+            if preference=='line_daily' and (job['channel']!='line' or payload['clock']!=prefs.get('daily_time')
+                    or payload['since']!=prefs.get('_daily_since',0)):
+                return None
             if (
                 not preference or not prefs.get(f"{job['channel']}_enabled", False)
                 or (preference != 'scheduled' and not prefs.get(preference, False))

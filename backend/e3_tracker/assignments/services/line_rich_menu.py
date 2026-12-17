@@ -38,7 +38,8 @@ def web_shortcuts(menu, service, work):
     else:
         choices = [link('課程公告','/courses/announcements'),link('課程信件','/courses/mail'),
                    {'type':'message','label':'找附件','text':'找附件'}]
-    choices.extend([link('通知設定','/settings/notifications'),link('回報問題','/feedback')])
+    choices.extend([{'type':'message','label':'今日日報','text':'日報'},
+                    link('通知設定','/settings/notifications'),link('回報問題','/feedback')])
     return menu.reply('選擇要查看的作業或安排提醒。' if work else '選擇要查看的課程訊息或搜尋附件。',choices)
 
 
