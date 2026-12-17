@@ -112,8 +112,6 @@ function updateDaily() {
   if (!enabled) daily.checked = false;
   byId("dailyTime").disabled = !daily.checked;
   byId("dailyQuietRow").hidden = !daily.checked;
-  byId("dailyHint").textContent = !enabled ? "可先預覽。綁定並開啟 LINE 通知後即可訂閱。" :
-    daily.checked ? "每天最多一份。已過的時段不補發，原有提醒照常。" : "尚未訂閱。預覽不會發送 LINE 訊息。";
 }
 
 function applyPreferences(prefs) {

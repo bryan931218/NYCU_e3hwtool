@@ -40,7 +40,8 @@ test('daily brief requires an active LINE binding, while preview stays accessibl
   byId('notifyLine').checked=true;
   run();
   assert.equal(byId('notifyDaily').disabled,true);
-  assert.match(byId('dailyHint').textContent,/預覽/);
+  assert.notEqual(byId('dailyPreview').disabled,true);
+  assert.notEqual(byId('dailyPreview').hidden,true);
   state.line_linked=true;
   byId('notifyDaily').checked=true;
   run();

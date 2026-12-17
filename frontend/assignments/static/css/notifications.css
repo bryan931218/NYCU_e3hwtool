@@ -43,7 +43,9 @@
 .channel-row + .channel-row { border-top: 1px solid var(--border); margin-top: 8px; }
 #lineNotifications { scroll-margin-top: 16px; }
 .daily-settings { padding: 0 16px 15px; margin: 6px 0 18px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); scroll-margin-top: 16px; }
-.daily-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.daily-settings > .setting-row { min-height: 56px; }
+#dailyQuietRow { margin-top: 14px; }
+.daily-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .daily-controls label { font-size: 13px; color: var(--muted); }
 #dailyTime { background: var(--card); color: var(--fg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; font-size: 16px; min-width: 108px; min-height: 40px; }
 #dailyPreview { margin-left: auto; }
