@@ -49,7 +49,10 @@ class ReadingTests(unittest.TestCase):
         self.assertNotIn('pluginfile.php',str(card))
         url = urlsplit(rows[0]['action']['uri'])
         self.assertEqual(url.path,VIEW)
-        self.assertFalse(url.query)
+        self.assertEqual(url.query,'pdf=1')
+        download = urlsplit(rows[1]['action']['uri'])
+        self.assertEqual(download.fragment,url.fragment)
+        self.assertEqual(download.query,'openExternalBrowser=1&download=1')
         self.assertLess(len(url.geturl()),1000)
         return dict(grant=url.fragment,pin=re.search('[0-9]{6}',rows[-1]['text'])[0])
 
@@ -73,6 +76,25 @@ class ReadingTests(unittest.TestCase):
             later = self.parse_card(self.bot.files.handle_text('找附件 講義',self.target))
             self.assertEqual(self.guest.post(VIEW,json={**later,'pin':''}).status_code,200)
 
+    def test_separate_download_rechecks_access_and_uses_the_original_bytes(self):
+        payload = self.parse_card(self.card())
+        browser = csrf_client(self.app)
+        with patch('e3_tracker.assignments.services.line_reading.fetch_document',
+                   return_value=('題目.pdf',b'%PDF-original')) as fetch:
+            self.assertEqual(self.guest.post(VIEW,json=payload).status_code,200)
+            self.assertEqual(browser.post(VIEW,json={**payload,'pin':'','check':True}).status_code,401)
+            self.assertEqual(browser.post(VIEW,data={**payload,'pin':'x'}).status_code,401)
+            saved = browser.post(VIEW,data=payload)
+            self.assertEqual(saved.data,b'%PDF-original')
+            self.assertIn('attachment;',saved.headers['Content-Disposition'])
+            self.assertIn('%E9%A1%8C%E7%9B%AE.pdf',saved.headers['Content-Disposition'])
+            self.assertEqual(browser.post(VIEW,data=payload).status_code,410)
+            fetch.assert_called_once()
+            new = self.parse_card(self.bot.files.handle_text('找附件 講義',self.target))
+            self.assertTrue(browser.post(VIEW,json={**new,'pin':'','check':True}).json['ok'])
+            self.ask('關閉助理')
+            self.assertEqual(browser.post(VIEW,data=new).status_code,410)
+
     def test_unseen_announcement_fetch_on_explicit_click_only(self):
         with patch.object(self.reader.files.news,'content',return_value={'content':'完整內文','links':[]}) as fetch:
             news = self.post(False)
@@ -89,6 +111,24 @@ class ReadingTests(unittest.TestCase):
             self.ask('清除對話')
             with self.assertRaises(ValueError):
                 self.click(news)
+
+    def test_menu_uses_private_answers_only_for_enabled_admin(self):
+        self.post()
+        def tap(button):
+            self.webhook(dict(type='postback',replyToken='fake',postback={'data':button},
+                              source={'type':'user','userId':self.target}))
+            return str(send.call_args)
+        with patch.object(self.delivery.pool,'submit',side_effect=lambda fn,*args:fn(*args)),patch.object(
+                self.service,'line_request') as send:
+            self.assertIn('HW1',tap('lm:work'))
+            self.assertIn('閱讀公告',tap('lm:news'))
+            self.ask('關閉助理')
+            self.assertNotIn('HW1',tap('lm:work'))
+            self.assertIn('/courses/announcements',tap('lm:news'))
+            self.assertNotIn('閱讀公告',str(send.call_args))
+        response = self.guest.get('/line/menu.png')
+        self.assertEqual(response.headers['X-Line-Menu'],'idle')
+        response.close()
 
     def test_disabling_unlink_expiration_wrong_viewer_and_wrong_pin(self):
         payload = self.parse_card(self.card())

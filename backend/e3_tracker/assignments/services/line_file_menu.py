@@ -163,7 +163,7 @@ class LineFileMenu:
             in_library = len(url) > 1000
             if in_library:
                 url = self.web_url(semester, str(item['course_id']), (item.get('filename') or item['title'])[:40])
-            hint = 'LINE 內開啟' if private else '至網頁開啟' if in_library else '前往 E3' if moodle else '開啟外部連結'
+            hint = '點選預覽' if private else '至網頁開啟' if in_library else '前往 E3' if moodle else '開啟外部連結'
             if rows:
                 rows.append({'type': 'separator', 'color': '#E1E6EB'})
             title = (item.get('filename') or item['title']) if item['type'] != 'link' else item['title']
@@ -172,10 +172,14 @@ class LineFileMenu:
                     {'type': 'text', 'text': line_text(title, 160), 'weight': 'bold', 'size': 'sm', 'wrap': True, 'maxLines': 3, 'color': '#08786B'},
                     {'type': 'text', 'text': line_text(item.get('course_name') or item['course_title'], 80), 'size': 'xs', 'color': '#5B6774', 'wrap': True},
                     {'type': 'text', 'text': f"{item.get('extension') or ('連結' if item['type'] == 'link' else '檔案')} · {hint}", 'size': 'xs', 'color': '#5B6774'}]})
+            if private:
+                download = urlunsplit(urlsplit(private)._replace(query='openExternalBrowser=1&download=1'))
+                rows.append({'type':'button','height':'sm','style':'link','color':'#08786B',
+                             'action':{'type':'uri','label':'用瀏覽器下載','uri':download}})
         if not rows:
             rows.append({'type': 'text', 'text': '尚無符合的附件，可換關鍵字或更新附件。', 'wrap': True, 'size': 'sm', 'color': '#5B6774'})
         elif has_private:
-            rows.append({'type':'text','text':f"首次開啟驗證碼　{batch['pin']}\n每個檔案限開一次，5 分鐘內有效。請勿轉傳。",
+            rows.append({'type':'text','text':f"首次開啟驗證碼　{batch['pin']}\n5 分鐘內可預覽、下載各一次。請勿轉傳。",
                          'size':'sm','color':'#08786B','wrap':True})
         elif not batch:
             rows.append({'type': 'text', 'text': 'E3 附件需在瀏覽器登入 E3。', 'size': 'xs', 'color': '#5B6774', 'wrap': True})

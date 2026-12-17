@@ -1,5 +1,6 @@
 """Bundle the PDF viewer locally. No third party scripts run on the attachment page."""
 import base64
+import gzip
 import hashlib
 import io
 import os
@@ -39,6 +40,8 @@ def install():
                 target.write_bytes(archive.extractfile(member).read())
     for filename in ('pdf.min.mjs','pdf.worker.min.mjs','LICENSE'):
         assert (DEST/filename).stat().st_size
+        if filename.endswith('.mjs'):
+            (DEST/(filename+'.gz')).write_bytes(gzip.compress((DEST/filename).read_bytes(),mtime=0))
 
 
 if __name__ == '__main__':

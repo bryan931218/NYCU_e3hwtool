@@ -28,6 +28,7 @@ from e3_tracker.assignments.services.line_assistant import LineAssistant
 from e3_tracker.assignments.domain.line_assistant import command
 from e3_tracker.assignments.services.line_assistant_delivery import AssistantDelivery
 from e3_tracker.assignments.services.line_reading import LineReading
+from e3_tracker.assignments.services.line_rich_menu import IMAGE, RichMenuRelease, web_shortcuts
 from .line_reading import register_line_reading
 
 
@@ -39,6 +40,15 @@ def register_notification_routes(app, storage, current_user, login_required, ser
     app.extensions['e3_line_assistant'] = assistant
     file_menu.reader = LineReading(assistant.assistant,app.secret_key)
     register_line_reading(app,file_menu.reader,current_user)
+    rich_menu = RichMenuRelease(service)
+    rich_menu.start()
+
+    @app.get('/line/menu.png')
+    def line_menu_image():
+        response = send_from_directory(IMAGE.parent, IMAGE.name,max_age=0)
+        response.headers['X-Line-Menu'] = rich_menu.state
+        return response
+
     def activity(username, action, detail="", status="success"):
         if not username or is_guest_identity(username) or action not in NOTIFICATION_ACTION_LABELS:
             return
@@ -234,7 +244,15 @@ def register_notification_routes(app, storage, current_user, login_required, ser
                             assistant.receive(event, target, data, postback=True)
                             continue
                         is_file = isinstance(data, str) and data.startswith('lf:')
-                        if is_file:
+                        if data in ('lm:work','lm:news'):
+                            if event.get('deliveryContext', {}).get('isRedelivery'):
+                                continue
+                            owner = storage.line_reminder_owner(digest(target))
+                            if assistant.available(owner) and assistant.conversation(owner,target):
+                                assistant.receive(event,target,'我的作業' if data=='lm:work' else '最新公告')
+                                continue
+                            message = web_shortcuts(line_menu,service,data=='lm:work')
+                        elif is_file:
                             if event.get('deliveryContext', {}).get('isRedelivery'):
                                 continue
                             message = file_menu.handle_postback(data, target)

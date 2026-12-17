@@ -13,7 +13,12 @@
     h1 { margin:0; font-size:16px; overflow-wrap:anywhere }
     main { max-width:1100px; margin:auto; padding:12px 8px 90px }
     #status { margin:12px; color:#43596b; text-align:center }
-    form { max-width:350px; margin:25px auto; display:grid; gap:12px; padding:22px; background:white; border-radius:16px }
+    form, #options { max-width:360px; margin:20px auto; display:grid; gap:12px; padding:20px; background:white; border-radius:16px }
+    #options { margin-top:0 }
+    #options p { margin:0 }
+    #copyText { font:14px system-ui; letter-spacing:0; text-align:left }
+    #copy { background:#e5f3ef;color:#075e56 }
+    #save { font-size:15px }
     input { width:100%; padding:10px; letter-spacing:6px; text-align:center; font-size:21px; border:1px solid #bccad4; border-radius:9px }
     button, a { border:0; background:#076e65; color:white; border-radius:9px; font:inherit; padding:8px 15px; text-decoration:none; white-space:nowrap }
     button:disabled { opacity:.42 }
@@ -26,15 +31,25 @@
   <script type="module" nonce="{{ csp_nonce() }}" src="{{ url_for('frontend_asset', filename='assignments/js/line-attachment.js') }}"></script>
 </head>
 <body>
-  <header><h1 id="title">E3 課程附件</h1><a id="save" hidden>下載原檔</a></header>
+  <header><h1 id="title">E3 課程附件</h1><button id="save" hidden>儲存</button></header>
   <main>
-    <p id="status" role="status">正在開啟附件…</p>
-    <form id="verify" hidden>
-      <label for="pin">LINE 附件卡片上的六位數驗證碼</label>
-      <input id="pin" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
-      <button>開啟附件</button>
+    <p id="status" role="status" data-failed="{{ 1 if failure else 0 }}">{{ failure or '正在開啟附件…' }}</p>
+    <form id="verify" method="post" action="{{ url_for('line_attachment_data') }}" hidden>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="grant" id="grant" value="{{ retry or '' }}">
+      <label id="pinLabel" for="pin">LINE 附件卡片上的六位數驗證碼</label>
+      <input id="pin" name="pin" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
+      <button id="confirm">開啟附件</button>
       <small>這個瀏覽器會記住驗證結果 7 天。請只在自己的裝置使用。</small>
     </form>
+    <section id="options" hidden>
+      <button id="share" hidden>分享或儲存到裝置</button>
+      <a id="direct" hidden>下載原檔</a>
+      <p>在 LINE 請回到附件卡片，點「用瀏覽器下載」。也可以複製連結到 Safari 或 Chrome 開啟。</p>
+      <button id="copy">複製下載連結</button>
+      <input id="copyText" aria-label="下載連結" readonly hidden>
+      <small>連結自查詢起 5 分鐘內有效，請勿轉傳。</small>
+    </section>
     <section id="view"></section>
   </main>
   <nav hidden><button id="prev">上一頁</button><span id="page"></span><button id="next">下一頁</button></nav>

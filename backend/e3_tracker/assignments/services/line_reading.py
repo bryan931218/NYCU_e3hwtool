@@ -4,6 +4,8 @@ import hmac
 import json
 import re
 import secrets
+import threading
+import time
 from urllib.parse import urljoin
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -18,6 +20,35 @@ from .line_file_menu import line_text
 
 EXPIRED = '連結已失效或已使用，請在 LINE 重新查詢。'
 DEVICE_TTL = 7 * 86400
+
+
+class RecentDocuments:
+    """Brief, per-process handoff between verified preview and download requests."""
+    def __init__(self):
+        self.entries = {}
+        self.lock = threading.Lock()
+
+    def get(self, key):
+        with self.lock:
+            entry = self.entries.get(key)
+            if entry and entry[0] > time.monotonic():
+                return entry[1]
+
+    def discard(self, key, expiry):
+        with self.lock:
+            if key in self.entries and self.entries[key][0] == expiry:
+                del self.entries[key]
+
+    def put(self, key, value):
+        expiry = time.monotonic() + 120
+        with self.lock:
+            self.entries.pop(key, None)
+            self.entries[key] = (expiry,value)
+            while len(self.entries)>12 or sum(len(v[1][1]) for v in self.entries.values())>32*1024*1024:
+                del self.entries[next(iter(self.entries))]
+        timer = threading.Timer(120,self.discard,(key,expiry))
+        timer.daemon = True
+        timer.start()
 
 
 def pages(text):
@@ -41,6 +72,7 @@ class LineReading:
         self.grants = Fernet(base64.urlsafe_b64encode(hmac.digest(key,b'line-attachment-v1','sha256')))
         self.devices = URLSafeTimedSerializer(secret, salt='line-reader-device-v1')
         self.news = URLSafeTimedSerializer(secret, salt='line-news-v1')
+        self.recent = RecentDocuments()
 
     def identity(self, owner, recipient):
         if not self.bot.available(owner) or self.storage.line_reminder_owner(recipient) != owner:
@@ -60,9 +92,10 @@ class LineReading:
             return None
         payload = json.dumps({**batch, 'i':item['id']},separators=(',',':'))
         grant = self.grants.encrypt(payload.encode()).decode()
-        return urljoin(self.bot.service.home_url,'/line/attachment')+'#'+grant
+        hint = '?pdf=1' if item.get('type')=='pdf' else ''
+        return urljoin(self.bot.service.home_url,'/line/attachment')+hint+'#'+grant
 
-    def redeem(self, grant, pin, cookie, viewer):
+    def redeem(self, grant, pin, cookie, viewer, *, download=False, check=False):
         try:
             if base64.urlsafe_b64encode(base64.urlsafe_b64decode(grant)).decode() != grant:
                 raise InvalidToken()
@@ -88,7 +121,10 @@ class LineReading:
                 raise FileUnavailable(EXPIRED)
             if not re.fullmatch('[0-9]{6}',pin) or not hmac.compare_digest(pin,data['pin']):
                 return None
-        if not self.storage.consume_security_limit('line-read-once:'+digest(grant),1,420):
+        if check:
+            return True
+        purpose = 'line-download-once:' if download else 'line-read-once:'
+        if not self.storage.consume_security_limit(purpose+digest(grant),1,420):
             raise FileUnavailable(EXPIRED)
         if not self.storage.consume_security_limit(f'line-read-files:{owner}',30,600):
             raise FileUnavailable('開啟附件次數較多，請稍後再查詢。')
@@ -99,9 +135,14 @@ class LineReading:
         user = self.files.storage.line_user(owner, recipient)
         if not user:
             raise AnnouncementSessionExpired()
-        name, body = fetch_document(self.files,user,item)
+        key = digest([device,data['g'],data['s'],item['id'],item.get('updated_ts'),snapshot.get('fetched_at'),
+                      user.get('moodle_token'),user.get('moodle_session'),user.get('moodle_user_id')])
+        cached = self.recent.get(key)
+        name, body = cached or fetch_document(self.files,user,item)
         if self.identity(owner, recipient) != data['g']:
             raise FileUnavailable(EXPIRED)
+        if not cached:
+            self.recent.put(key,(name,body))
         # Remember only devices that actually proved access to the private chat.
         return name, body, self.devices.dumps(device) if not trusted and not viewer else None
 
