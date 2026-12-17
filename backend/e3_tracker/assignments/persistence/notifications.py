@@ -31,6 +31,15 @@ from .notification_schema import (
 
 
 class NotificationStorage:
+    def line_binding_version(self, username, target_hash):
+        """A fresh encryption of the binding is stored on each successful link."""
+        with self._lock, self._engine.connect() as conn:
+            value = conn.execute(select(bindings.c.target).join(
+                users_table, users_table.c.id == bindings.c.user_id,
+            ).where(bindings.c.target_hash == target_hash, users_table.c.username == username,
+                    users_table.c.is_guest == 0)).scalar()
+        return digest(value) if value else None
+
     def line_reminder_owner(self, target_hash):
         with self._lock, self._engine.connect() as conn:
             owner = conn.execute(select(users_table.c.username).join(

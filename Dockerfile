@@ -17,5 +17,7 @@ RUN python -m pip install -r requirements-build.txt \
 COPY backend/tools/build_line_encoder.py backend/tools/
 COPY backend/e3_tracker/assignments/domain/line_semantics.py backend/e3_tracker/assignments/domain/
 RUN python backend/tools/build_line_encoder.py
+COPY backend/tools/build_line_pdf.py backend/tools/
+RUN python backend/tools/build_line_pdf.py
 COPY . .
 CMD ["sh", "-c", "exec gunicorn --chdir backend --bind 0.0.0.0:${PORT:-8000} --workers 1 --threads 8 --timeout 240 wsgi:app"]

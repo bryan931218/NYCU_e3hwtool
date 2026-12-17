@@ -26,6 +26,7 @@ class LineFileMenu:
 
     def __init__(self, storage, service, files, app):
         self.storage, self.service, self.files, self.app = storage, service, files, app
+        self.reader = None
 
     def matches(self, text):
         return bool(self.COMMAND.fullmatch(unicodedata.normalize('NFKC', text).strip()))
@@ -129,14 +130,14 @@ class LineFileMenu:
             subtitle += ' · 需回網站重新登入 E3' if '登入已失效' in data['error'] else ' · 部分來源尚待更新'
         return self._bubble('找附件', subtitle, rows or [{'type': 'text', 'text': '尚無課程資料', 'wrap': True}], actions)
 
-    def assistant_search(self, owner, target, query):
+    def assistant_search(self, owner, target, query, semester=None, offset=0):
         """Keep the assistant's result and actions scoped to non-mail sources."""
-        data = self._snapshot(owner, target)
+        data = self._snapshot(owner, target, semester)
         visible = [item for item in data['items'] if item['origins'] and
                    all(origin['kind'] in ('course', 'assignment', 'announcements') for origin in item['origins'])]
-        return self.results(owner, target, {**data, 'items': visible}, query=self.query(query), assistant=True)
+        return self.results(owner, target, {**data, 'items': visible}, query=self.query(query), assistant=True, offset=offset)
 
-    def results(self, owner, target, data, course='', query='', offset=0, *, assistant=False):
+    def results(self, owner, target, data, course='', query='', offset=0, *, assistant=False, page_action=None):
         semester = data['semester']
         if course and course not in {str(entry['id']) for entry in data['courses']}:
             raise ValueError('找不到該課程，請重新選擇。')
@@ -144,28 +145,39 @@ class LineFileMenu:
         items.sort(key=lambda item: (item['course_title'], item['title'].casefold(), item['id']))
         offset = offset if offset < len(items) else 0
         rows = []
+        batch = self.reader.issue(owner,target,semester) if self.reader else None
+        has_private = False
         for index, item in enumerate(items[offset:offset + self.PAGE_SIZE]):
             url = safe_file_link(item['url'], self.files.base_url)
             if not url:
                 continue
+            private = self.reader.file_link(batch,item) if batch else None
+            has_private |= bool(private)
             target_url = urlsplit(url)
-            if target_url.netloc == urlsplit(self.files.base_url).netloc:
+            moodle = target_url.netloc == urlsplit(self.files.base_url).netloc
+            if private:
+                url = private
+            elif moodle:
                 url = urlunsplit(target_url._replace(query=urlencode([*parse_qsl(target_url.query), ('openExternalBrowser', '1')])))
             url = quote(url, safe=":/?#[]@!$&'()*+,;=%-._~")
             in_library = len(url) > 1000
             if in_library:
                 url = self.web_url(semester, str(item['course_id']), (item.get('filename') or item['title'])[:40])
-            if index:
+            hint = 'LINE 內開啟' if private else '至網頁開啟' if in_library else '前往 E3' if moodle else '開啟外部連結'
+            if rows:
                 rows.append({'type': 'separator', 'color': '#E1E6EB'})
             title = (item.get('filename') or item['title']) if item['type'] != 'link' else item['title']
             rows.append({'type': 'box', 'layout': 'vertical', 'spacing': 'sm', 'paddingTop': 'sm', 'paddingBottom': 'sm',
-                'action': {'type': 'uri', 'label': '網頁開啟' if in_library else '開啟附件', 'uri': url}, 'contents': [
+                'action': {'type': 'uri', 'label': hint if batch else ('網頁開啟' if in_library else '開啟附件'), 'uri': url}, 'contents': [
                     {'type': 'text', 'text': line_text(title, 160), 'weight': 'bold', 'size': 'sm', 'wrap': True, 'maxLines': 3, 'color': '#08786B'},
                     {'type': 'text', 'text': line_text(item.get('course_name') or item['course_title'], 80), 'size': 'xs', 'color': '#5B6774', 'wrap': True},
-                    {'type': 'text', 'text': f"{item.get('extension') or ('連結' if item['type'] == 'link' else '檔案')} · {'至網頁開啟' if in_library else '點選開啟'}", 'size': 'xs', 'color': '#5B6774'}]})
+                    {'type': 'text', 'text': f"{item.get('extension') or ('連結' if item['type'] == 'link' else '檔案')} · {hint}", 'size': 'xs', 'color': '#5B6774'}]})
         if not rows:
             rows.append({'type': 'text', 'text': '尚無符合的附件，可換關鍵字或更新附件。', 'wrap': True, 'size': 'sm', 'color': '#5B6774'})
-        else:
+        elif has_private:
+            rows.append({'type':'text','text':f"首次開啟驗證碼　{batch['pin']}\n每個檔案限開一次，5 分鐘內有效。請勿轉傳。",
+                         'size':'sm','color':'#08786B','wrap':True})
+        elif not batch:
             rows.append({'type': 'text', 'text': 'E3 附件需在瀏覽器登入 E3。', 'size': 'xs', 'color': '#5B6774', 'wrap': True})
         actions = []
         if offset:
@@ -186,7 +198,14 @@ class LineFileMenu:
             subtitle += ' · 附件較多，目前為部分結果'
         if assistant:
             title = '課程附件（不含信件）'
-            actions = [{'type': 'uri', 'label': '開啟附件收納', 'uri': self.web_url(semester, course, query)}]
+            if not page_action:
+                page_action = lambda label,start: self.action(owner,target,label,'a',semester,course,query,start)
+            actions = []
+            if offset:
+                actions.append(page_action('上一頁',offset-self.PAGE_SIZE))
+            if offset+self.PAGE_SIZE < len(items):
+                actions.append(page_action('下一頁',offset+self.PAGE_SIZE))
+            actions.append({'type':'message','label':'重新找附件','text':'找附件'})
         return self._bubble(title, subtitle, rows, actions)
 
     def handle_text(self, text, target):
@@ -208,7 +227,7 @@ class LineFileMenu:
             raise ValueError('附件選單已失效，請重新找附件。')
         try:
             context = json.loads(value[3:])
-            if (set(context) != {'a', 's', 'c', 'q', 'o', 't'} or context['a'] not in {'c', 'f', 'q', 'r'}
+            if (set(context) != {'a', 's', 'c', 'q', 'o', 't'} or context['a'] not in {'c', 'f', 'q', 'r', 'a'}
                 or type(context['t']) is not int or not time.time() <= context['t'] <= time.time() + 960
                 or type(context['o']) is not int or not 0 <= context['o'] <= 3000
                 or not isinstance(context['s'], str) or not re.fullmatch(r'(?:\d{2,3}-(?:1|2|summer)|other)', context['s'])
@@ -217,6 +236,10 @@ class LineFileMenu:
         except (ValueError, TypeError, KeyError):
             raise ValueError('附件選單已過期，請重新找附件。') from None
         query = self.query(context['q'])
+        if context['a'] == 'a':
+            if not self.reader or not self.reader.identity(owner,digest(target)):
+                raise ValueError('助理未啟用，請重新查詢。')
+            return self.assistant_search(owner,target,query,context['s'],context['o'])
         snapshot = self._snapshot(owner, target, context['s'])
         course = context['c']
         if course and course not in {str(entry['id']) for entry in snapshot['courses']}:

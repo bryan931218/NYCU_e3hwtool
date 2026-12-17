@@ -27,6 +27,8 @@ from e3_tracker.assignments.services.line_file_menu import LineFileMenu
 from e3_tracker.assignments.services.line_assistant import LineAssistant
 from e3_tracker.assignments.domain.line_assistant import command
 from e3_tracker.assignments.services.line_assistant_delivery import AssistantDelivery
+from e3_tracker.assignments.services.line_reading import LineReading
+from .line_reading import register_line_reading
 
 
 def register_notification_routes(app, storage, current_user, login_required, service, record_activity, *,
@@ -35,6 +37,8 @@ def register_notification_routes(app, storage, current_user, login_required, ser
     file_menu = LineFileMenu(storage, service, file_service, app)
     assistant = AssistantDelivery(app, LineAssistant(line_menu, file_menu, admin_user_id=admin_user_id))
     app.extensions['e3_line_assistant'] = assistant
+    file_menu.reader = LineReading(assistant.assistant,app.secret_key)
+    register_line_reading(app,file_menu.reader,current_user)
     def activity(username, action, detail="", status="success"):
         if not username or is_guest_identity(username) or action not in NOTIFICATION_ACTION_LABELS:
             return

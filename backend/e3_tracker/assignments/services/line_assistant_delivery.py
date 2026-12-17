@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import BoundedSemaphore
 
 from e3_tracker.assignments.domain.notifications import digest
+from .course_announcements import AnnouncementSessionExpired
 
 
 class AssistantDelivery:
@@ -37,6 +38,17 @@ class AssistantDelivery:
             event_id = event.get('webhookEventId') or (event.get('message') or {}).get('id')
             if event_id and not self.storage.consume_security_limit(f'line-question:{event_id}', 1, 600):
                 return
+            # Opening an uncached post may involve Moodle. Do this off the webhook thread.
+            if postback and question.startswith('la:news:'):
+                version = self.conversation(owner,target)
+                if not version or not self.slots.acquire(blocking=False):
+                    return
+                try:
+                    self.pool.submit(self._open_post,target,owner,token,question,started,version)
+                except Exception:
+                    self.slots.release()
+                    raise
+                return
             # Complete local state changes in arrival order, even for a batch of events.
             try:
                 answer = self.assistant.handle(question, target, postback=postback, unsend=unsend)
@@ -59,9 +71,18 @@ class AssistantDelivery:
         except Exception:
             self.app.logger.warning('LINE assistant request unavailable')
 
+    def _open_post(self,target,owner,token,question,started,version):
+        try:
+            answer = self.assistant.handle(question,target,postback=True)
+        except AnnouncementSessionExpired:
+            answer = self.assistant.reply('這則公告還沒有同步內文，請先回網站重新登入，再點一次閱讀公告。')
+        except Exception:
+            answer = self.assistant.reply('公告已更新、選項已失效或暫時無法讀取，請重新查詢公告。')
+        self._send(target,owner,token,answer,started,version)
+
     def _send(self, target, owner, token, answer, started, version):
         try:
-            if (not self.available(owner) or time.monotonic() - started >= 45
+            if (not answer or not self.available(owner) or time.monotonic() - started >= 45
                     or self.storage.line_reminder_owner(digest(target)) != owner):
                 return
             if version and self.conversation(owner, target) != version:

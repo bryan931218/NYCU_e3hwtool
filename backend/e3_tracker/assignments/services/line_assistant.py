@@ -84,7 +84,7 @@ class LineAssistant:
         return self.reply('E3 個人助理｜試用版\n\n'
             '「最近哪個最急？」\n「那第二份呢？」\n「還剩多久？」\n「今晚八點提醒我」\n'
             '也可以問「幫我找微積分的講義」或「資料結構有延期公告嗎？」\n\n'
-            '只查已同步的資料。輸入「清除對話」或「關閉助理」即可停止追問或停用。',
+            '點「閱讀公告」可在聊天室看內文，附件可在 LINE 內開啟。輸入「清除對話」或「關閉助理」即可停止追問或停用。',
             [say('今天的作業'), say('本週作業'), say('逾期未交'), say('找附件'), say('最新公告'), say('關閉助理')])
 
     def handle(self, text, target, *, postback=False, unsend=False):
@@ -108,7 +108,7 @@ class LineAssistant:
             if postback or not language.explicit(text):
                 return None
             return self.reply('E3 個人助理能查你的作業、公告、個人待辦與附件，並在確認後設定提醒。'
-                '可引用已同步的公告原文。啟用後以站內資料處理提問，不送外部 AI。追問所需的項目代號暫存 10 分鐘，'
+                '點開公告或附件時可使用本站現有的 E3 登入狀態讀取內容。提問不送外部 AI。追問所需的項目代號暫存 10 分鐘，'
                 '啟用設定保留至關閉或解除綁定。可隨時輸入「關閉助理」。',
                 [say('開啟助理'), link('隱私權政策', urljoin(self.service.home_url, '/privacy'))])
         if text in language.HELP:
@@ -117,6 +117,8 @@ class LineAssistant:
         if ctx.get('semester') != semester:
             ctx = {}
         if postback:
+            if text.startswith('la:news:'):
+                return self.files.reader.open_post(owner,target,text)
             parts = text.split(':')
             if len(parts) != 3 or not ctx.get('ref') or parts[2] != ctx['ref']:
                 return self.reply('這個選項已失效，請重新查詢。', [say('我的作業')])
@@ -167,7 +169,6 @@ class LineAssistant:
         named = [k for k, row in items.items() if len(language.compact(row['title'])) >= 3
                  and language.compact(row['title']) in query]
         if intent == 'files':
-            self.state.save(target_hash, rev, {})
             return self.files.assistant_search(owner, target, conversation.filename(
                 text, {k:courses[k] for k in matched}))
         if not items and not courses:
@@ -234,17 +235,17 @@ class LineAssistant:
             scope = set(ctx.get('courses', []))
             if news:
                 remember(keys, focus=focus)
-                return self.announcements(owner, courses, text, now, items[focus])
+                return self.announcements(owner, target, courses, text, now, items[focus])
         elif news:
             matches = [k for k, row in items.items() if number and language.hw_match(text, row['title'])
                        and (not matched or str(row.get('course_id')) in matched)]
             if len(matches) == 1:
                 remember(matches)
-                return self.announcements(owner, courses, text, now, items[matches[0]])
+                return self.announcements(owner, target, courses, text, now, items[matches[0]])
             if len(matches) > 1:
                 return self.page(matches, items, now, '有多份同名作業，請先選擇再查相關公告', fresh, remember)
             remember([])
-            return self.announcements(owner, courses, text, now)
+            return self.announcements(owner, target, courses, text, now)
         else:
             label, start, end = language.period('', now) if remind else period
             selected = []
@@ -425,7 +426,7 @@ class LineAssistant:
             return self.reply('截止時間已變更或提醒時間已過，請重新設定。', [say('設定提醒')])
         return self.menu.schedule(owner, target, key, item, ctx['start'])
 
-    def announcements(self, owner, courses, text, now, item=None):
+    def announcements(self, owner, target, courses, text, now, item=None):
         """Cite cached announcements without opening mail or guessing permission to submit late."""
         cache = self.storage.load_course_announcements(owner, current_semester_key())
         selection = {k for k, v in courses.items() if language.course_matches(text, v)}
@@ -445,14 +446,15 @@ class LineAssistant:
             rows.append(f"{num}. {title}\n{line_text(post.get('course_title'), 60)} {stamp}")
             if quote:
                 rows[-1] += f'\n「{quote}」'
-            choices.append(link(f'公告 {num} 原文', url))
+            choices.append(self.files.reader.news_button(owner,target,post,f'閱讀公告 {num}'))
             if num == 3:
                 break
         if not rows:
             rows.append('已同步的公告中找不到相關資料，部分公告可能只有標題。')
         if item:
             rows.append(f"作業清單 · {due_text(item)}")
-        rows.append('只查已同步的公告，請核對原文及作業頁。未更動期限。')
+        if choices:
+            rows.append('點下方「閱讀公告」在聊天室看內文及附件。未更動期限。')
         rows.append(freshness(cache.get('fetched_at'), now, cache.get('status') != 'success'))
         choices.append(link('課程訊息', urljoin(self.service.home_url, '/courses/announcements')))
         return self.reply('\n\n'.join(rows), choices)

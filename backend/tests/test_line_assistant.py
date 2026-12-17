@@ -175,7 +175,9 @@ class AssistantTests(unittest.TestCase):
         self.assertNotIn('其他班',reply['text'])
         self.assertNotIn('HW10',reply['text'])
         self.assertNotIn('PRIVATE',reply['text'])
-        self.assertIn('discuss.php?d=1', str(self.choices(reply)))
+        self.assertEqual(self.choices(reply)[0]['type'], 'postback')
+        self.assertNotIn('discuss.php', str(self.choices(reply)))
+        self.assertIn('PRIVATE BODY',self.click(reply)['text'])
         self.assertEqual(self.plans(),{})
 
     def test_no_external_requests_and_pagination(self):
