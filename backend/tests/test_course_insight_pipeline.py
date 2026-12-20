@@ -128,6 +128,7 @@ class CourseInsightPipelineTests(unittest.TestCase):
 
     def test_course_pages_share_header_and_keep_the_selected_semester(self):
         for path, title in (
+            ('/timetable', '週課表'),
             ('/courses/overview', '課程中心'),
             ('/courses/messages', '課程公告'),
             ('/courses/messages?tab=mail', '課程信件'),
@@ -141,14 +142,20 @@ class CourseInsightPipelineTests(unittest.TestCase):
                 self.assertIn(title, header.h1.get_text())
                 self.assertIsNotNone(page.select_one('[data-course-theme]'))
                 links = page.select('.workspace-nav a')
-                self.assertEqual(links[0]['href'], f'/?semester={TERM}')
-                self.assertEqual(page.select_one('.nav-brand')['href'], links[0]['href'])
-                self.assertEqual([link.get_text(strip=True) for link in links],
-                                 ['作業追蹤', '課程中心', '附件收納', '公告', '信件', '通知設定'])
+                destinations = {link['data-destination']: link for link in links}
+                self.assertEqual(len(destinations), len(links))
+                self.assertEqual(destinations['tasks']['href'], f'/?semester={TERM}')
+                self.assertEqual(page.select_one('.nav-brand')['href'], destinations['tasks']['href'])
+                self.assertEqual(destinations['timetable']['href'], f'/timetable?semester={TERM}')
+                for key, label in {
+                    'tasks': '作業追蹤', 'timetable': '週課表', 'overview': '課程中心', 'files': '附件收納',
+                    'announcements': '公告', 'mail': '信件', 'notifications': '通知設定',
+                }.items():
+                    self.assertEqual(destinations[key].get_text(strip=True), label)
                 expected = title[2:] if title in ('課程公告', '課程信件') else title
                 self.assertEqual([link.get_text(strip=True) for link in links if link.get('aria-current') == 'page'], [expected])
                 self.assertTrue(all(f'semester={TERM}' in link['href'] for link in links))
-                self.assertIn('tab=mail', links[4]['href'])
+                self.assertIn('tab=mail', destinations['mail']['href'])
 
     def test_disabled_overview_stops_old_page_requests_and_background_scans(self):
         with patch.dict(os.environ, {'E3_COURSE_OVERVIEW_ENABLED': '0', 'E3_COURSE_AI_WORKER': '1'}), \

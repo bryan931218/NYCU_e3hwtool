@@ -1,6 +1,5 @@
 """Deploy validated GitHub main commits from the production VM."""
 
-import fcntl
 import json
 import os
 from pathlib import Path
@@ -37,12 +36,14 @@ def main_revision():
     return row[0]
 
 
-def validation_results(revision):
+def validation_results(revision, *, token=None):
     query = urlencode({'branch': 'main', 'event': 'push', 'head_sha': revision, 'per_page': 50})
     request = Request(f'https://api.github.com/repos/{REPO}/actions/runs?{query}', headers={
         'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28',
         'User-Agent': 'E3hwtool production deployment',
     })
+    if token:
+        request.add_unredirected_header('Authorization', f'Bearer {token}')
     with urlopen(request, timeout=20) as response:
         runs = json.load(response)['workflow_runs']
     latest = {}
@@ -252,6 +253,8 @@ def deploy_if_ready():
 
 
 if __name__ == '__main__':
+    import fcntl
+
     os.umask(0o077)
     os.chdir(ROOT)
     with (ROOT / 'application-release.lock').open('a') as lock:
