@@ -129,6 +129,19 @@ class StudentDeskTests(unittest.TestCase):
         self.api.return_value["usergrades"][0]["userid"] = 16
         self.assertEqual(self.read("grades", course=10).status_code, 502)
 
+    def test_weekly_uses_only_my_cached_catalog(self):
+        self.assertEqual(self.read("weekly", course=20).status_code, 400)
+        self.assertEqual(self.read("weekly", semester="114-2").status_code, 404)
+        response = self.read("weekly")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["meetings"], {})
+        self.assertEqual(response.json["unavailable"], 1)
+        self.assertTrue(response.cache_control.private and response.cache_control.no_store)
+        self.storage.save_web_session("desk", "student", is_guest=True)
+        self.assertEqual(self.read("weekly").status_code, 403)
+        self.verify.assert_not_called()
+        self.api.assert_not_called()
+
     def test_unknown_scope_rejected_before_network(self):
         self.assertEqual(self.read("grades", course=20).status_code, 404)
         self.assertEqual(self.read("grades", course=10, username="other").status_code, 400)

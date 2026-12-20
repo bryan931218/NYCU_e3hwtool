@@ -1,5 +1,7 @@
 <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
 try {
+    const palette = localStorage.getItem('e3_palette');
+    if (palette) document.documentElement.dataset.palette = palette;
     if (localStorage.getItem('e3_nav_collapsed') === '1') document.documentElement.dataset.rail = 'compact';
 } catch {}
 </script>

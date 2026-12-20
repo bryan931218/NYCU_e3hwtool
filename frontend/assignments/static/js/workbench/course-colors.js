@@ -3,6 +3,11 @@ const PALETTE = [
   "#b66c32", "#b94c9a", "#657bb5", "#799235", "#c36347", "#637b85",
 ];
 
+export function courseName(title) {
+  return title.replace(/^(?:【\d{2,3}[上下暑](?:學期)?】|\d{3}[12Xx][.\s])\s*/, "")
+    .replace(/^\d{6}[.\s]*/, "").trim() || title;
+}
+
 export function courseColorKey(data) {
   const title = String(data.course || data.courseTitle || "").trim();
   if (data.semester === "custom" || String(data.uid || "").startsWith("custom|")) {
@@ -54,6 +59,11 @@ export function register(ctx) {
       const color = registry.colorFor(courseColorKey(element.dataset));
       if (applied.get(element) !== color) {
         element.style.setProperty("--course-accent", color);
+        const title = element.dataset.courseTitle || element.dataset.course;
+        if (title && element.dataset.semester !== "custom") {
+          const label = element.querySelector?.(".assignment-eyebrow[title], .panel h2[title]");
+          if (label) label.textContent = courseName(title);
+        }
         applied.set(element, color);
       }
     });

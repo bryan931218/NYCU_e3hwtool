@@ -118,7 +118,15 @@ def record_failure(path, revision):
         print(f'Could not save the deployment retry record: {error}', flush=True)
 
 
-def reserve_build_space():
+def reserve_build_space(active):
+    if shutil.disk_usage(ROOT).free >= MIN_BUILD_BYTES:
+        return
+    # The currently running release is the rollback target for the next build.
+    # Reclaim only superseded E3 releases first, preserving cached shared layers.
+    if not SHA.fullmatch(active):
+        raise RuntimeError('Cannot identify the active release')
+    wait_for_health(WEB, active)
+    retain_release_images(active, active)
     if shutil.disk_usage(ROOT).free >= MIN_BUILD_BYTES:
         return
     run(['docker', 'builder', 'prune', '--all', '--force'], timeout=180)
@@ -227,7 +235,7 @@ def deploy_if_ready():
     if any(result != 'success' for result in results.values()):
         return
     try:
-        reserve_build_space()
+        reserve_build_space(active)
         image = build(revision, active)
         if main_revision() != revision:
             print('Main advanced during build. Waiting for the latest commit.', flush=True)

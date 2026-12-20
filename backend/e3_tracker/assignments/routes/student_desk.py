@@ -6,11 +6,13 @@ from flask import request
 
 from ..services.course_announcements import AnnouncementSessionExpired
 from ..services.desk_context import desk_context
+from ..services.weekly_schedule import WeeklySchedule
 from ..services.student_desk import cached_module, read_student_desk
 
 
 def register_student_desk(app, storage, current_user, login_required, catalog):
     slots = threading.BoundedSemaphore(4)
+    weekly = WeeklySchedule()
 
     def reply(http_code, **body):
         return {"ok": http_code == 200, **body}, http_code, {"Cache-Control": "private, no-store"}
@@ -62,7 +64,7 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
             return reply(400, error="請重新選擇課程。")
         panel, semester = payload.get("panel"), payload.get("semester")
         course, mid = payload.get("course"), payload.get("module")
-        if panel not in ("grades", "quizzes", "materials", "assignment") or not isinstance(semester, str):
+        if panel not in ("grades", "quizzes", "materials", "assignment", "weekly") or not isinstance(semester, str):
             return reply(400, error="請重新選擇學期。")
         if not storage.consume_security_limit(f"desk:{user['username']}", 60, 300):
             return reply(429, error="查詢過於頻繁，請稍後再試。")
@@ -70,6 +72,10 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
             _, courses, _ = catalog.scope(user["username"], semester)
         except ValueError:
             return reply(404, error="請先更新這學期的課程。")
+        if panel == "weekly":
+            if set(payload) != {"panel", "semester"}:
+                return reply(400, error="請重新選擇學期。")
+            return reply(200, **weekly.snapshot(catalog.base_url, courses))
         if panel != "quizzes":
             courses = [c for c in courses if type(course) is int and int(c["id"]) == course]
             if not courses or (panel == "assignment" and (

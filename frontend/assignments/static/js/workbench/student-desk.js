@@ -434,5 +434,5 @@ export function initStudentDesk(ctx, root) {
   byId("manualRefreshBtn")?.addEventListener("click", () => {
     if (mobileApi && api && semester && semester === term()) void loadQuizzes(true);
   });
-  return { quizzes, openCourse, assignment, shortcuts };
+  return { quizzes, openCourse, assignment, shortcuts, weekly: signal => request({ panel: "weekly" }, signal) };
 }

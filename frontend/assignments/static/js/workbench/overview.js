@@ -104,7 +104,7 @@ export function initialize(ctx) {
         q.attempts && "可作答 " + q.attempts + " 次"].filter(Boolean).join(" · ");
     }
     timing.hidden = !timing.textContent;
-    const totals = row?.querySelector(".submission-pill");
+    const totals = row?.querySelector(".submission-pill-count")?.closest(".submission-pill");
     byId("detailCount").hidden = !totals;
     if (totals) {
       const count = byId("detailRatio");

@@ -204,6 +204,8 @@ export function register(ctx) {
       const courseVisible =
         !ctx.currentCourseFilter || ctx.currentCourseFilter === courseKey;
       card.classList.toggle("hidden", !semesterVisible || !courseVisible);
+      const table = card.querySelector(".table-shell");
+      if (table) table.hidden = !visibleRows.length;
       if (emptyState) {
         emptyState.textContent = allRows.length
           ? "這門課目前沒有符合篩選條件的作業。"

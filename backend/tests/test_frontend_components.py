@@ -187,9 +187,11 @@ class FrontendComponentTests(unittest.TestCase):
 
     def test_assignment_columns_have_labels_and_submission_legend(self):
         document, _uid = self.render()
-        self.assertEqual([label.get_text() for label in document.select('.assignment-column-head > span')],
-                         ['課程／作業名稱', '截止時間', '剩餘時間', '繳交人數', '狀態', '操作'])
+        self.assertEqual([label.get_text() for label in document.select('#flatTable thead th')],
+                         ['作業名稱／課程', '截止時間', '已繳交／總人數', '狀態', '操作'])
         for row in document.select('tr[data-uid]'):
+            self.assertEqual(len(row.select('td')), 5)
+            self.assertIsNotNone(row.select_one('.assignment-due .remaining-text'))
             self.assertIn('截止時間', [label.get_text() for label in row.select('.assignment-field-label')])
             self.assertEqual(row.select_one('.submission-label').get_text(), '已繳交／總人數')
             self.assertEqual(row.select_one('.submission-pill-count').get_text(), '5')

@@ -141,3 +141,26 @@
   #deskFindDialog { padding:14px; margin:8vh auto auto; max-height:78dvh; }
   #deskFindDialog .find-types button { flex:1; padding:0; font-size:13px; }
 }
+
+/* Shared by assignment, course and reminder pages. Course and status colors stay independent. */
+[data-palette="lake"]  { --ink:#08786b; --light:#69d5c3; --sun:#ffbb6c; }
+[data-palette="ocean"] { --ink:#195fc5; --light:#86beff; --sun:#ffe18a; }
+[data-palette="iris"]  { --ink:#6846bf; --light:#c5afff; --sun:#ffbf99; }
+[data-palette="rose"]  { --ink:#aa355f; --light:#ff9ebc; --sun:#ffd690; }
+[data-palette="amber"] { --ink:#a64817; --light:#ffaf72; --sun:#ffed97; }
+[data-palette="pine"]  { --ink:#386c39; --light:#a6d991; --sun:#ffbf70; }
+html[data-palette]:not([data-palette="lake"]) {
+  --primary:var(--ink);
+  --primary-2:color-mix(in srgb,var(--ink) 87%,#000);
+  --bg:color-mix(in srgb,var(--ink) 5%,#fcfdff);
+  --card-2:color-mix(in srgb,var(--ink) 7%,white);
+  --border:color-mix(in srgb,var(--ink) 15%,#edefef);
+}
+html[data-theme="dark"][data-palette]:not([data-palette="lake"]) {
+  --primary:var(--light);
+  --primary-2:var(--ink);
+  --bg:color-mix(in srgb,var(--ink) 9%,#101318);
+  --card:color-mix(in srgb,var(--ink) 12%,#181d22);
+  --card-2:color-mix(in srgb,var(--ink) 16%,#242930);
+  --border:color-mix(in srgb,var(--light) 15%,#242a30);
+}

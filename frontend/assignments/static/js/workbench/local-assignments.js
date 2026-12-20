@@ -349,15 +349,11 @@ export function register(ctx) {
       : `
         <td class="assignment-cell-main">
             <div class="assignment-title-row"><span class="assignment-title">${ctx.escapeHtml(item.title)}</span></div>
-            <div class="assignment-meta"><span class="remaining-text normal"></span><span class="assignment-grade-inline empty"><span class="assignment-grade-inline-label">自訂</span><span class="assignment-grade-inline-text">代辦</span></span></div>
+            <div class="assignment-meta"><span class="assignment-grade-inline empty"><span class="assignment-grade-inline-label">自訂</span><span class="assignment-grade-inline-text">代辦</span></span></div>
         </td>
     `;
-    const signalCell = flat
-      ? '<td class="assignment-center"><span class="assignment-field-label">剩餘時間</span><div class="assignment-signal"><span class="remaining-text normal"></span></div></td>'
-      : "";
     return `
         <tr ${commonAttrs}>
-            ${signalCell}
             ${titleCell}
             <td>
                 <span class="assignment-field-label">截止時間</span>
@@ -368,6 +364,7 @@ export function register(ctx) {
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
                         </button>
                     </div>
+                    <span class="remaining-text normal"></span>
                     <span class="assignment-due-sub">自訂期限</span>
                 </div>
             </td>

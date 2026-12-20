@@ -230,6 +230,30 @@ export function initialize(ctx) {
       ctx.googleModalSubmit.textContent.trim();
   }
 
+  const paletteDialog = document.getElementById("paletteDialog");
+  if (paletteDialog) {
+    const root = document.documentElement;
+    const choices = paletteDialog.querySelectorAll("[data-palette]");
+    const selected = () => root.dataset.palette || "lake";
+    const update = () => choices.forEach(choice => {
+      choice.setAttribute("aria-pressed", String(choice.dataset.palette === selected()));
+    });
+    document.getElementById("paletteToggle").addEventListener("click", () => {
+      update();
+      paletteDialog.showModal();
+      paletteDialog.querySelector('[aria-pressed="true"]')?.focus();
+    });
+    choices.forEach(choice => choice.addEventListener("click", () => {
+      root.dataset.palette = choice.dataset.palette;
+      update();
+      try { localStorage.setItem("e3_palette", selected()); } catch {}
+    }));
+    paletteDialog.addEventListener("click", event => {
+      if (event.target !== paletteDialog) return;
+      const { left, top, right, bottom } = paletteDialog.getBoundingClientRect();
+      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) paletteDialog.close();
+    });
+  }
   if (ctx.themeToggle) {
     ctx.themeToggle.addEventListener("click", () => {
       const current =

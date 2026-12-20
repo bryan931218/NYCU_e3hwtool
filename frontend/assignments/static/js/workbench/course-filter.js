@@ -33,10 +33,7 @@ export function register(ctx) {
       ];
       body.replaceChildren(...rows.map(source => {
         const row = source.cloneNode(true);
-        const remaining = row.querySelector(".remaining-text");
-        row.querySelector("td:first-child")?.remove();
         row.querySelector(".assignment-eyebrow")?.remove();
-        if (remaining) row.querySelector(".assignment-meta")?.prepend(remaining);
         return row;
       }));
       body.removeAttribute("data-lazy-course-rows");

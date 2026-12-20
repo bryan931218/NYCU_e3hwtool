@@ -10,6 +10,21 @@ export function validSlot(slot) {
     && validTime(slot.start) && validTime(slot.end) && slot.end > slot.start
     && typeof slot.room === "string" && slot.room.length <= 40;
 }
+const identity = slot => [slot.course, slot.day, slot.start, slot.end].join("|");
+const overlaps = (a, b) => a.course === b.course && a.day === b.day && a.start < b.end && a.end > b.start;
+
+// A failed or incomplete refresh never clears another course. User changes win.
+export function mergeMeetings(slots, meetings, hidden) {
+  const keep = slots.filter(slot => !slot.automatic || !meetings.has(slot.course));
+  for (const [course, times] of meetings) {
+    for (const time of times) {
+      const slot = { ...time, course, automatic: true };
+      if (validSlot(slot) && !hidden.includes(identity(slot)) && !keep.some(s => overlaps(s, slot))) keep.push(slot);
+    }
+  }
+  return keep;
+}
+
 function clock(ts) {
   const { day, time } = taipeiDeadline(ts);
   return { day: new Date(day + "T12:00:00Z").getUTCDay(), time };
@@ -40,18 +55,22 @@ export function courseShortcuts(ctx, root, live) {
   const title = id => courseName(cards.get(id).dataset.courseTitle);
   const mainPanel = mobileApi ? "materials" : "grades";
   let expanded = false;
-  let pins = [], slots = [], key, selectedDay, editing, timer;
+  let pins = [], slots = [], hidden = [], key, selectedDay, editing, timer;
+  let sync, retry, lastCatalog, semester, refreshAfter = 0;
+  const status = byId("weekStatus");
+  const syncButton = byId("syncWeek");
   function restore() {
-    pins = []; slots = [];
+    pins = []; slots = []; hidden = [];
     try {
       const data = JSON.parse(localStorage.getItem(key));
+      if (Array.isArray(data?.hidden)) hidden = data.hidden.filter(id => typeof id === "string");
       if (Array.isArray(data?.pins)) pins = data.pins.filter(id => typeof id === "string");
       if (Array.isArray(data?.slots)) slots = data.slots.filter(validSlot);
     } catch {}
   }
   function save(changes) {
     try {
-      localStorage.setItem(key, JSON.stringify({ pins, slots, ...changes }));
+      localStorage.setItem(key, JSON.stringify({ pins, slots, hidden, ...changes }));
       restore();
       render();
       return true;
@@ -60,6 +79,50 @@ export function courseShortcuts(ctx, root, live) {
       if (dialog.open) warn(error);
       else ctx.showToast(error, "warning");
       return false;
+    }
+  }
+
+  function saveEdit(next) {
+    const removed = editing?.automatic ? [...new Set([...hidden, identity(editing)])] : hidden;
+    return save({ slots: next, hidden: removed });
+  }
+
+  async function refreshWeek(attempt = 0) {
+    if (!local || !cards.size || !root.dataset.studentApi || ctx.currentSemesterFilters[0] !== semester) return;
+    clearTimeout(retry);
+    refreshAfter = 0;
+    sync?.abort();
+    const controller = new AbortController();
+    sync = controller;
+    const current = key;
+    syncButton.disabled = true;
+    status.textContent = "正在同步校方課表…";
+    try {
+      const data = await live.weekly(controller.signal);
+      if (controller !== sync || current !== key || ctx.currentSemesterFilters[0] !== semester) return;
+      const meetings = new Map(Object.entries(data.meetings).filter(([id, times]) => cards.has(id) && times.length));
+      if (meetings.size) {
+        restore();
+        if (!save({ slots: mergeMeetings(slots, meetings, hidden) })) {
+          status.textContent = "無法儲存課表，請允許瀏覽器儲存資料。";
+          return;
+        }
+        if (dialog.open && form.hidden) view(selectedDay);
+      }
+      if (data.pending && attempt < 9) {
+        retry = setTimeout(() => refreshWeek(attempt + 1), Math.min(5500, 1200 * (attempt + 1)));
+        return;
+      }
+      refreshAfter = Date.now() + (data.pending ? 60000 : 6 * 3600000);
+      status.textContent = data.pending ? "部分時段仍在同步，稍後可重試。" :
+        meetings.size ? "校方提供 " + meetings.size + " / " + cards.size + " 門課的時段" : "未取得固定時段，可手動新增。";
+    } catch {
+      if (controller === sync) {
+        status.textContent = "課表同步失敗，已保留原有時段。";
+        refreshAfter = Date.now() + 60000;
+      }
+    } finally {
+      if (controller === sync) syncButton.disabled = false;
     }
   }
 
@@ -158,8 +221,12 @@ export function courseShortcuts(ctx, root, live) {
   function view(day) {
     selectedDay = day;
     form.hidden = true;
+    editing = null;
     byId("addSlot").hidden = false;
     for (const item of dialog.querySelectorAll("[data-weekday]")) {
+      const n = slots.filter(s => s.day === Number(item.dataset.weekday) && cards.has(s.course)).length;
+      item.classList.toggle("has-classes", n > 0);
+      item.setAttribute("aria-label", "週" + days[Number(item.dataset.weekday)] + "，" + n + " 個時段");
       item.setAttribute("aria-pressed", String(Number(item.dataset.weekday) === day));
     }
     const rows = slots.filter(s => s.day === day && cards.has(s.course))
@@ -167,6 +234,7 @@ export function courseShortcuts(ctx, root, live) {
         const row = node("div");
         row.style.setProperty("--accent", ctx.courseAccent("e3:" + slot.course));
         const label = button(title(slot.course), () => live.openCourse(cards.get(slot.course), mainPanel));
+        if (slot.automatic) label.append(node("span", "校方", "slot-origin"));
         label.append(node("small", slot.start + "–" + slot.end + (slot.room ? " · " + slot.room : "")));
         row.append(label, button("編輯", () => edit(slot)));
         return row;
@@ -180,29 +248,36 @@ export function courseShortcuts(ctx, root, live) {
       pick.setAttribute("aria-label", "週" + days[day]);
       dialog.querySelector(".week-days").append(pick);
     }
+    syncButton.addEventListener("click", () => refreshWeek());
     byId("openWeekly").addEventListener("click", () => {
       form.elements.course.replaceChildren(...Array.from(cards.keys(), id => new Option(title(id), id)));
-      view(clock(Date.now() / 1000).day);
+      const today = clock(Date.now() / 1000).day;
+      const activeDay = Array.from({ length: 7 }, (_, i) => (today + i) % 7)
+        .find(day => slots.some(s => s.day === day && cards.has(s.course)));
+      view(activeDay ?? today);
       dialog.showModal();
     });
     dialog.querySelector(".desk-heading button").addEventListener("click", () => dialog.close());
     byId("addSlot").addEventListener("click", () => edit(null));
     byId("cancelSlot").addEventListener("click", () => view(selectedDay));
     byId("removeSlot").addEventListener("click", () => {
-      if (editing && save({ slots: slots.filter(s => s !== editing) })) view(selectedDay);
+      if (editing && saveEdit(slots.filter(s => identity(s) !== identity(editing)))) view(selectedDay);
     });
     form.addEventListener("submit", event => {
       event.preventDefault();
       const slot = { ...Object.fromEntries(new FormData(form)), day: selectedDay };
       slot.room = slot.room.trim();
       if (!validSlot(slot)) return warn("結束時間必須晚於開始時間。");
-      const other = slots.filter(s => s !== editing);
-      if (other.some(s => s.day === slot.day && s.course === slot.course && s.start < slot.end && s.end > slot.start))
+      const other = slots.filter(s => !editing || identity(s) !== identity(editing));
+      if (other.some(s => overlaps(s, slot)))
         return warn("這門課已有重疊的上課時段。");
-      if (save({ slots: [...other, slot] })) view(selectedDay);
+      if (saveEdit([...other, slot])) view(selectedDay);
     });
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && ctx.currentViewMode === "overview" && !dialog.open) { restore(); render(); }
+      if (!document.hidden && ctx.currentViewMode === "overview" && !dialog.open) {
+        restore(); render();
+        if (Date.now() >= refreshAfter && !syncButton.disabled) refreshWeek();
+      }
     });
   } else if (byId("openWeekly")) byId("openWeekly").hidden = true;
 
@@ -222,5 +297,13 @@ export function courseShortcuts(ctx, root, live) {
       restore();
     }
     render();
+    const catalog = JSON.stringify([term, ...cards.keys()]);
+    if (local && (lastCatalog !== catalog || (refreshAfter && Date.now() >= refreshAfter && !syncButton.disabled))) {
+      lastCatalog = catalog;
+      semester = term;
+      clearTimeout(retry);
+      sync?.abort();
+      refreshWeek();
+    }
   };
 }

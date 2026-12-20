@@ -46,11 +46,11 @@
     {% set participant_count = item.get('participant_count') %}
     {% set submitted_count = item.get('submitted_count') %}
     {% if participant_count is not none and submitted_count is not none %}
+        {% set submission_ratio = (submitted_count / participant_count) if participant_count > 0 else 0 %}
         {% if item.completed %}
             {% set ratio_class = 'ratio-active' %}
         {% else %}
             {% set ratio_class = 'ratio-progress' %}
-            {% set submission_ratio = (submitted_count / participant_count) if participant_count > 0 else 0 %}
             {% set ratio_class = ratio_class ~ (' ratio-high' if submission_ratio >= 0.75 else (' ratio-mid' if submission_ratio >= 0.25 else ' ratio-low')) %}
         {% endif %}
         {% set submission_text_len = (submitted_count|string|length) + (participant_count|string|length) %}
@@ -73,7 +73,7 @@
         {% endif %}
         <div
             class="submission-pill {{ ratio_class }}"
-            style="--submission-count-size: {{ submission_count_size }}; --submission-divider-size: {{ submission_divider_size }}; --submission-total-size: {{ submission_total_size }};"
+            style="--progress: {{ (submission_ratio * 100)|round(1) }}%; --submission-count-size: {{ submission_count_size }}; --submission-divider-size: {{ submission_divider_size }}; --submission-total-size: {{ submission_total_size }};"
             title="已繳交 {{ submitted_count }} 人，共 {{ participant_count }} 人"
         >
             <span class="submission-pill-count">{{ submitted_count }}</span>
@@ -157,12 +157,11 @@
     data-due="{{ item.due_at or '無截止' }}"
     data-has-due="{{ 1 if item.due_ts is not none else 0 }}"
 >
-{% if due_view %}<td class="assignment-center"><span class="assignment-field-label">剩餘時間</span><div class="assignment-signal">{{ render_remaining_text(item, server_now_ts) }}</div></td>{% endif %}
     <td class="assignment-cell-main">
         <span class="assignment-field-label assignment-title-label">作業名稱</span>
-        {% if due_view %}<span class="assignment-eyebrow">{{ course_title }}</span>{% endif %}
+        {% if due_view %}<span class="assignment-eyebrow" title="{{ course_title }}">{{ course_title }}</span>{% endif %}
         <div class="assignment-title-row"><button type="button" class="assignment-title" data-open-task aria-haspopup="dialog" title="查看作業詳情">{{ item.title }}</button>{% if item.is_new %}<span class="assignment-new-badge">New</span>{% endif %}</div>
-        <div class="assignment-meta">{% if not due_view %}{{ render_remaining_text(item, server_now_ts) }}{% endif %}{{ render_grade_inline(item) }}</div>
+        <div class="assignment-meta">{{ render_grade_inline(item) }}</div>
     </td>
     <td>
         <span class="assignment-field-label">截止時間</span>
@@ -173,6 +172,7 @@
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
                 </button>{% endif %}
             </div>
+            {{ render_remaining_text(item, server_now_ts) }}
             <span class="assignment-due-sub">{{ '個人期限（E3 原始期限未變更）' if item.personal_due else (raw_status_text or '截止資訊同步中') }}</span>
         </div>
     </td>
@@ -184,7 +184,7 @@
         {% if primary_status == 'pending' %}<span class="badge nodue">未完成</span>{% endif %}
     </div>{% if primary_status in ['pending', 'overdue'] and not is_admin_view %}<button type="button" class="row-ignore-btn" data-ignore-assignment="{{ item_uid }}">忽略</button>{% endif %}</div></td>
     <td class="assignment-center assignment-link"><div class="assignment-row-actions">
-        <a class="btn" data-e3-assignment href="{{ item.url|safe_link }}" target="_blank" rel="noopener"><span>{{ '前往 E3' if due_view else '開啟' }}</span><span aria-hidden="true">↗</span></a>
+        <a class="btn" data-e3-assignment href="{{ item.url|safe_link }}" target="_blank" rel="noopener"><span>前往 E3</span><span aria-hidden="true">↗</span></a>
         {% if user and not guest_mode and not is_admin_view and primary_status == 'pending' %}
         <a class="assignment-line-reminder" data-assignment-line-reminder href="{{ url_for('assignment_plan_page', uid=item_uid|assignment_plan_key, line=1, semester=semester_key or 'other') }}">設定 LINE 提醒</a>
         {% endif %}

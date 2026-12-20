@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/campus.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/overview.css') }}">
 {% include 'assignments/components/nav-assets.html' %}
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/assignment-views.css') }}">
 </head>
 <body class="desk" data-work-mode="{{ preferences.view_mode|default('due') }}" data-traffic-stats-url="{{ url_for('traffic_stats') }}" data-has-cache="{{ 1 if result else 0 }}" data-cache-ts="{{ cache_ts or 0 }}" data-readonly-view="{{ 1 if is_admin_view else 0 }}" data-view-user="{{ viewed_username or '' }}">
 {% set server_now_ts = now_ts if now_ts is defined else none %}
@@ -95,6 +96,17 @@
             <span class="dot"></span>
             {% endif %}
         </button>
+        <button type="button" class="icon-button" id="paletteToggle" aria-label="選擇配色" aria-haspopup="dialog" title="選擇配色">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 21a9 9 0 1 1 9-9c0 2.1-1.5 3.5-3.6 3.5H15a1.5 1.5 0 0 0-1.3 2.3A2.1 2.1 0 0 1 12 21Z"/><path stroke-width="3" stroke-linecap="round" d="M7 12h.01M9 8h.01M14 7.5h.01M17 11h.01"/></svg>
+        </button>
+        <dialog id="paletteDialog" aria-labelledby="paletteTitle">
+            <form method="dialog"><h2 id="paletteTitle">選擇配色</h2><button aria-label="關閉配色設定">×</button></form>
+            <div class="palette-options">
+                {% for key, name in [('lake', '湖畔青'), ('ocean', '海灣藍'), ('iris', '鳶尾紫'), ('rose', '櫻花粉'), ('amber', '落日橙'), ('pine', '松林綠')] %}
+                <button type="button" data-palette="{{ key }}" aria-pressed="false"><span aria-hidden="true"></span>{{ name }}</button>
+                {% endfor %}
+            </div>
+        </dialog>
         <button type="button" class="icon-button" id="themeToggle" title="切換主題">
             <svg class="theme-icon-sun" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m8.66-9H21m-17 0H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
             <svg class="theme-icon-moon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z" /></svg>
@@ -184,7 +196,7 @@
     <section class="workspace-actions" aria-label="學期與作業操作">
             <div class="seg desk-modes" role="group" aria-label="作業檢視">
                 <button type="button" id="viewOverviewBtn" class="seg-btn" data-view="overview"><svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="7" height="7" rx="2"/><rect x="11" y="2" width="7" height="7" rx="2"/><rect x="2" y="11" width="7" height="7" rx="2"/><rect x="11" y="11" width="7" height="7" rx="2"/></svg>總覽</button>
-                <button type="button" id="viewDueBtn" class="seg-btn" data-view="due">到期日</button><button type="button" id="viewCourseBtn" class="seg-btn" data-view="course">依課程</button><button type="button" id="viewCalendarBtn" class="seg-btn" data-view="calendar"><span class="calendar-icon" data-icon="calendar-days" aria-hidden="true"></span>日曆</button></div>
+                <button type="button" id="viewDueBtn" class="seg-btn" data-view="due"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>到期日</button><button type="button" id="viewCourseBtn" class="seg-btn" data-view="course"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M3 5q4-2 9 1 5-3 9-1v14q-4-2-9 1-5-3-9-1ZM12 6v14"/></svg>依課程</button><button type="button" id="viewCalendarBtn" class="seg-btn" data-view="calendar"><span class="calendar-icon" data-icon="calendar-days" aria-hidden="true"></span>日曆</button></div>
             {% if result and available_semesters %}
             <details class="card semester-selector" id="semesterSelector">
                 <summary class="semester-selector-summary" aria-label="選擇顯示學期">
@@ -333,12 +345,8 @@
 
         <section id="viewDue" class="assignment-workspace{% if initial_view != 'due' %} hidden{% endif %}">
         <div class="table-shell">
-        <div class="assignment-column-head" aria-hidden="true">
-            <span>課程／作業名稱</span><span>截止時間</span><span>剩餘時間</span><span>繳交人數</span><span>狀態</span><span>操作</span>
-        </div>
         <table id="flatTable" class="assignment-table">
             <colgroup>
-                <col class="assignment-col-signal">
                 <col class="assignment-col-title">
                 <col class="assignment-col-due">
                 <col class="assignment-col-stats">
@@ -347,8 +355,7 @@
             </colgroup>
             <thead>
             <tr>
-                <th scope="col" class="assignment-center">剩餘時間</th>
-                <th scope="col">作業名稱</th>
+                <th scope="col">作業名稱／課程</th>
                 <th scope="col">截止時間</th>
                 <th scope="col" class="assignment-center">已繳交／總人數</th>
                 <th scope="col" class="assignment-center">狀態</th>
@@ -369,7 +376,7 @@
             <section class="card course-card{% if (course.semester_key or 'other') != selected_semester %} hidden{% endif %}" data-course-id="{{ course.id }}" data-semester="{{ course.semester_key or 'other' }}" data-assignment-count="{{ course.assignments|length }}" data-course-title="{{ course.title }}">
             <div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px">
                 <div>
-                <h2>{{ course.title }} <span style="color:var(--muted);font-size:14px">#{{ course.id }}</span></h2>
+                <h2 title="{{ course.title }} · #{{ course.id }}">{{ course.title }}</h2>
                 </div>
                 {% if course.url %}<a class="btn" href="{{ course.url|safe_link }}" target="_blank" rel="noopener">前往課程</a>{% endif %}
             </div>
@@ -383,7 +390,7 @@
                     <col class="course-col-status">
                     <col class="course-col-link">
                 </colgroup>
-                <thead><tr><th scope="col">作業名稱</th><th scope="col">截止時間</th><th scope="col" class="assignment-center">繳交人數</th><th scope="col" class="assignment-center">狀態</th><th scope="col" class="assignment-center">操作</th></tr></thead>
+                <thead><tr><th scope="col">作業名稱</th><th scope="col">截止時間</th><th scope="col" class="assignment-center">已繳交／總人數</th><th scope="col" class="assignment-center">狀態</th><th scope="col" class="assignment-center">操作</th></tr></thead>
                 {% set render_course_rows = initial_view == 'course' and (course.semester_key or 'other') == selected_semester %}
                 <tbody{% if not render_course_rows %} data-lazy-course-rows{% endif %}>
                     {% if render_course_rows %}{% for item in course.assignments %}

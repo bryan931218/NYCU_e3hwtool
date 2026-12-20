@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { courseName, deskItems, dateLabel } from "../assignments/static/js/workbench/overview.js";
 import { createUnreadUpdater } from "../assignments/static/js/course-message-unread.js";
 
-import { validSlot, courseOrder } from "../assignments/static/js/workbench/course-shortcuts.js";
+import { validSlot, courseOrder, mergeMeetings } from "../assignments/static/js/workbench/course-shortcuts.js";
 import { compareNames, zipDirectory } from "../assignments/static/js/workbench/zip-check.js";
 
 const now = Date.parse("2026-10-05T12:00:00+08:00") / 1000;
@@ -50,6 +50,17 @@ test("inbox preview reuses the semester-scoped unread request", async () => {
     async endpoint => { url = endpoint; return {ok: true, json: async () => ({ok: true})}; });
   await update();
   assert.equal(url, "/unread?preview=1&semester=115-1");
+});
+
+test("timetable updates preserve local overrides, deletions and missing courses", () => {
+  const old = { course: "11", day: 1, start: "09:00", end: "09:50", room: "EC", automatic: true };
+  const local = { ...old, day: 4, room: "Online", automatic: false };
+  const other = { ...old, course: "12" };
+  const changed = { ...old, start: "08:00", room: "Lab" };
+  const updates = new Map([["11", [changed, changed, { ...old, day: 4 }, { ...old, day: 3 }, { ...old, day: 9 }]]]);
+  const next = mergeMeetings([old, local, other], updates, ["11|3|09:00|09:50"]);
+  assert.deepEqual(next, [local, other, changed]);
+  assert.deepEqual(mergeMeetings(next, updates, ["11|3|09:00|09:50"]), next);
 });
 
 test("weekly classes keep current and upcoming lessons before pins using Taipei boundaries", () => {

@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { loadCalendarLibrary } from '../assignments/static/js/workbench/deadline-calendar.js';
+import { adjacentDeadlines, loadCalendarLibrary } from '../assignments/static/js/workbench/deadline-calendar.js';
+
+test('empty days suggest matching deadlines across months, then fall back to recent dates', () => {
+  const events = ['2026-12-01', '2026-12-02', '2027-01-03', '2027-01-04', '2027-01-05', '2027-01-06'].map(day => ({ deadline:{ day } }));
+  const items = [...events, { deadline:null }];
+  assert.deepEqual(adjacentDeadlines(items, '2026-12-15'), events.slice(2));
+  assert.deepEqual(adjacentDeadlines(items, '2027-01-07'), events.slice(2).reverse());
+  assert.deepEqual(adjacentDeadlines(items, '2026-11-30'), events.slice(0,4));
+  assert.deepEqual(adjacentDeadlines([{deadline:null}], '2026-12-01'), []);
+});
 
 test('calendar library is loaded once on demand, copies the CSP nonce and can retry after a failure', async () => {
   const originals = { window:globalThis.window, document:globalThis.document };

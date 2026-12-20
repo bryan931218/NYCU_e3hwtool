@@ -1,4 +1,5 @@
-import { courseColorKey } from "./course-colors.js";
+import { courseColorKey, courseName } from "./course-colors.js";
+export { courseName };
 
 const TAIPEI = "Asia/Taipei";
 const titleCollator = new Intl.Collator('zh-Hant');
@@ -63,11 +64,6 @@ export function calendarAssignments(rows, { includeHidden = false } = {}) {
       row,
     };
   }).sort((a, b) => a.dueTs - b.dueTs || titleCollator.compare(a.title, b.title));
-}
-
-export function courseName(title) {
-  return title.replace(/^(?:【\d{2,3}[上下暑](?:學期)?】|\d{3}[12Xx][.\s])\s*/, "")
-    .replace(/^\d{6}[.\s]*/, "").trim() || title;
 }
 
 export function quizDeadlines(quizzes, now = Date.now() / 1000) {
@@ -138,6 +134,14 @@ export function calendarPreviewEvents(items, start, end) {
     });
     return preview;
   });
+}
+
+// The filtered deadlines are already chronological. If the semester has ended,
+// offer the most recent dates instead of jumping to another semester.
+export function adjacentDeadlines(items, day) {
+  const upcoming = items.filter(item => item.deadline?.day > day).slice(0, 4);
+  if (upcoming.length) return upcoming;
+  return items.filter(item => item.deadline?.day < day).slice(-4).reverse();
 }
 
 export function safeCalendarUrl(value, base) {
@@ -258,6 +262,31 @@ export function register(ctx) {
     const addButton = document.getElementById("calendarAddTask");
     if (addButton) addButton.hidden = undated;
     list.replaceChildren();
+    if (!items.length && !undated) {
+      const nearby = adjacentDeadlines(ctx.deadlineAssignments, day);
+      if (nearby.length) {
+        document.getElementById("calendarDaySummary").textContent = "當天沒有符合篩選的項目";
+        list.append(element("h4", "calendar-nearby-title", nearby[0].deadline.day > day ? "接下來的日程" : "最近的日程"));
+        for (const item of nearby) {
+          const button = element("button", "calendar-jump");
+          button.type = "button";
+          button.style.setProperty("--course-accent", ctx.courseAccent(item.courseKey));
+          const stamp = item.deadline;
+          const when = element("time", "", stamp.day.slice(5).replace("-", "/"));
+          when.dateTime = stamp.iso || stamp.day;
+          when.append(element("small", "", stamp.time));
+          const text = element("span", "calendar-jump-body");
+          text.append(element("small", "", courseName(item.course)), element("strong", "", item.title));
+          button.append(when, text, icon("chevron-right"));
+          button.addEventListener("click", () => {
+            ctx.selectCalendarDay(stamp.day, item.uid);
+            list.querySelector(".calendar-task-selected")?.focus({ preventScroll: true });
+          });
+          list.append(button);
+        }
+        return;
+      }
+    }
     if (!items.length) {
       const empty = element("div", "calendar-agenda-empty");
       empty.append(icon("calendar-days"), element("p", "", "沒有符合篩選的作業"));
@@ -267,6 +296,7 @@ export function register(ctx) {
     items.forEach((item) => {
       const article = element("article", "calendar-task");
       article.dataset.calendarUid = item.uid;
+      article.tabIndex = -1;
       article.dataset.status = item.status;
       article.style.setProperty("--course-accent", ctx.courseAccent(item.courseKey));
       article.classList.toggle("calendar-task-selected", ctx.calendarSelectedUid === item.uid);
