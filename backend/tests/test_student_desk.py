@@ -1,4 +1,5 @@
 """Student desk reads use only the caller's courses and Moodle identity."""
+import json
 import os
 import tempfile
 import time
@@ -229,6 +230,13 @@ class StudentDeskTests(unittest.TestCase):
         self.assertEqual(page.select_one("#workspaceNav [aria-current]")["data-destination"], "timetable")
         self.assertEqual(page.select_one("#weeklyPage [data-course-id]")["data-course-id"], "10")
         self.assertIsNotNone(page.select_one("#deskWeekly"))
+        periods = json.loads(page.select_one("#weeklyPage")["data-periods"])
+        self.assertEqual("".join(period[0] for period in periods), "YZ1234N56789ABCD")
+        self.assertEqual(periods[0][1], "06:00")
+        self.assertEqual(periods[-1][-1], "22:20")
+        empty = BeautifulSoup(self.client.get("/timetable?semester=114-1").data, "html.parser")
+        self.assertEqual(json.loads(empty.select_one("#weeklyPage")["data-periods"]), periods)
+        self.assertIsNotNone(empty.select_one("table#weekGrid"))
         self.assertNotIn("data-course-id", self.client.get("/timetable?semester=114-1").get_data(as_text=True))
         self.storage.save_web_session("desk", "student", is_guest=True)
         self.assertEqual(self.client.get("/timetable").status_code, 403)

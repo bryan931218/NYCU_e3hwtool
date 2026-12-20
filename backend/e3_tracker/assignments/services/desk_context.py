@@ -151,7 +151,7 @@ def desk_context(catalog, storage, username, semester, courses, *, query="", mod
         elif not matches(file["course_title"], *fields):
             continue
         groups["files"].append({"title": file["filename"] or file["title"], "course": file["course_name"],
-                                "url": file["url"], "direct": direct, "snippet": origins[0]["title"]})
+                                "url": file["url"], "course_id": file["course_id"], "direct": direct, "snippet": origins[0]["title"]})
     limit = 6 if module else 20
     return {"groups": {key: entries[:limit] for key, entries in groups.items()},
             "more": [key for key, entries in groups.items() if len(entries) > limit],

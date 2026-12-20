@@ -1,51 +1,89 @@
 import { courseShortcuts } from "./workbench/course-shortcuts.js";
 import { createCourseColorRegistry } from "./workbench/course-colors.js";
 import { button, node, readDesk } from "./workbench/student-desk.js";
+import { dayCells, shortTitle, weekDays, weekRows } from "./workbench/week-grid.js";
 
 const root = document.getElementById("weeklyPage");
+const grid = document.getElementById("weekGrid");
 const weekdays = "日一二三四五六";
 const colors = createCourseColorRegistry();
+const dayLabel = day => "週" + weekdays[day];
+const timeRange = item => item.start + "–" + item.end;
 
-function drawTable({ cards, meetings, now, title, openEditor }) {
-  const grid = root.querySelector("#weekGrid");
-  const days = [1, 2, 3, 4, 5, 6, 0].filter(day => (day > 0 && day < 6) || meetings.some(m => m.day === day));
-  const starts = [...new Set(meetings.map(m => m.start))];
-  colors.ensure([...cards.keys()].map(id => "e3:" + id));
-  grid.style.setProperty("--days", days.length);
-  grid.style.setProperty("--rows", Math.max(1, starts.length));
-  grid.replaceChildren();
-  for (const [index, time] of starts.entries()) {
-    const label = node("time", time, "time-label");
-    label.style.gridRow = index + 2;
-    grid.append(label);
+function lessonCard(slot, cell, rows, { title, openEditor, now }) {
+  const name = title(slot.course);
+  const entry = button("", () => openEditor(slot.day, slot), "timetable-entry");
+  entry.style.setProperty("--accent", colors.colorFor("e3:" + slot.course));
+  const label = [name, dayLabel(slot.day), timeRange(slot), slot.room].filter(Boolean);
+  entry.append(node("strong", shortTitle(name)));
+  const exact = rows[cell.first].start === slot.start && rows[cell.last].end === slot.end;
+  if (cell.lessons.length > 1 || !exact) entry.append(node("time", timeRange(slot)));
+  if (slot.room) {
+    const room = node("span", slot.room, "lesson-room");
+    room.prepend(document.getElementById("roomIcon").content.cloneNode(true));
+    entry.append(room);
   }
-  for (const [column, day] of days.entries()) {
-    const slots = meetings.filter(m => m.day === day);
-    const heading = button("週" + weekdays[day] + (slots.length ? "" : " ＋"), () => openEditor(day), "day-heading");
-    heading.setAttribute("aria-label", "編輯週" + weekdays[day] + "的課程");
-    if (day === now.day) heading.setAttribute("aria-current", "date");
-    heading.style.gridColumn = column + 2;
-    grid.append(heading);
+  const conflict = cell.lessons.some(s => s !== slot && s.start < slot.end && s.end > slot.start);
+  const active = slot.day === now.day && slot.start <= now.time && now.time < slot.end;
+  if (conflict || active) {
+    const state = conflict ? "時間重疊" : "上課中";
+    entry.append(node("small", state, conflict ? "conflict" : "in-session"));
+    label.push(state);
+  }
+  entry.title = label.join(" · ");
+  entry.setAttribute("aria-label", entry.title);
+  return entry;
+}
 
-    for (const start of new Set(slots.map(s => s.start))) {
-      const cell = node("div", "", "time-cell");
-      cell.style.gridColumn = column + 2;
-      cell.style.gridRow = starts.indexOf(start) + 2;
-      for (const slot of slots.filter(s => s.start === start)) {
-        const entry = button("", () => openEditor(day, slot), "timetable-entry");
-        entry.style.setProperty("--accent", colors.colorFor("e3:" + slot.course));
-        entry.append(node("time", slot.start + " – " + slot.end), node("strong", title(slot.course)));
-        if (slot.room) entry.append(node("span", slot.room));
-        if (slots.some(s => s !== slot && s.start < slot.end && s.end > slot.start)) {
-          entry.append(node("small", "時間重疊"));
-        } else if (day === now.day && slot.start <= now.time && now.time < slot.end) {
-          entry.append(node("small", "上課中", "in-session"));
-        }
-        cell.append(entry);
+function drawTable(data) {
+  const { cards, meetings, now, title, openEditor } = data;
+  const rows = weekRows(JSON.parse(root.dataset.periods), meetings);
+  const columns = weekDays.map(day => dayCells(rows, meetings.filter(s => s.day === day)));
+  colors.ensure([...cards.keys()].map(id => "e3:" + id));
+  const head = node("thead");
+  const header = head.insertRow();
+  const corner = node("th", "節次", "period-heading");
+  corner.scope = "col";
+  header.append(corner);
+  for (const day of weekDays) {
+    const th = node("th");
+    th.scope = "col";
+    const heading = cards.size ? button(dayLabel(day), () => openEditor(day), "day-heading")
+      : node("span", dayLabel(day), "day-heading");
+    if (cards.size) heading.setAttribute("aria-label", "編輯" + dayLabel(day) + "的課程");
+    if (day === now.day) heading.setAttribute("aria-current", "date");
+    th.append(heading);
+    header.append(th);
+  }
+  const body = node("tbody");
+  for (const [index, row] of rows.entries()) {
+    const tr = body.insertRow();
+    tr.dataset.period = row.code;
+    const label = node("th", "", "time-label");
+    label.scope = "row";
+    label.append(node("b", row.code || "·"), node("time", row.start), node("time", row.end));
+    tr.append(label);
+    for (const [col, day] of weekDays.entries()) {
+      const cell = columns[col][index];
+      if (cell.first !== index) continue;
+      const td = tr.insertCell();
+      td.dataset.day = day;
+      if (day === now.day) td.classList.add("today");
+      if (cell.lessons.length) {
+        td.rowSpan = cell.last - index + 1;
+        td.classList.add("occupied");
+        td.append(...cell.lessons.map(slot => lessonCard(slot, cell, rows, data)));
+      } else if (cards.size) {
+        const add = button("", () => openEditor(day, null, null, row), "empty-slot");
+        add.title = "新增 " + dayLabel(day) + " " + timeRange(row) + " 的課程";
+        add.setAttribute("aria-label", add.title);
+        // Keyboard users can add any time through the day headings and the editor.
+        add.tabIndex = -1;
+        td.append(add);
       }
-      grid.append(cell);
     }
   }
+  grid.replaceChildren(head, body);
   const missing = root.querySelector("#unscheduled");
   const ids = [...cards.keys()].filter(id => !meetings.some(m => m.course === id));
   missing.hidden = !ids.length;
@@ -56,8 +94,25 @@ function drawTable({ cards, meetings, now, title, openEditor }) {
   }));
 }
 
-if (root) {
-  const select = root.querySelector("[data-course-semester]");
+function initDensity() {
+  const key = "e3:week-size:" + root.dataset.key;
+  const switches = root.querySelectorAll("[data-density]");
+  function apply(value) {
+    root.classList.toggle("compact-week", value === "compact");
+    for (const el of switches) el.setAttribute("aria-pressed", String(el.dataset.density === value));
+  }
+  let mode;
+  try { mode = localStorage.getItem(key); } catch {}
+  apply(mode === "compact" || (!mode && root.clientWidth < 680) ? "compact" : "normal");
+  for (const el of switches) el.addEventListener("click", () => {
+    apply(el.dataset.density);
+    try { localStorage.setItem(key, el.dataset.density); } catch {}
+  });
+}
+
+initDensity();
+const select = root.querySelector("[data-course-semester]");
+if (select) {
   const term = select.value;
   select.addEventListener("change", () => {
     const url = new URL(location.href);
@@ -72,4 +127,6 @@ if (root) {
     drawTable, weekly: signal => readDesk(root.dataset.studentApi, term, { panel: "weekly" }, signal),
   });
   sync(term);
+} else {
+  drawTable({ cards: new Map(), meetings: [], now: {} });
 }

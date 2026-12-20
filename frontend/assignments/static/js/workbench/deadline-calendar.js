@@ -88,7 +88,7 @@ export function withCourseSchedule(items, events, courseFilter) {
     const url = safeCalendarUrl(item.url, "https://localhost");
     const ref = url ? new URL(url).searchParams.get("id") : null;
     const event = changed.get(`${item.row.dataset.courseId}:${ref}`);
-    if (event) updated[index] = { ...item, ...scheduleDate(event.date), schedule: "課程期限", sourceUrl: event.origin.url };
+    if (event) updated[index] = { ...item, ...scheduleDate(event.date), schedule: "課程期限", sourceUrl: event.origin.url, sourcePreview: event.origin.preview };
   }
   for (const event of events) {
     if (event.kind === "deadline" || (courseFilter && courseFilter !== event.course)) continue;
@@ -96,7 +96,7 @@ export function withCourseSchedule(items, events, courseFilter) {
       uid: `course-event:${event.course_id}:${event.id}`,
       title: event.title, course: event.course,
       courseKey: courseColorKey({ courseId: event.course_id, course: event.course }),
-      status: "exam", schedule: "考試", sourceUrl: event.origin.url,
+      status: "exam", schedule: "考試", sourceUrl: event.origin.url, sourcePreview: event.origin.preview,
       ...scheduleDate(event.date),
     });
   }
@@ -338,9 +338,15 @@ export function register(ctx) {
       const source = safeCalendarUrl(item.sourceUrl, window.location.href);
       if (source) {
         const link = element("a", "calendar-task-open", "查看來源");
-        link.href = source;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
+        if (item.sourcePreview) {
+          link.dataset.filePreview = item.sourcePreview;
+          link.href = "#preview";
+          link.setAttribute("aria-haspopup", "dialog");
+        } else {
+          link.href = source;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+        }
         actions.append(link);
       }
       bottom.append(time, actions);

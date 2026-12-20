@@ -1,9 +1,11 @@
-{% macro citation(origin) %}
+{% macro citation(origin, course_id) %}
 <details class="insight-source">
     <summary>查看來源{% if origin.location %} <span>{{ origin.location }}</span>{% endif %}</summary>
     <p class="insight-source-title">{{ origin.title }}</p>
     <blockquote>{{ origin.quote }}</blockquote>
-    <a href="{{ origin.url | safe_link }}" target="_blank" rel="noopener noreferrer">{{ '查看校方課綱' if origin.kind == 'syllabus' else '在 E3 查看原文' }} ↗</a>
+    {% set ticket = source_ticket(course_id, origin.url) if source_ticket is defined else none %}
+    {% if ticket %}<a href="{{ origin.url | safe_link }}" data-file-preview="{{ ticket }}" aria-haspopup="dialog">預覽檔案</a>
+    {% else %}<a href="{{ origin.url | safe_link }}" target="_blank" rel="noopener noreferrer">{{ '查看校方課綱' if origin.kind == 'syllabus' else '在 E3 查看原文' }} ↗</a>{% endif %}
 </details>
 {% endmacro %}
 
@@ -43,7 +45,7 @@
                 <a class="insight-event-course" data-course-option="{{ course.id }}" data-event-scope-link
                    href="{{ url_for('course_overviews', semester=course.semester_key, course=course.id) }}"
                    {% if selected_course %}hidden{% endif %}>{{ course_name(course.title) }}</a>
-                {{ citation(item.origin) }}
+                {{ citation(item.origin, course.id) }}
             </div>
         </li>
         {% endfor %}
@@ -80,7 +82,7 @@
                     <tr>
                         <td>
                             <strong>{{ item.label }}</strong>
-                            {{ citation(item.origin) }}
+                            {{ citation(item.origin, course.id) }}
                         </td>
                         <td>{% if display.weight %}<strong class="insight-grade-weight">{{ display.weight }}</strong>{% else %}<span class="insight-grade-unlisted">未列</span>{% endif %}</td>
                     </tr>

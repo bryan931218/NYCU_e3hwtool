@@ -4,6 +4,7 @@ import time
 import re
 
 from flask import render_template, request, url_for
+from ..services.file_preview import message_previews
 
 from e3_tracker.assignments.services.collector import normalize_semester_selection
 from e3_tracker.assignments.services.course_announcements import AnnouncementSessionExpired
@@ -134,7 +135,7 @@ def register_course_announcement_routes(app, storage, current_user, login_requir
         items = [item for item in cache['items'] if item['course_id'] in valid_ids]
         running = cache['status'] == 'running' and time.time() - cache['attempt'] < 90
         return {'ok': True, 'semester': semester, 'courses': [{'id': course['id'], 'title': course['title']} for course in courses],
-            'items': items, 'fetched_at': cache['fetched_at'], 'running': running,
+            'items': [message_previews(user, service.base_url, i) for i in items], 'fetched_at': cache['fetched_at'], 'running': running,
             'error': cache['error'] or ('更新逾時，請重試。' if cache['status'] == 'running' and not running else ''),
             'stale': time.time() - cache['fetched_at'] > 600}
 
@@ -196,7 +197,7 @@ def register_course_announcement_routes(app, storage, current_user, login_requir
         actions = app.extensions.get('e3_assignment_actions')
         if actions and 'content' in updated:
             updated = {**updated, 'deadline_proposals': actions.proposals(user['username'], kind, semester, updated, notify=True)}
-        return {'ok': True, 'item': updated}
+        return {'ok': True, 'item': message_previews(user, service.base_url, updated)}
 
     @app.post(api_path + '/translate', endpoint=translate_endpoint)
     @login_required

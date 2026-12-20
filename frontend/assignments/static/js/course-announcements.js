@@ -241,8 +241,15 @@ function initialize(config) {
         const url = safeNewsLink(entry.url);
         if (!url) continue;
         const link = element('a', '', entry.title);
-        link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-        link.append(icon('news-external'));
+        if (entry.preview) {
+          link.href = '#preview';
+          link.dataset.filePreview = entry.preview;
+          link.setAttribute('aria-haspopup', 'dialog');
+          link.append(element('span', 'file-eye'));
+        } else {
+          link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+          link.append(icon('news-external'));
+        }
         links.append(link);
       }
       reader.append(links);

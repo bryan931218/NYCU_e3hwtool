@@ -8,7 +8,8 @@ from flask import abort, render_template, request
 
 from ..services.course_announcements import AnnouncementSessionExpired
 from ..services.desk_context import desk_context
-from ..services.weekly_schedule import WeeklySchedule
+from ..services.file_preview import preview_ticket, with_preview
+from ..services.weekly_schedule import END, PERIODS, START, WeeklySchedule
 from ..services.student_desk import cached_module, read_student_desk
 
 
@@ -37,6 +38,7 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
         return render_template(
             "assignments/pages/timetable.html", course_page="timetable", course_page_title="週課表",
             workspace_semester=term, courses=courses, semesters=semesters,
+            periods=list(zip(PERIODS, START, END, strict=True)),
             onboarding_key=desk_storage_key(app, username),
         ), 200, {"Cache-Control": "private, no-store"}
 
@@ -70,6 +72,8 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
         try:
             result = desk_context(catalog, storage, username, semester, courses, query=query,
                                   module=data.get("module"))
+            result["groups"]["files"] = [with_preview(user, catalog.base_url, row)
+                                         for row in result["groups"]["files"]]
             return reply(200, **result)
         except (ValueError, TypeError, KeyError, IndexError, OverflowError):
             return reply(400, error="無法查詢，請更換關鍵字或更新資料。")
@@ -108,6 +112,14 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
             return reply(503, error="目前查詢人數較多，請稍後再試。")
         try:
             result = read_student_desk(catalog.base_url, user, courses, panel, mid)
+            for field in ("materials", "links"):
+                if field in result:
+                    result[field] = [with_preview(user, catalog.base_url, row, course) for row in result[field]]
+            if "_submissions" in result:
+                result["submission_previews"] = [
+                    preview_ticket(user, catalog.base_url, course, url, submission=True)
+                    for url in result.pop("_submissions")
+                ]
             return reply(200, **result)
         except AnnouncementSessionExpired:
             return reply(409, error="E3 登入已失效，請重新登入。")

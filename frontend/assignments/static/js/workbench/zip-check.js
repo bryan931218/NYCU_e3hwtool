@@ -3,7 +3,7 @@ const unsupported = "無法核對這份 ZIP。請確認檔案完整，並使用�
 const reject = (message = unsupported) => { throw new Error(message); };
 const read = async blob => new DataView(await blob.arrayBuffer());
 
-export async function zipDirectory(file) {
+export async function zipDirectory(file, entries = null) {
   const tail = await read(file.slice(-65557));
   let offset = tail.byteLength - 22;
   while (offset >= 0 && (tail.getUint32(offset, true) !== 0x06054b50 ||
@@ -33,6 +33,10 @@ export async function zipDirectory(file) {
     if (bytes === 0xffffffff) reject();
     if (!path.endsWith("/") && !/(^|\/)(__MACOSX|\.DS_Store|Thumbs\.db|[.]_.*)(\/|$)/i.test(path))
       names.set(path, bytes);
+    if (entries) entries.set(path, {
+      method: data.getUint16(at + 10, true), size: bytes,
+      length: data.getUint32(at + 20, true), offset: data.getUint32(at + 42, true),
+    });
     at = end;
   }
   if (at !== size) reject();

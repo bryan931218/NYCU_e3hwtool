@@ -126,7 +126,7 @@ export function initialize(ctx) {
       reminder.className = "detail-reminder";
       bar.append(reminder);
     }
-    if (item.sourceUrl) bar.append(link("查看來源 ↗", item.sourceUrl, true));
+    if (item.sourceUrl) bar.append(link("查看來源 ↗", item.sourceUrl, true, item.sourcePreview));
     if (item.url) {
       const e3 = link("前往 E3", item.url, true);
       if (row) e3.dataset.e3Assignment = "";

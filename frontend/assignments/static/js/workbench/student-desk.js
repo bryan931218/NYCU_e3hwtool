@@ -15,7 +15,14 @@ export function button(text, action, cls = "") {
   return el;
 }
 
-export function link(label, url, external = false) {
+export function link(label, url, external = false, preview = null) {
+  if (preview) {
+    const el = node("a", label.replace(/ ↗$/, ""));
+    el.dataset.filePreview = preview;
+    el.href = "#preview";
+    el.setAttribute("aria-haspopup", "dialog");
+    return el;
+  }
   const href = safeCalendarUrl(url, location.href);
   if (!href) return node("span");
   const el = node("a", label);
@@ -267,7 +274,7 @@ export function initStudentDesk(ctx, root) {
         intro.open = true;
         intro.append(node("summary", "作業說明"));
         if (data.content) intro.append(node("p", data.content));
-        for (const entry of data.links) intro.append(link(entry.title + " ↗", entry.url, true));
+        for (const entry of data.links) intro.append(link(entry.title + " ↗", entry.url, true, entry.preview));
         box.append(intro);
       }
       if (data.files.length) {
@@ -275,8 +282,9 @@ export function initStudentDesk(ctx, root) {
         const heading = node("h3", data.state === "draft" ? "草稿檔案" : "繳交檔案");
         if (data.modified) heading.append(node("small", "最後修改 " + stamp(data.modified)));
         block.append(heading);
-        for (const name of data.files) {
-          const file = node("span", name);
+        for (const [index, name] of data.files.entries()) {
+          const ticket = data.submission_previews?.[index];
+          const file = ticket ? link(name, "", false, ticket) : node("span", name);
           file.prepend(byId("detailFileIcon").content.cloneNode(true));
           block.append(file);
         }
@@ -393,7 +401,7 @@ export function initStudentDesk(ctx, root) {
           for (const item of data.materials.filter(match)) {
             if (item.section && item.section !== heading) list.append(node("h3", item.section));
             heading = item.section;
-            const row = link(item.title + " ↗", item.url, true);
+            const row = link(item.title + " ↗", item.url, true, item.preview);
             row.append(node("small", [item.type, stamp(item.modified)].filter(Boolean).join(" · ")));
             list.append(row);
           }
@@ -405,7 +413,7 @@ export function initStudentDesk(ctx, root) {
         input.autocomplete = "off";
         input.addEventListener("input", update);
         if (recent.length && data.materials.length > 3) {
-          const latest = link("最近更新　" + recent[0].title + " ↗", recent[0].url, true);
+          const latest = link("最近更新　" + recent[0].title + " ↗", recent[0].url, true, recent[0].preview);
           latest.className = "latest-material";
           courseData.append(latest);
         }

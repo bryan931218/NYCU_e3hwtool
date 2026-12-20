@@ -262,7 +262,7 @@ html:has(#deskDetail[open]) { overflow:hidden; }
 #deskDetail .detail-intro p,.detail-references[open] > summary { margin-top:6px; }
 .detail-references > .find-entry { margin-top:6px; }
 .detail-files { padding-top:17px; border-top:1px solid var(--hair); }
-.detail-files > span { display:inline-flex; max-width:100%; gap:7px; align-items:center; padding:5px 10px; border-radius:7px; font-size:14px; background:var(--card-2); margin:9px 6px 0 0; }
+.detail-files > :is(span,a) { display:inline-flex; max-width:100%; gap:7px; align-items:center; padding:5px 10px; border-radius:7px; font-size:14px; background:var(--card-2); margin:9px 6px 0 0; }
 .detail-files svg { color:var(--muted); }
 #detailSync { margin:10px 0 -4px; font-size:13px; color:var(--muted); }
 #detailRecheck { display:flex; gap:6px; align-items:center; padding:9px 4px; font-weight:600; color:var(--primary); flex:none; border-radius:7px; }

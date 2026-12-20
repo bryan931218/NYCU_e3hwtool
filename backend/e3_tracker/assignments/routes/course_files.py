@@ -1,8 +1,16 @@
 """Own-account file library. Browser input cannot select another account or fetch URL."""
 
 import re
+from urllib.parse import quote, urlsplit
 
+import requests
 from flask import render_template, request, url_for
+
+from ..services.course_announcements import AnnouncementSessionExpired
+from ..services.file_preview import preview_item, with_preview
+from ..services.line_documents import FileUnavailable, fetch_course_document
+from .line_reading import attachment
+
 
 def register_course_file_routes(app, storage, current_user, login_required, service, record_activity):
     def response(body, status=200):
@@ -31,9 +39,42 @@ def register_course_file_routes(app, storage, current_user, login_required, serv
         if user.get('is_guest'):
             return response({'ok': False, 'error': '訪客模式無法讀取 E3 附件。'}, 403)
         try:
-            return response(service.library(user['username'], request.args.get('semester')))
+            library = service.library(user['username'], request.args.get('semester'))
+            library['items'] = [with_preview(user, service.base_url, item) for item in library['items']]
+            return response(library)
         except ValueError as error:
             return response({'ok': False, 'error': str(error)}, 400)
+
+    @app.post('/api/course-files/preview')
+    @login_required
+    def course_file_preview():
+        user = current_user()
+        payload = request.get_json(silent=True)
+        if user.get('is_guest') or request.args or not isinstance(payload, dict) or set(payload) != {'ticket'}:
+            return response({'error': '無法存取附件。'}, 403)
+        item = preview_item(user, service.base_url, payload['ticket'])
+        if not item:
+            return response({'error': '附件連結已失效，請重新整理頁面。'}, 403)
+        if not storage.consume_security_limit(f"file-preview:{user['username']}", 60, 300):
+            return response({'error': '開啟次數過多，請稍後再試。'}, 429)
+        if not any(int(c['id']) == item['course_id'] for c in service.catalog(user['username']).get('courses', [])):
+            return response({'error': '這門課已不在你的課程清單。'}, 403)
+        if not (user.get('moodle_session') or user.get('moodle_token')):
+            return response({'error': '請重新登入後再開啟附件。'}, 409)
+        direct = item['url'] if urlsplit(item['url']).path.startswith('/pluginfile.php/') else None
+        try:
+            name, body = fetch_course_document(service, user, item, verified_direct=direct)
+        except AnnouncementSessionExpired:
+            return response({'error': 'E3 登入已失效，請重新登入。'}, 409)
+        except FileUnavailable as exc:
+            return response({'error': str(exc) or '檔案已移除或目前無法讀取。'}, 422)
+        except (ValueError, KeyError, TimeoutError, requests.RequestException):
+            return response({'error': '暫時無法讀取 E3 檔案，請稍後重試。'}, 502)
+        result = attachment(name, body)
+        result.headers['X-File-Name'] = quote(name, safe='')
+        result.headers['Content-Disposition'] = 'attachment'
+        result.headers['Content-Security-Policy'] = "default-src 'none'; sandbox"
+        return result
 
     @app.post('/api/course-files/refresh')
     @login_required

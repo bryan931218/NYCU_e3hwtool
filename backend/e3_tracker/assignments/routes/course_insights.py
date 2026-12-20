@@ -4,6 +4,7 @@ import time
 
 import requests
 from flask import abort, flash, redirect, render_template, request, url_for
+from ..services.file_preview import preview_ticket, with_preview
 
 from e3_tracker.assignments.domain.course_files import course_display_name
 from e3_tracker.assignments.domain.course_insights import grading_fields
@@ -56,6 +57,9 @@ def register_course_insight_routes(app, current_user, login_required, service):
     def response(data, status=200):
         return data, status, {'Cache-Control': 'no-store'}
 
+    def source_ticket(course_id, url):
+        return preview_ticket(current_user(), service.files.base_url, course_id, url)
+
     def overview_view(name, semester, courses, semesters, settings, *, error=''):
         course = request.values.get('course', '')
         selected = next((row for row in courses if str(row['id']) == course), None)
@@ -66,7 +70,7 @@ def register_course_insight_routes(app, current_user, login_required, service):
         return render_template('assignments/pages/course_overviews.html', semester=semester,
             semesters=semesters, courses=courses, selected_course=course if selected else '',
             selected_name=course_display_name(selected['title']) if selected else '全部課程', configured=bool(settings),
-            snapshots=snapshots, course_name=course_display_name, grading_fields=grading_fields,
+            snapshots=snapshots, source_ticket=source_ticket, course_name=course_display_name, grading_fields=grading_fields,
             verification_revision=VERIFIED_GRADING_REVISION,
             course_states=course_states(snapshots), historical=historical,
             e3_course_base=e3_course_base,
@@ -166,13 +170,16 @@ def register_course_insight_routes(app, current_user, login_required, service):
         for course_id, snapshot in data.items():
             for item in snapshot.get('events', {}).values():
                 if not item['cancelled']:
-                    events.append({**item, 'course_id': course_id, 'course': courses_by_id[course_id]})
+                    event = {**item, 'course_id': course_id, 'course': courses_by_id[course_id]}
+                    if item.get('origin'):
+                        event['origin'] = with_preview(current_user(), service.files.base_url, item['origin'], course_id)
+                    events.append(event)
         overview = version = None
         if request.args.get('include') == 'overview':
             version = overview_version(courses, data)
         if version and request.args.get('overview_version') != version:
             overview = render_template('assignments/components/course-overview-cards.html',
-                courses=courses, snapshots=data, configured=True, selected_course='',
+                courses=courses, snapshots=data, configured=True, selected_course='', source_ticket=source_ticket,
                 course_name=course_display_name, grading_fields=grading_fields, verification_revision=VERIFIED_GRADING_REVISION)
         running = settings['lease_until'] > time.time()
         states = course_states(data)

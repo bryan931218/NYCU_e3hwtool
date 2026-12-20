@@ -7,6 +7,7 @@ from bs4 import BeautifulSoup
 from ..domain.parsing import assignment_description, find_due_and_status_from_assign_page
 from .course_announcements import news_client, AnnouncementSessionExpired
 from .moodle_api import _text, _positive
+from .file_preview import preview_url
 
 
 def _grades(client, course, owner):
@@ -62,6 +63,17 @@ def _materials(client, course):
             if (kind not in kinds or not _positive(mid) or not module.get("uservisible", True)
                     or not module.get("visible", True)):
                 continue
+            if kind == "folder":
+                files = [entry for entry in (module.get("contents") or [])
+                         if isinstance(entry, dict) and entry.get("type") == "file"
+                         and preview_url(entry.get("fileurl"), client.base_url)]
+                if files:
+                    for entry in files:
+                        rows.append({"title": _text(entry.get("filename"))[:250] or "附件", "type": "檔案",
+                                     "modified": entry.get("timemodified"),
+                                     "section": _text(module.get("name"))[:150],
+                                     "url": preview_url(entry.get("fileurl"), client.base_url)})
+                    continue
             dates = [entry["timemodified"] for entry in module.get("contents") or []
                      if isinstance(entry, dict) and _positive(entry.get("timemodified"))]
             rows.append({"modified": max(dates, default=None), "title": _text(module.get("name"))[:250] or kinds[kind],
@@ -90,7 +102,9 @@ def _assignment(client, course, mid, owner):
         table = BeautifulSoup(html, "html.parser").select_one(".submissionstatustable")
         if table is None:
             return {**detail, "status": "無法確認繳交狀態"}
-        files = [a.get_text(strip=True)[:250] for a in table.select('a[href*="/assignsubmission_file/"]')]
+        uploads = table.select('a[href*="/assignsubmission_file/"]')[:50]
+        files = [a.get_text(strip=True)[:250] for a in uploads]
+        detail["_submissions"] = [a.get("href") for a in uploads]
         return {**detail, "status": status or "無法確認繳交狀態",
                 "files": files[:50], "grade": grade, "feedback": feedback,
                 "modified": int(modified.timestamp()) if modified else None}
@@ -109,9 +123,11 @@ def _assignment(client, course, mid, owner):
         raise ValueError("Unexpected submission")
     state = current.get("status")
     labels = {"submitted": "已正式提交", "draft": "草稿，尚未送出", "new": "尚未提交", "reopened": "已重新開放，請確認是否須重交"}
-    files = [_text(file.get("filename"))[:250] for plugin in current.get("plugins", [])
+    uploads = [file for plugin in current.get("plugins", [])
              if plugin.get("type") == "file" for area in plugin.get("fileareas", [])
-             for file in area.get("files", []) if file.get("filename")]
+             for file in area.get("files", []) if file.get("filename")][:50]
+    files = [_text(file.get("filename"))[:250] for file in uploads]
+    detail["_submissions"] = [file.get("fileurl") for file in uploads]
     feedback = data.get("feedback") or {}
     comments = [_text(field["text"]) for p in feedback.get("plugins", [])
                 for field in p.get("editorfields", []) if field.get("text")]

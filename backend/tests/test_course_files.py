@@ -128,6 +128,43 @@ class FileAccountTests(unittest.TestCase):
         self.service.storage.finish('112550103', '115-1', attempt, sources or {'course:42': SOURCE}, pending or [])
         return attempt
 
+    def test_preview_is_limited_to_issued_course_files_in_this_session(self):
+        self.seed()
+        path = '/api/course-files/preview'
+        result = self.client.get('/api/course-files?semester=115-1').json
+        ticket = result['items'][0]['preview']
+        with patch('e3_tracker.assignments.routes.course_files.fetch_course_document',
+                   return_value=('講義.pdf', b'%PDF-test')) as fetch:
+            for payload in ({'url': PDF['url']}, {'ticket': ticket + 'x'}, {'ticket': ticket, 'username': 'x'}):
+                self.assertEqual(self.client.post(path, json=payload).status_code, 403)
+            fetch.assert_not_called()
+            response = self.client.post(path, json={'ticket': ticket})
+            self.assertEqual(response.status_code, 200)
+            self.assertIn('no-store', response.headers['Cache-Control'])
+            self.assertEqual(response.headers['Content-Disposition'], 'attachment')
+            self.assertEqual(response.data, b'%PDF-test')
+            self.assertEqual(fetch.call_args.kwargs['verified_direct'], PDF['url'])
+            self.login('different')
+            self.assertEqual(self.client.post(path, json={'ticket': ticket}).status_code, 403)
+            self.login('visitor', guest=True)
+            self.assertEqual(self.client.post(path, json={'ticket': ticket}).status_code, 403)
+            fetch.assert_called_once()
+
+    def test_preview_targets_only_allow_known_moodle_files(self):
+        from e3_tracker.assignments.services.file_preview import preview_url
+        legacy = BASE + '/pluginfile.php/42/guide.pdf'
+        self.assertEqual(preview_url(legacy + '?forcedownload=1', BASE), legacy)
+        submitted = BASE + '/pluginfile.php/4/assignsubmission_file/submission_files/17/a.pdf'
+        self.assertIsNone(preview_url(submitted, BASE))
+        self.assertEqual(preview_url(submitted.replace('/pluginfile', '/webservice/pluginfile')
+                                     + '?token=private', BASE, True), submitted)
+        for url in ('https://other.invalid/test.pdf', BASE + '/login/index.php',
+                    BASE + '/pluginfile.php/4/user/private/1/doc', PDF['url'] + '/%2e%2e/a',
+                    PDF['url'] + '/%252e%252e/a', BASE + '/mod/resource/view.php?id=12&id=45'):
+            self.assertIsNone(preview_url(url, BASE))
+        self.assertEqual(preview_url(BASE + '/mod/resource/view.php?id=12', BASE),
+                         BASE + '/mod/resource/view.php?id=12')
+
     def test_page_entries_and_csp(self):
         response = self.client.get('/courses/files')
         self.assertEqual(response.status_code, 200)

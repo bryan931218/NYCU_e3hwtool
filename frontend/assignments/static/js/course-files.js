@@ -144,7 +144,17 @@ function initialize(config) {
           main.append(origins);
           const open = anchor('icon-button file-open', undefined, item.url);
           open.title = `開啟 ${title}（新分頁）`; open.setAttribute('aria-label', open.title);
-          const icon = el('span', 'news-icon news-external'); icon.setAttribute('aria-hidden', 'true'); open.append(icon);
+          if (item.preview) {
+            for (const entry of [link, open]) {
+              entry.dataset.filePreview = item.preview;
+              entry.setAttribute('aria-haspopup', 'dialog');
+              entry.href = '#preview';
+              entry.removeAttribute('target');
+            }
+            open.title = '預覽 ' + title;
+            open.setAttribute('aria-label', open.title);
+          }
+          const icon = el('span', item.preview ? 'file-eye' : 'news-icon news-external'); icon.setAttribute('aria-hidden', 'true'); open.append(icon);
           row.append(badge, main, open); rows.append(row);
         }
         section.append(heading, rows); fragment.append(section);

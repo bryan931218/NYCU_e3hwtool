@@ -4,6 +4,7 @@ import { courseName, deskItems, dateLabel } from "../assignments/static/js/workb
 import { createUnreadUpdater } from "../assignments/static/js/course-message-unread.js";
 
 import { validSlot, courseOrder, mergeMeetings } from "../assignments/static/js/workbench/course-shortcuts.js";
+import { weekDays, weekRows, dayCells, shortTitle } from "../assignments/static/js/workbench/week-grid.js";
 import { readLayout } from "../assignments/static/js/workbench/home-layout.js";
 import { compareNames, zipDirectory } from "../assignments/static/js/workbench/zip-check.js";
 
@@ -16,6 +17,21 @@ test("layout restores the chosen order and width, adding new sections and reject
   assert.deepEqual(result.map(t => t.off), [false,true,false,false,false]);
   assert.deepEqual(readLayout(ids, {}), readLayout(ids, ids.map(id => ({ id, off:true }))));
   assert.deepEqual(readLayout(["agenda"], result), [{id:"agenda", span:4, off:false}]);
+});
+
+test("full week keeps empty periods, merged classes, nonstandard meetings and collisions", () => {
+  const periods = [["1","08:00","08:50"], ["2","09:00","09:50"], ["3","10:10","11:00"]];
+  const meetings = [{start:"08:00",end:"09:50"}, {start:"09:00",end:"09:30"}, {start:"09:50",end:"10:10"}];
+  assert.deepEqual(weekDays, [1,2,3,4,5,6,0]);
+  assert.equal(weekRows(periods, []).length, 3);
+  const cells = dayCells(weekRows(periods, meetings), meetings);
+  assert.equal(cells.length, 4);
+  assert.equal(cells[0], cells[1]);
+  assert.equal(cells[0].lessons.length, 2);
+  assert.equal(cells[2].lessons[0].start, "09:50");
+  assert.equal(cells[3].lessons.length, 0);
+  assert.equal(shortTitle("視訊壓縮 Video Compression"), "視訊壓縮");
+  assert.equal(shortTitle("Data Structures"), "Data Structures");
 });
 
 const now = Date.parse("2026-10-05T12:00:00+08:00") / 1000;

@@ -12,7 +12,11 @@ export function resultLink(kind, entry, related = false) {
   const result = document.createElement("a");
   result.className = "find-entry";
   const url = new URL(entry.url, location.origin);
-  if (kind === "files" && url.protocol === "https:") {
+  if (kind === "files" && entry.preview) {
+    result.href = "#preview";
+    result.dataset.filePreview = entry.preview;
+    result.setAttribute("aria-haspopup", "dialog");
+  } else if (kind === "files" && url.protocol === "https:") {
     result.target = "_blank";
     result.rel = "noopener noreferrer";
     result.href = url.href;
@@ -102,7 +106,7 @@ export function openSearch(dialog, semester) {
     else event.target.nextElementSibling?.focus();
   }, options);
   output.addEventListener("click", event => {
-    if (event.target.closest("a") && !event.ctrlKey && !event.metaKey) dialog.close();
+    if (event.target.closest("a:not([data-file-preview])") && !event.ctrlKey && !event.metaKey) dialog.close();
   }, options);
   dialog.addEventListener("close", () => {
     controller?.abort();

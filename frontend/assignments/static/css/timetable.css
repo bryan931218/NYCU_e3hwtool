@@ -1,51 +1,117 @@
 #weeklyPage {
   --soft:color-mix(in srgb,var(--primary) 11%,var(--card));
-  --hair:color-mix(in srgb,var(--border) 72%,transparent);
+  --hair:color-mix(in srgb,var(--border) 72%,var(--card));
+  --wash:color-mix(in srgb,var(--card-2) 55%,var(--card));
+  --slot-height:53px;
+  --time-width:117px;
   container-type:inline-size;
 }
 #weeklyPage * { box-sizing:border-box; }
-.timetable-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 20px; }
-.timetable-tools select { border:1px solid var(--border); border-radius:10px; padding:9px 14px; background:var(--card); color:inherit; }
-#weekStatus { color:var(--muted); margin-right:auto; font-size:13px; }
-#weeklyPage #openWeekly { background:var(--primary); color:var(--card); }
+#weeklyPage svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+#weeklyPage.compact-week { --slot-height:35px; }
+.course-workspace-shell:has(#weeklyPage) { padding-top:10px; }
+.timetable-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 16px; }
+.timetable-tools select, #weeklyPage :is(#syncWeek,#openWeekly) {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px; height:38px;
+  border:1px solid var(--border); border-radius:10px; padding:0 14px; background:var(--card); color:inherit; cursor:pointer;
+}
+#weekStatus,.empty-week { color:var(--muted); margin-right:auto; font-size:13px; }
+#weeklyPage #syncWeek { width:38px; padding:0; }
+#weeklyPage #syncWeek:hover { background:var(--soft); color:var(--primary); }
+#weeklyPage #openWeekly { background:var(--primary); color:var(--card); border-color:transparent; }
+#weeklyPage #openWeekly:hover { filter:brightness(1.08); }
+.week-density { display:flex; gap:2px; padding:3px; background:var(--card-2); border:1px solid var(--hair); border-radius:11px; }
+.week-density button { font-size:13px; color:var(--muted); font-weight:650; height:30px; padding:0 13px; border-radius:8px; }
+.week-density button[aria-pressed=true] { color:var(--primary); background:var(--card); box-shadow:0 1px 4px #09182616; }
+.week-sheet { border:1px solid var(--border); border-radius:16px; background:var(--card); box-shadow:0 4px 14px #18272405; overflow:clip; }
 #weekGrid {
-  display:grid; grid-template-columns:65px repeat(var(--days), minmax(0,1fr)); gap:1px;
-  background:var(--hair); border:1px solid var(--hair); border-radius:18px; overflow:hidden;
-  grid-template-rows:auto repeat(var(--rows),minmax(100px,auto));
+  table-layout:fixed; width:100%; border-collapse:separate; border-spacing:0; font-variant-numeric:tabular-nums;
 }
-#weekGrid::before {
-  content:""; grid-column:2/-1; grid-row:2/-1; background:repeating-linear-gradient(to right,var(--card) 0 calc(100% / var(--days) - 1px),var(--hair) 0 calc(100% / var(--days)));
+#weekGrid :is(th,td) { padding:0; border-right:1px solid var(--hair); border-bottom:1px solid var(--hair); }
+#weekGrid [data-day="0"],#weekGrid thead th:last-child { border-right:0; }
+#weekGrid tbody tr:last-child > * { border-bottom:0; }
+#weekGrid thead th {
+  position:sticky; top:0; z-index:3; background:var(--wash); height:46px; font-size:14px; font-weight:650;
 }
-#weekGrid .day-heading { grid-row:1; background:var(--card-2); padding:13px 4px; font-size:15px; font-weight:650; }
-#weekGrid .day-heading[aria-current], #weekGrid .day-heading:hover { color:var(--primary); background:var(--soft); }
-#weekGrid .day-heading[aria-current]::after { content:""; display:inline-block; margin:0 0 3px 6px; width:6px; height:6px; border-radius:50%; background:currentColor; }
-#weekGrid::after { content:"時間"; grid-column:1; grid-row:1; background:var(--card-2); color:var(--muted); display:grid; place-items:center; font-size:13px; }
-#weekGrid .time-label { grid-column:1; background:var(--card); color:var(--muted); padding:18px 0; text-align:center; font-weight:600; font-size:13px; }
-.time-cell { padding:7px; display:flex; flex-direction:column; gap:6px; min-width:0; }
+#weekGrid .period-heading { width:var(--time-width); color:var(--muted); font-size:13px; z-index:4; }
+#weekGrid .day-heading { display:inline-flex; align-items:center; justify-content:center; padding:4px 14px; border-radius:8px; }
+#weekGrid th:nth-child(n+7) .day-heading { color:var(--muted); }
+#weekGrid .day-heading[aria-current] { background:var(--primary); color:var(--card); }
+#weekGrid .time-label { background:var(--wash); height:var(--slot-height); text-align:center; font-size:12px; font-weight:500; }
+.time-label b { display:inline-block; min-width:24px; font-size:14px; }
+.time-label time { color:var(--muted); }
+.time-label time + time::before { content:"–"; padding-inline:1px; }
+#weekGrid td { position:relative; background:var(--card); height:var(--slot-height); }
+#weekGrid :is(td[data-day="0"],td[data-day="6"]) { background:var(--wash); }
+#weekGrid td.today { background:color-mix(in srgb,var(--primary) 4%,var(--card)); }
+#weekGrid tr[data-period=N] > :is(td,th) { background:color-mix(in srgb,#e9a932 8%,var(--card)); }
+#weekGrid [data-period=N] b { color:color-mix(in srgb,#e9a932 64%,var(--fg)); }
+#weekGrid [data-period=A] > *,#weekGrid [data-period="1"] > * { border-top:1px solid var(--border); }
+#weekGrid .empty-slot { position:absolute; inset:0; width:100%; height:100%; }
+#weekGrid .empty-slot:hover::before { content:"+"; font-size:20px; color:var(--primary); }
+#weekGrid td.occupied { padding:3px; }
 #weekGrid .timetable-entry {
-  display:flex; flex-direction:column; align-items:start; gap:4px; text-align:left;
-  border-radius:10px; border-left:4px solid var(--accent); padding:11px 10px; width:100%;
-  background:color-mix(in srgb,var(--accent) 12%,var(--card)); overflow-wrap:anywhere;
+  --tint:color-mix(in srgb,var(--accent) 14%,var(--card));
+  display:flex; position:relative; flex-direction:column; align-items:start; justify-content:center;
+  min-height:100%; width:100%; gap:3px; padding:5px 9px; font-size:14px; line-height:1.32; text-align:left;
+  background:var(--tint); border-radius:8px; color:var(--fg); overflow-wrap:anywhere;
+  border-left:3px solid var(--accent);
 }
-#weekGrid .timetable-entry:hover { background:color-mix(in srgb,var(--accent) 21%,var(--card)); }
+#weekGrid .timetable-entry:hover { background:color-mix(in srgb,var(--accent) 22%,var(--card)); color:var(--fg); }
+#weekGrid .timetable-entry:focus-visible { outline-offset:-2px; }
+#weekGrid .occupied:has(.timetable-entry + .timetable-entry) button { min-height:auto; }
+#weekGrid .timetable-entry + .timetable-entry { margin-top:4px; }
 .timetable-entry > * { max-width:100%; }
-.timetable-entry time { font-size:13px; font-weight:700; color:color-mix(in srgb,var(--accent) 52%,var(--fg)); }
-.timetable-entry span { color:var(--muted); font-size:13px; }
-.timetable-entry small { color:var(--danger,#d66146); font-weight:650; }
+.timetable-entry strong { font-weight:700; }
+.timetable-entry time,.lesson-room { font-weight:550; font-size:12px; color:color-mix(in srgb,var(--accent) 38%,var(--fg)); }
+.lesson-room { display:flex; align-items:center; gap:3px; }
+#weeklyPage .lesson-room svg { width:13px; height:13px; }
+.timetable-entry small { color:var(--danger,#d66146); font-size:12px; font-weight:650; }
 .timetable-entry .in-session { color:var(--primary); }
 #unscheduled { margin-block:24px; }
 #unscheduled h2 { font-size:16px; }
 #unscheduled div { display:flex; flex-wrap:wrap; gap:9px; }
 #unscheduled button { border:1px solid var(--border); border-radius:10px; background:var(--card); padding:8px 12px; font-size:13px; text-align:left; overflow-wrap:anywhere; }
 #unscheduled button:hover { border-color:var(--accent); }
-@container (max-width:820px) {
-  #weekGrid { display:flex; flex-direction:column; background:var(--card); }
-  #weekGrid .day-heading { font-size:14px; text-align:left; padding:9px 16px; }
-  #weekGrid .time-label, #weekGrid::before, #weekGrid::after { display:none; }
-  .time-cell { padding:8px 10px; }
-  .time-cell + .time-cell { padding-top:0; }
+.compact-week #weekGrid .timetable-entry { font-size:13px; padding:4px 6px; gap:2px; }
+.compact-week #weekGrid td.occupied { padding:2px; }
+.compact-week #weekGrid thead th { height:40px; }
+.compact-week #weekGrid .time-label { font-size:11px; }
+@media (max-width:860px) {
+  #weekGrid thead th { top:61px; }
+}
+@container (max-width:940px) {
   .timetable-tools { gap:7px; }
-  .timetable-tools select { padding:8px 6px; margin-right:auto; font-size:14px; }
+  .timetable-tools select { padding:0 6px; margin-right:auto; font-size:14px; }
   #weekStatus { order:1; width:100%; }
-  #weeklyPage :is(#openWeekly,#syncWeek) { font-size:13px; padding:9px; }
+  #weeklyPage #openWeekly { font-size:13px; padding:0 9px; }
+  #weekGrid .day-heading { padding:4px 8px; }
+  .week-sheet { --time-width:74px; }
+  #weekGrid .time-label { line-height:1.15; }
+  .time-label b { display:block; font-size:12px; }
+  .time-label time { font-size:10px; }
+  #weekGrid .timetable-entry { padding-inline:6px; font-size:13px; }
+  #weeklyPage:not(.compact-week) .week-sheet { overflow:auto; max-height:calc(100dvh - 80px); }
+  #weeklyPage:not(.compact-week) #weekGrid { min-width:880px; }
+  #weeklyPage:not(.compact-week) #weekGrid thead th { top:0; }
+  #weeklyPage:not(.compact-week) #weekGrid tr > th:first-child { position:sticky; left:0; }
+  #weeklyPage:not(.compact-week) #weekGrid .time-label { z-index:1; }
+}
+@container (max-width:680px) {
+  .week-density button { padding:0 9px; }
+  .compact-week .week-sheet { --time-width:48px; }
+  .compact-week #weekGrid .time-label { height:38px; }
+  .compact-week .time-label time + time { display:none; }
+  .compact-week #weekGrid .day-heading { padding:4px 2px; font-size:12px; }
+  .compact-week #weekGrid .timetable-entry { font-size:11px; padding:3px 1px; border-left:0; border-top:3px solid var(--accent); border-radius:5px; text-align:center; align-items:center; }
+  .compact-week #weekGrid td.occupied { padding:1px; }
+  .compact-week #weekGrid .timetable-entry strong { text-wrap:balance; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+  .compact-week #weekGrid .lesson-room,.compact-week #weekGrid .timetable-entry time { display:none; }
+  .compact-week .timetable-entry small { font-size:10px; }
+}
+@container (max-width:380px) {
+  #weeklyPage #openWeekly svg { display:none; }
+  .week-density button { padding:0 6px; }
+  .timetable-tools { gap:4px; }
+  #weeklyPage #openWeekly { padding:0 6px; }
 }

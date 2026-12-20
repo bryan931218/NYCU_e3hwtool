@@ -275,14 +275,18 @@ export function courseShortcuts(ctx, root, live) {
       });
     byId("classSlots").replaceChildren(...(rows.length ? rows : [node("p", "週" + days[day] + " 尚未加入課程")]));
   }
-  function openEditor(day, slot, course) {
+  function openEditor(day, slot, course, period) {
     form.elements.course.replaceChildren(...Array.from(cards.keys(), id => new Option(title(id), id)));
     const today = clock(Date.now() / 1000).day;
     const activeDay = Array.from({ length: 7 }, (_, i) => (today + i) % 7)
       .find(d => slots.some(s => s.day === d && cards.has(s.course)));
     view(day ?? activeDay ?? today);
     dialog.showModal();
-    if (slot || course) edit(slot);
+    if (slot || course || period) edit(slot);
+    if (period) {
+      form.elements.start.value = period.start;
+      form.elements.end.value = period.end;
+    }
     if (course) form.elements.course.value = course;
   }
 

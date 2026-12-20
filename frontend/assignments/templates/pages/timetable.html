@@ -5,26 +5,39 @@
 <script nonce="{{ csp_nonce() }}" type="module" src="{{ url_for('frontend_asset', filename='assignments/js/timetable.js') }}"></script>
 {% endblock %}
 {% block page_content %}
-{% if courses %}
-<div id="weeklyPage" class="overview" data-key="{{ onboarding_key }}" data-student-api="{{ url_for('student_desk') }}">
+<div id="weeklyPage" class="overview" data-periods='{{ periods|tojson }}' data-key="{{ onboarding_key }}" data-student-api="{{ url_for('student_desk') }}">
     <div class="timetable-tools">
+        {% if courses %}
         <select aria-label="選擇學期" data-course-semester>
             {% for term in semesters %}<option value="{{ term.key }}" {% if term.key == workspace_semester %}selected{% endif %}>{{ term.label or term.key }}</option>{% endfor %}
         </select>
         <span id="weekStatus" role="status"></span>
-        <button type="button" id="syncWeek">同步課表</button>
-        <button type="button" id="openWeekly" aria-haspopup="dialog">編輯時段</button>
+        {% else %}
+        <a class="empty-week" href="{{ url_for('index') }}">回作業追蹤更新課程 →</a>
+        {% endif %}
+        <div class="week-density" role="group" aria-label="課表大小">
+            <button type="button" data-density="normal" aria-pressed="true">標準</button>
+            <button type="button" data-density="compact" aria-pressed="false">緊湊</button>
+        </div>
+        {% if courses %}
+        <button type="button" id="syncWeek" aria-label="同步課表" title="同步課表">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-6v6h6m-5 5a8 8 0 0 0 14 4l3-3m0 6v-6h-6"/></svg>
+        </button>
+        <button type="button" id="openWeekly" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4m-16 12 5-1L21 7a2.83 2.83 0 0 0-4-4L4 16z"/></svg>編輯時段
+        </button>
+        {% endif %}
     </div>
     <div hidden>
         {% for course in courses %}
         <div data-course-id="{{ course.id }}" data-course-title="{{ course.title }}" data-semester="{{ workspace_semester }}"></div>
         {% endfor %}
     </div>
-    <div id="weekGrid" aria-label="每週上課時間"></div>
+    <div class="week-sheet">
+        <table id="weekGrid" aria-label="每週上課時間"></table>
+    </div>
+    <template id="roomIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg></template>
     <section id="unscheduled" hidden><h2>未排時段</h2><div></div></section>
-    {% include 'assignments/components/weekly-editor.html' %}
+    {% if courses %}{% include 'assignments/components/weekly-editor.html' %}{% endif %}
 </div>
-{% else %}
-<p>尚未取得這學期的課程。<a href="{{ url_for('index') }}">回作業追蹤更新課程 →</a></p>
-{% endif %}
 {% endblock %}

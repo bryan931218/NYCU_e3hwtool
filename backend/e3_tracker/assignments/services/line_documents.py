@@ -93,13 +93,21 @@ def _read(response, deadline, limit):
 def fetch_document(files, user, item):
     if not eligible(item, files.base_url):
         raise FileUnavailable()
+    return fetch_course_document(files, user, item)
+
+
+def fetch_course_document(files, user, item, *, verified_direct=None):
+    """Use a validated resource or an already authorized direct file from the web viewer."""
+    if verified_direct and (urlsplit(verified_direct).netloc != urlsplit(files.base_url).netloc
+                            or not verified_direct.startswith(files.base_url.rstrip('/') + '/pluginfile.php/')):
+        raise FileUnavailable()
     if not files.slots.acquire(blocking=False):
         raise FileUnavailable('目前有其他教材讀取中，請稍後重新查詢。')
     try:
         client = news_client(files.base_url, user, deadline=time.monotonic()+25,
                              courses=[{'id': item['course_id']}])
         try:
-            url = _resolve(client, user, item['url'], files.base_url)
+            url = verified_direct or _resolve(client, user, item['url'], files.base_url)
             if not url:
                 raise FileUnavailable()
             parts = urlsplit(url)
