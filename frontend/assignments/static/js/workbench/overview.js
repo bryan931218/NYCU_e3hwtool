@@ -1,5 +1,6 @@
 import { adjacentCalendarDay, calendarAssignments, courseName, quizDeadlines, taipeiDeadline, withCourseSchedule } from "./deadline-calendar.js";
 import { initStudentDesk, node, button, link } from "./student-desk.js";
+import { courseShortcuts } from "./course-shortcuts.js";
 const byId = id => document.getElementById(id);
 const weekdays = "日一二三四五六";
 const weekday = day => weekdays[new Date(day + "T12:00:00Z").getUTCDay()];
@@ -93,7 +94,7 @@ export function initialize(ctx) {
     byId("detailTitle").textContent = item.title;
     const due = byId("detailDue");
     due.textContent = (item.schedule || (data.personalDue === "1" ? "個人期限" : "截止")) + "　" + dateLabel(item, today);
-    if (data.personalDue === "1" && data.originalDue) due.append(node("small", "E3 原期限　" + data.originalDue));
+    if ((data.personalDue === "1" || item.schedule) && data.originalDue) due.append(node("small", "E3 原期限　" + data.originalDue));
     if (item.quiz) {
       const q = item.quiz;
       const start = taipeiDeadline(q.timeopen);
@@ -106,6 +107,7 @@ export function initialize(ctx) {
     const snapshot = byId("detailGrade");
     snapshot.textContent = [data.submission, data.submittedAt, row?.querySelector(".assignment-grade-inline:not(.empty)")?.title, data.feedback].filter(Boolean).join("　");
     snapshot.hidden = !snapshot.textContent;
+    if (!snapshot.hidden && root.dataset.studentApi) snapshot.prepend("上次同步　");
     const bar = byId("detailLinks");
     bar.replaceChildren();
     if (item.url) {
@@ -135,6 +137,31 @@ export function initialize(ctx) {
     today = taipeiDeadline(Date.now() / 1000).day;
     inspect(calendarAssignments([source], { includeHidden: true })[0]);
   });
+  function openSearchHit(hash = location.hash) {
+    const match = hash.match(/^#assignment-([1-9]\d{0,9})$/);
+    if (!match || !root.dataset.studentApi) return;
+    const task = calendarAssignments(document.querySelectorAll("#flatTable tbody tr[data-uid]"), { includeHidden: true })
+      .find(item => {
+        if (!item.url || item.row.dataset.semester !== ctx.currentSemesterFilters[0]) return false;
+        const url = new URL(item.url, location.href);
+        return url.pathname === "/mod/assign/view.php" && url.searchParams.get("id") === match[1];
+      });
+    if (hash === location.hash) history.replaceState(history.state, "", location.pathname + location.search);
+    if (!task) return ctx.showToast("找不到作業，請先更新。", "info");
+    today = taipeiDeadline(Date.now() / 1000).day;
+    inspect(task);
+  }
+  window.addEventListener("hashchange", () => openSearchHit());
+  byId("findResults")?.addEventListener("click", event => {
+    const hit = event.target.closest("a");
+    if (!hit || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button ||
+        !hit.hash.startsWith("#assignment-") || hit.origin !== location.origin || hit.pathname !== "/" ||
+        new URL(hit.href).searchParams.get("semester") !== ctx.currentSemesterFilters[0]) return;
+    event.preventDefault();
+    byId("deskFindDialog").close();
+    openSearchHit(hit.hash);
+  });
+  queueMicrotask(openSearchHit);
   byId("detailClose").addEventListener("click", () => detail.close());
   byId("detailDueEdit")?.addEventListener("click", () => { detail.close(); ctx.openDueEditModal(active.uid); });
   byId("detailIgnore")?.addEventListener("click", () => {
@@ -246,22 +273,7 @@ export function initialize(ctx) {
     byId("deskMore").hidden = shown.length <= limit;
   }
 
-  function renderCourses() {
-    const cards = [...document.querySelectorAll("#viewCourse .course-card[data-course-id]")]
-      .filter(card => card.dataset.semester === term && card.dataset.courseId !== "custom");
-    byId("deskResources").hidden = byId("courseJump").hidden = !cards.length;
-    byId("courseJump").textContent = root.dataset.mobileApi === "1" ? "成績與教材" : "課程捷徑";
-    byId("deskCourseCount").textContent = cards.length + " 門";
-    byId("deskCourses").replaceChildren(...cards.map(card => {
-      const id = card.dataset.courseId;
-      const name = courseName(card.dataset.courseTitle);
-      const entry = root.dataset.studentApi ? button(name, () => live.openCourse(card))
-        : link(name, card.querySelector("a")?.href, true);
-      entry.title = card.dataset.courseTitle;
-      entry.style.setProperty("--accent", ctx.courseAccent("e3:" + id));
-      return entry;
-    }));
-  }
+  const renderCourses = courseShortcuts(ctx, root, live);
 
   function chooseGroup(value) {
     group = value;
@@ -302,6 +314,6 @@ export function initialize(ctx) {
     items = deskItems(document.querySelectorAll("#flatTable tbody tr[data-uid]"), ctx.currentSemesterFilters,
       ctx.getIgnoredAssignmentUidSet(), events, live.quizzes(), now);
     renderAgenda();
-    renderCourses();
+    renderCourses(term);
   };
 }

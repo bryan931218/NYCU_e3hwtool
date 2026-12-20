@@ -5,6 +5,7 @@ import requests
 from flask import request
 
 from ..services.course_announcements import AnnouncementSessionExpired
+from ..services.desk_context import desk_context
 from ..services.student_desk import cached_module, read_student_desk
 
 
@@ -13,6 +14,42 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
 
     def reply(http_code, **body):
         return {"ok": http_code == 200, **body}, http_code, {"Cache-Control": "private, no-store"}
+
+    @app.post("/api/student-desk/context")
+    @login_required
+    def student_context():
+        user = current_user()
+        if user.get("is_guest") or request.args:
+            return reply(403, error="僅可查詢自己的課程。")
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict) or set(data) not in (
+                {"semester", "query"}, {"semester", "course", "module"}):
+            return reply(400, error="請輸入關鍵字或選擇作業。")
+        term, query = data["semester"], data.get("query", "")
+        if not isinstance(term, str) or len(term) > 16 or not isinstance(query, str) or len(query) > 80:
+            return reply(400, error="請檢查學期與關鍵字。")
+        username = user["username"]
+        if not storage.consume_security_limit(f"desk-context:{username}", 90, 60):
+            return reply(429, error="查詢過於頻繁，請稍後再試。")
+        try:
+            semester, courses, _ = catalog.scope(username, term or None)
+        except ValueError:
+            return reply(404, error="請先同步這學期的課程。")
+        if "module" in data:
+            course, mid = data["course"], data["module"]
+            courses = [c for c in courses if type(course) is int and int(c["id"]) == course]
+            if not courses or type(mid) is not int or mid <= 0 or not cached_module(courses[0], mid):
+                return reply(404, error="找不到這份作業。")
+        if not slots.acquire(blocking=False):
+            return reply(503, error="目前查詢人數較多，請稍後再試。")
+        try:
+            result = desk_context(catalog, storage, username, semester, courses, query=query,
+                                  module=data.get("module"))
+            return reply(200, **result)
+        except (ValueError, TypeError, KeyError, IndexError, OverflowError):
+            return reply(400, error="無法查詢，請更換關鍵字或更新資料。")
+        finally:
+            slots.release()
 
     @app.post("/api/student-desk")
     @login_required

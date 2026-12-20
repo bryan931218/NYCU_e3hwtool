@@ -62,7 +62,9 @@ def _materials(client, course):
             if (kind not in kinds or not _positive(mid) or not module.get("uservisible", True)
                     or not module.get("visible", True)):
                 continue
-            rows.append({"title": _text(module.get("name"))[:250] or kinds[kind],
+            dates = [entry["timemodified"] for entry in module.get("contents") or []
+                     if isinstance(entry, dict) and _positive(entry.get("timemodified"))]
+            rows.append({"modified": max(dates, default=None), "title": _text(module.get("name"))[:250] or kinds[kind],
                          "section": _text(section.get("name"))[:150], "type": kinds[kind],
                          "url": f"{client.base_url}/mod/{kind}/view.php?id={mid}"})
     return {"materials": rows}
@@ -83,15 +85,15 @@ def _assignment(client, course, mid, owner):
     detail = {"content": intro["content"], "links": intro["links"], "files": []}
     if owner is None:
         # Session login has no mobile token. Use only the student's submission table.
-        done, _, _, status, grade, submitted, _, feedback = find_due_and_status_from_assign_page(
+        _, _, _, status, grade, modified, _, feedback = find_due_and_status_from_assign_page(
             html, include_feedback=True)
         table = BeautifulSoup(html, "html.parser").select_one(".submissionstatustable")
         if table is None:
             return {**detail, "status": "無法確認繳交狀態"}
         files = [a.get_text(strip=True)[:250] for a in table.select('a[href*="/assignsubmission_file/"]')]
-        return {**detail, "status": status or ("已提交" if done else "無法確認繳交狀態"),
+        return {**detail, "status": status or "無法確認繳交狀態",
                 "files": files[:50], "grade": grade, "feedback": feedback,
-                "submitted": int(submitted.timestamp()) if submitted else None}
+                "modified": int(modified.timestamp()) if modified else None}
     # client.get resolved and checked this module against the course's assignment list.
     assignment = client.assignments[course][mid]
     if not _positive(assignment["id"]) or assignment.get("course", course) != course:
@@ -103,7 +105,7 @@ def _assignment(client, course, mid, owner):
     if personal.get("userid", owner) != owner:
         raise ValueError("Unexpected submission owner")
     current = team or personal
-    if current.get("assignment", assignment["id"]) != assignment["id"]:
+    if any(part.get("assignment", assignment["id"]) != assignment["id"] for part in (team, personal)):
         raise ValueError("Unexpected submission")
     state = current.get("status")
     labels = {"submitted": "已正式提交", "draft": "草稿，尚未送出", "new": "尚未提交", "reopened": "已重新開放，請確認是否須重交"}
@@ -114,7 +116,9 @@ def _assignment(client, course, mid, owner):
     comments = [_text(field["text"]) for p in feedback.get("plugins", [])
                 for field in p.get("editorfields", []) if field.get("text")]
     return {**detail, "files": files[:50], "status": ("小組 · " if team else "") + labels.get(state, "無法確認繳交狀態"),
-            "submitted": current.get("timemodified") if state == "submitted" else None,
+            "personal": labels.get(personal.get("status"), "待確認") if team else "",
+            "modified": current.get("timemodified"), "state": state,
+            "requires_confirmation": bool(team and owner in (attempt.get("submissiongroupmemberswhoneedtosubmit") or [])),
             "grade": _text(feedback.get("gradefordisplay"))[:100], "feedback": "\n".join(comments)[:2500]}
 
 

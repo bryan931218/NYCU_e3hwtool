@@ -11,6 +11,7 @@ from flask import url_for
 
 from e3_tracker.platform.application import create_app
 from e3_tracker.assignments.services import moodle_api_news
+from e3_tracker.assignments.services.desk_context import _related, module_id, _note
 from e3_tracker.assignments.services.course_announcements import MoodleNewsClient
 from tests.security_helpers import csrf_client
 
@@ -45,6 +46,69 @@ class StudentDeskTests(unittest.TestCase):
 
     def read(self, panel, **values):
         return self.client.post("/api/student-desk", json={"panel": panel, "semester": "115-1", **values})
+
+    def context(self, **values):
+        return self.client.post("/api/student-desk/context", json={"semester": "115-1", **values})
+
+    def test_context_requires_current_course_and_never_uses_foreign_accounts(self):
+        self.assertEqual(self.context(course=10, module=111).status_code, 404)
+        self.assertEqual(self.context(course=11, module=100).status_code, 404)
+        self.assertEqual(self.context(semester="114-1", query="HW").status_code, 404)
+        for payload in ({"query": " -- "}, {"query": "HW", "username": "other"}, {"query": "x"*81},
+                        {"module": 100, "course": 10, "query": "test"}):
+            self.assertEqual(self.context(**payload).status_code, 400)
+        self.storage.save_web_session("desk", "student", is_guest=True)
+        self.assertEqual(self.context(query="hw").status_code, 403)
+        self.api.assert_not_called()
+
+    def test_context_uses_only_matching_evidence_and_does_not_mark_read(self):
+        store = self.app.extensions["e3_course_announcements"].storage
+        attempt = store.claim_course_announcement_refresh("student", "115-1", now=time.time()-120)
+        items = [dict(id=str(i), key=f"10:{i}", course_id=10, course_title=COURSE["title"],
+                      semester="115-1", title=title, url=BASE + f"/mod/forum/discuss.php?d={i}",
+                      author="助教", updated_ts=int(time.time()), e3_read=False)
+                 for i, title in enumerate(["Update for HW-01", "Lab1", "HW10", "課程提醒"], 1)]
+        store.finish_course_announcement_refresh("student", "115-1", attempt, items, [10])
+        store.update_course_announcement("student", "115-1", "10:1", content={
+            "content": "第二班延期，第一班期限不變。請看附檔。", "links": [{"title": "spec.pdf",
+                "url": BASE+"/pluginfile.php/12/mod_forum/attachment/1/spec.pdf"}]})
+        store.update_course_announcement("student", "115-1", "10:4", content={
+            "content": "請繳交", "links": [{"title": "作業", "url": TASK["url"]}]})
+        before = store.load_course_announcements("student", "115-1")["items"]
+        response = self.context(course=10, module=100)
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        groups = response.json["groups"]
+        self.assertEqual({i["title"]: i["direct"] for i in groups["announcements"]},
+                         {"Update for HW-01": False, "課程提醒": True})
+        self.assertTrue(next(i for i in groups["announcements"] if not i["direct"])["conditional"])
+        self.assertNotIn("mentioned", str(groups))
+        self.assertIn("spec.pdf", [f["title"] for f in groups["files"]])
+        for query in ("作業 01", "ＨＷ１", "Homework-1"):
+            results = self.context(query=query).json["groups"]
+            self.assertEqual([t["module"] for t in results["tasks"]], [100])
+            self.assertEqual(len(results["announcements"]), 1)
+        self.assertEqual(len(self.context(query="第二班").json["groups"]["announcements"]), 1)
+        self.assertEqual(len(self.context(query="spec").json["groups"]["files"]), 1)
+        self.assertEqual(before, store.load_course_announcements("student", "115-1")["items"])
+        self.api.assert_not_called()
+
+    def test_context_handles_ambiguous_references_and_changed_deadline_without_updating_it(self):
+        first = dict(TASK, title="HW 01 Part A")
+        second = dict(TASK, title="Homework 1 Part B")
+        self.assertFalse(_related(first, "HW-1", [first, second]))
+        self.assertFalse(_related(first, "HW10/ Lab1", [first]))
+        self.assertTrue(_related(first, "Please review HW #01", [first]))
+        self.assertIsNone(module_id("https://external.test/mod/assign/view.php?id=100", BASE))
+        self.assertIsNone(module_id(TASK["url"] + "&id=101", BASE))
+        later = time.time() + 86400*2
+        title = time.strftime("HW1 deadline extended to %Y/%m/%d 23:59", time.localtime(later))
+        message = {"title": title, "updated_ts": time.time()}
+        note = {}
+        _note(note, message, title, None)
+        self.assertIn("mentioned", note)
+        self.assertNotIn("due_ts", message)
+        self.assertNotIn("due_ts", note)
 
     def test_private_reads_and_grades(self):
         self.api.return_value = {"usergrades": [{"userid": 15, "courseid": 10, "gradeitems": [
@@ -86,10 +150,13 @@ class StudentDeskTests(unittest.TestCase):
         self.assertEqual([row["url"] for row in data["quizzes"]], [BASE + "/mod/quiz/view.php?id=110"])
         self.assertEqual(self.api.call_args.kwargs["courseids[0]"], 10)
         self.api.return_value = [{"name": "Week 1", "modules": [
-            {"id": 102, "name": "課綱", "modname": "resource", "url": "https://example.test/private"},
+            {"id": 102, "name": "課綱", "modname": "resource", "url": "https://example.test/private",
+             "contents": [{"timemodified": 125}, {"timemodified": 127, "fileurl": "secret"}]},
             {"id": 103, "name": "hidden", "modname": "page", "uservisible": False},
             {"id": 104, "modname": "unknown"}]}]
         result = self.read("materials", course=10).json["materials"]
+        self.assertEqual(result[0]["modified"], 127)
+        self.assertNotIn("secret", str(result))
         self.assertEqual([r["url"] for r in result], [BASE + "/mod/resource/view.php?id=102"])
 
     def test_submission_separates_draft_and_team_without_file_credentials(self):
@@ -101,14 +168,17 @@ class StudentDeskTests(unittest.TestCase):
             self.api.side_effect = [
                 [{"modules": [{"id": 100, "modname": "assign"}]}],
                 {"courses": [{"id": 10, "assignments": [{"id": 55, "cmid": 100, "intro": "<p>說明</p>"}]}]},
-                {"lastattempt": {"teamsubmission" if team else "submission": entry}},
+                {"lastattempt": {"teamsubmission" if team else "submission": entry,
+                                 "submissiongroupmemberswhoneedtosubmit": [15]}},
             ]
             response = self.read("assignment", course=10, module=100)
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json["files"], ["HW1.pdf"])
             self.assertEqual(response.json["content"], "說明")
             self.assertIn("小組" if team else "草稿", response.json["status"])
-            self.assertEqual(response.json["submitted"], 100 if team else None)
+            self.assertEqual(response.json["requires_confirmation"], team)
+            self.assertEqual(response.json["modified"], 100)
+            self.assertEqual(response.json["personal"], "待確認" if team else "")
             self.assertNotIn("token", response.get_data(as_text=True))
 
     def test_session_login_has_read_only_assignment_fallback(self):

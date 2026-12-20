@@ -50,7 +50,7 @@
 #deskWeek button strong { font-size:17px; }
 #deskWeek small { font-size:12px; }
 #deskWeek span { display:flex; align-items:center; height:8px; gap:3px; font-size:12px; }
-#deskWeek i,#deskCourses > ::before { width:6px; height:6px; border-radius:50%; }
+#deskWeek i { width:6px; height:6px; border-radius:50%; }
 .agenda-tools { gap:8px; margin-bottom:8px; }
 .agenda-tools label { flex:1; min-width:0; gap:8px; color:var(--muted); padding:0 10px; background:var(--bg); border-radius:10px; }
 .agenda-tools input { flex:1; background:none; padding:10px 0; font-size:13px; border:0; outline:none; }
@@ -89,11 +89,42 @@
 #deskRecent small { display:flex; gap:8px; justify-content:space-between; }
 #deskRecent small span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
 #deskRecent time { flex:none; }
-#deskCourses > ::before { content:""; background:var(--accent); flex-shrink:0; width:9px; height:9px; }
-#deskCourses { display:grid; margin-top:12px; max-height:282px; overflow-y:auto; }
-#deskCourses > * { display:flex; align-items:center; gap:11px; padding:11px 4px; text-align:left; overflow-wrap:anywhere; border-bottom:1px solid var(--hair); }
-#deskCourses > :last-child { border-bottom:none; }
-#deskCourses > ::after { content:"›"; margin-left:auto; color:var(--muted); }
+#openWeekly,#addSlot,.slot-actions button { color:var(--primary); border-radius:9px; font-size:14px; font-weight:650; padding:8px 12px; background:var(--soft); }
+#deskCourses { margin-top:6px; }
+.course-access { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; padding:9px 3px; overflow-wrap:anywhere; border-bottom:1px solid var(--hair); }
+#deskCourses .all-courses { width:100%; padding:9px; margin-top:6px; color:var(--primary); font-size:13px; border-radius:8px; }
+.course-access:last-child { border-bottom:none; }
+.course-access .course-name { display:flex; align-items:center; gap:10px; text-align:left; font-weight:650; min-height:32px; }
+.course-name::before { content:""; background:var(--accent); flex:none; width:9px; height:9px; border-radius:50%; }
+.course-access .course-pin { width:36px; height:36px; font:22px/1 system-ui; border-radius:50%; color:var(--muted); }
+.course-pin[aria-pressed=true] { color:var(--primary); }
+.course-access > div,.course-access > small { grid-column:1/-1; }
+.course-access > small { padding:0 0 4px 19px; }
+.course-access > .in-class { color:var(--primary); font-weight:700; }
+.course-access > div { display:flex; margin-left:8px; gap:4px; }
+.course-access > div :is(button,a) { color:var(--muted); padding:5px 11px; font-size:13px; border-radius:7px; }
+#deskWeekly .week-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); margin:15px 0; }
+.week-days button { height:42px; border-radius:10px; }
+.week-days button[aria-pressed=true], .slot-actions button[type=submit] { background:var(--primary); color:var(--card); }
+#classSlots > div,.slot-actions,.slot-times { display:flex; gap:9px; align-items:center; }
+#classSlots > div { border-left:4px solid var(--accent); padding:6px 0 6px 12px; margin:14px 0; justify-content:space-between; }
+#classSlots button:first-child { text-align:left; font-size:16px; font-weight:650; }
+#classSlots button:last-child { color:var(--primary); padding:8px; flex:none; }
+#classSlots small,#slotScope { font-weight:400; margin-top:5px; }
+#slotScope { margin-top:18px; }
+#addSlot { margin-top:10px; width:100%; min-height:44px; }
+#editSlot { padding-top:6px; }
+#editSlot label { display:grid; gap:6px; min-width:0; flex:1; margin:8px 0; color:var(--muted); }
+#editSlot :is(select,input) { background:var(--bg); color:var(--fg); border:1px solid var(--border); padding:9px; border-radius:9px; width:100%; min-width:0; font-size:16px; box-sizing:border-box; }
+#editSlot p,#removeSlot { color:var(--danger,#d65748); }
+#removeSlot { margin-right:auto; background:none; padding:6px; }
+.slot-actions { justify-content:flex-end; flex-wrap:wrap; margin-top:18px; }
+@media (pointer:coarse) {
+  .course-access > div :is(button,a),.course-access .course-pin,.slot-actions button { min-height:44px; min-width:44px; }
+}
+#courseDeskData section > a { display:block; padding:10px 0; border-bottom:1px solid var(--hair); }
+#courseDeskData > input { width:100%; margin-top:14px; font-size:16px; }
+#courseDeskData .latest-material { display:block; margin-top:12px; padding:10px; border-radius:10px; background:var(--soft); }
 .overview dialog { background:var(--card); color:var(--fg); border-radius:20px; border:1px solid var(--border); padding:24px; width:min(540px,calc(100% - 26px)); max-height:88dvh; box-shadow:var(--shadow); overflow-wrap:anywhere; }
 .overview dialog::backdrop { background:#081a24a6; backdrop-filter:blur(5px); }
 .overview dialog .desk-heading { flex-wrap:nowrap; }
@@ -178,3 +209,25 @@
   .desk .desk-modes .seg-btn { gap:3px; }
   .desk .app-brand h1 { font-size:14px; }
 }
+
+#detailRelated { margin-top:14px; font-size:14px; }
+#detailRelated > strong { display:block; font-size:13px; color:var(--primary); margin-bottom:8px; }
+#detailRelated .deadline-note { border:0; border-left:3px solid #de9449; background:color-mix(in srgb,#de9449 9%,transparent); padding:12px; margin-block:6px; border-radius:5px 10px 10px 5px; }
+#detailRelated .deadline-note b { display:block; margin-bottom:5px; }
+#detailRelated .deadline-note small { color:var(--fg); }
+#detailLive .review-needed,#detailRelated .deadline-note b { color:color-mix(in srgb, #e99834 70%,var(--fg)); }
+#detailLive small { margin-top:6px; color:var(--muted); }
+#detailRecheck { color:var(--primary); font-size:13px; margin-top:10px; padding:7px 0; }
+#deskDetail { width:min(610px,calc(100% - 26px)); }
+
+.zip-check { margin-top:16px; background:var(--card-2); border-radius:10px; padding:11px 13px; }
+.zip-check summary { font-weight:600; cursor:pointer; }
+.zip-check small { margin-top:6px; }
+.zip-check label { display:grid; gap:6px; margin-top:14px; font-size:13px; }
+.zip-check :is(input,textarea) { width:100%; box-sizing:border-box; font:14px/1.5 system-ui; }
+.zip-check textarea { resize:vertical; }
+.zip-hints { display:flex; align-items:center; flex-wrap:wrap; gap:7px; margin-top:8px; font-size:13px; }
+.zip-hints button { color:var(--primary); padding:6px 9px; border-radius:8px; background:var(--card); }
+.zip-check .review-needed { color:var(--warn-fg); }
+.zip-list pre { font-size:13px; max-height:170px; overflow:auto; white-space:pre-wrap; }
+#detailRelated .find-entry:not(.deadline-note) { padding:10px 0; border-bottom:1px solid var(--hair); }

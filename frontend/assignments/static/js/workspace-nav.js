@@ -59,6 +59,30 @@ if (rail) {
   nav.addEventListener("click", event => {
     if (drawer.open && event.target.closest("a")) closeDrawer();
   });
+  const find = document.getElementById("deskFind");
+  if (find) {
+    let module;
+    function search() {
+      if (drawer.open) closeDrawer();
+      const dialog = document.getElementById("deskFindDialog");
+      dialog.showModal();
+      const semester = document.querySelector("[data-semester-filter]:checked, [data-course-semester]")?.value
+        || nav.dataset.semester || "";
+      module ||= import("./desk-find.js");
+      module.then(lib => lib.openSearch(dialog, semester)).catch(() => {
+        module = null;
+        document.getElementById("findStatus").textContent = "搜尋暫時無法使用，請重試。";
+      });
+    }
+    document.querySelector(".find-head button").addEventListener("click", () => document.getElementById("deskFindDialog").close());
+    find.addEventListener("click", search);
+    document.addEventListener("keydown", event => {
+      if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey) ||
+          document.querySelector("dialog[open]:not(#navDrawer),.modal-root:not(.hidden)")) return;
+      event.preventDefault();
+      search();
+    });
+  }
   mobile.addEventListener("change", closeDrawer);
   window.addEventListener("pagehide", closeDrawer);
   window.addEventListener("pageshow", event => {

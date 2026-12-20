@@ -26,6 +26,12 @@
     </div>
     <nav id="workspaceNav" class="workspace-nav" data-semester="{{ term or '' }}"
         {% if current not in ('tasks', 'announcements', 'mail') and show_course_center|default(true) %}data-badges="{{ url_for('course_messages_unread') }}"{% endif %} aria-label="主要導覽">
+    {% if show_course_center|default(true) %}
+    <button type="button" id="deskFind" aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog" aria-controls="deskFindDialog" title="搜尋本學期 (Ctrl / ⌘ K)" aria-label="搜尋本學期">
+        <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <span>快速搜尋</span><kbd>Ctrl K</kbd>
+    </button>
+    {% endif %}
     {{ destination('tasks', '作業追蹤', url_for('index', semester=term if current != 'tasks' else none), 'M8 5h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m0-2h8v4H8zM8 14l3 3 5-6', term_link=current != 'tasks') }}
     {% if show_course_center|default(true) and config['E3_COURSE_OVERVIEW_ENABLED'] %}
     {{ destination('overview', '課程', url_for('course_overviews', semester=term), 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14', '中心', true) }}
@@ -46,3 +52,19 @@
         <path d="M0 88h220m-160 12h36m27-5h39m-28 7h11m-34 12h47M31 27q5-2 10 3 2-6 8-7m7 16q5-2 9 2 2-5 7-6" stroke="currentColor" opacity=".45" stroke-linecap="round"/>
     </svg>
 </div>
+
+{% if show_course_center|default(true) %}
+<dialog id="deskFindDialog" aria-label="搜尋本學期" data-endpoint="{{ url_for('student_context') }}">
+    <div class="find-head">
+        <input type="search" id="findInput" maxlength="80" aria-label="搜尋本學期" placeholder="找作業、公告、信件或檔名" autocomplete="off" data-1p-ignore data-lpignore="true" autofocus>
+        <button type="button" aria-label="關閉搜尋">×</button>
+    </div>
+    <div class="find-types" role="group" aria-label="搜尋範圍">
+        {% for key, name in [('all','全部'),('tasks','作業'),('announcements','公告'),('mail','信件'),('files','附件')] %}
+        <button type="button" data-source="{{ key }}" aria-pressed="{{ 'true' if key == 'all' else 'false' }}">{{ name }}</button>
+        {% endfor %}
+    </div>
+    <p role="status" id="findStatus"></p>
+    <div id="findResults"></div>
+</dialog>
+{% endif %}

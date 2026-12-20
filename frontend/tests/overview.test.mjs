@@ -3,6 +3,9 @@ import { test } from "node:test";
 import { courseName, deskItems, dateLabel } from "../assignments/static/js/workbench/overview.js";
 import { createUnreadUpdater } from "../assignments/static/js/course-message-unread.js";
 
+import { validSlot, courseOrder } from "../assignments/static/js/workbench/course-shortcuts.js";
+import { compareNames, zipDirectory } from "../assignments/static/js/workbench/zip-check.js";
+
 const now = Date.parse("2026-10-05T12:00:00+08:00") / 1000;
 const midnight = now + 12 * 3600;
 const row = (uid, attrs = {}) => ({
@@ -47,4 +50,50 @@ test("inbox preview reuses the semester-scoped unread request", async () => {
     async endpoint => { url = endpoint; return {ok: true, json: async () => ({ok: true})}; });
   await update();
   assert.equal(url, "/unread?preview=1&semester=115-1");
+});
+
+test("weekly classes keep current and upcoming lessons before pins using Taipei boundaries", () => {
+  const slot = { course: "12", day: 1, start: "12:00", end: "13:00", room: "A" };
+  assert.ok(validSlot(slot));
+  for (const invalid of [null, { day: 7 }, { start: "1:00" }, { end: "24:00" }, { end: "12:00" }, { room: 1 }])
+    assert.equal(validSlot(invalid && { ...slot, ...invalid }), false);
+  const slots = [slot, { ...slot, course: "11", start: "14:00", end: "15:00" },
+    { ...slot, course: "14", day: 2 }];
+  const order = when => courseOrder(["14", "11", "12", "13"], ["13"], slots, when);
+  assert.deepEqual(order(now).map(r => r.id), ["12", "11", "13", "14"]);
+  assert.ok(order(now)[0].active);
+  assert.deepEqual(order(now+3600).map(r => r.id), ["11", "13", "14", "12"]);
+  assert.equal(order(now+3600)[0].active, false);
+  assert.equal(order(midnight)[0].id, "14");
+});
+
+test("local ZIP check distinguishes nested paths, missing files, capitalization and empty files", () => {
+  const names = new Map([["HW4/main.py", 22], ["test.txt", 0], ["hello.txt", 1]]);
+  assert.deepEqual(compareNames(names, "main.py, README.md, Hello.txt"), [
+    "路徑不同　HW4/main.py → main.py", "未找到　README.md", "大小寫不同　hello.txt → Hello.txt", "空檔案　test.txt",
+  ]);
+  assert.deepEqual(compareNames(new Map([["main.py", 22]]), "main.py"), []);
+  assert.match(compareNames(new Map([["a/b", 10]]), "")[0], /資料夾/);
+});
+
+test("reads the ZIP directory without unpacking any contents, rejects invalid or unsupported formats", async () => {
+  const name = Buffer.from("作業.py");
+  const entry = Buffer.alloc(46);
+  entry.writeUInt32LE(0x02014b50);
+  entry.writeUInt16LE(name.length, 28);
+  entry.writeUInt32LE(5, 24);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(entry.length + name.length, 12);
+  end.writeUInt32LE(80, 16);
+  const archive = () => new Blob([Buffer.alloc(80), entry, name, end]);
+  assert.equal((await zipDirectory(archive())).get("作業.py"), 5);
+  await assert.rejects(zipDirectory(new Blob(["invalid"])), /ZIP/);
+  entry.writeUInt16LE(1, 8);
+  await assert.rejects(zipDirectory(archive()), /ZIP/);
+  entry.writeUInt16LE(0, 8);
+  entry.writeUInt16LE(1500, 28);
+  await assert.rejects(zipDirectory(archive()), /ZIP/);
 });

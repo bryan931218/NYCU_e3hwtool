@@ -77,10 +77,18 @@ class CourseFileService:
             raise ValueError('請先更新作業以取得該學期課程。')
         return semester, courses, semesters
 
-    def messages(self, username, semester, courses):
+    def message_snapshot(self, username, semester, courses):
         valid = {int(course['id']) for course in courses}
-        return {kind: [item for item in source.storage.load_course_announcements(username, semester)['items']
-                       if item['course_id'] in valid] for kind, source in self.message_services.items()}
+        messages, incomplete = {}, []
+        for kind, source in self.message_services.items():
+            cache = source.storage.load_course_announcements(username, semester)
+            messages[kind] = [item for item in cache['items'] if item['course_id'] in valid]
+            if not cache.get('fetched_at') or cache.get('status') != 'success':
+                incomplete.append(kind)
+        return messages, incomplete
+
+    def messages(self, username, semester, courses):
+        return self.message_snapshot(username, semester, courses)[0]
 
     def library(self, username, semester=None, *, result=None, prefer_current=False):
         semester, courses, semesters = self.scope(username, semester, result=result, prefer_current=prefer_current)

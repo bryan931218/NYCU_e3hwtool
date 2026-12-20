@@ -1,5 +1,5 @@
 <section id="viewOverview" class="overview{% if initial_view != 'overview' %} hidden{% endif %}" aria-label="作業總覽"
-    {% if user and not guest_mode and not is_admin_view %}data-student-api="{{ url_for('student_desk') }}" data-mobile-api="{{ 1 if user.moodle_token else 0 }}"{% endif %}>
+    {% if user and not guest_mode and not is_admin_view %}data-student-api="{{ url_for('student_desk') }}" data-task-context="{{ url_for('student_context') }}" data-mobile-api="{{ 1 if user.moodle_token else 0 }}"{% endif %}>
     <div class="desk-banner">
         {% include 'assignments/components/campus.html' %}
         <div class="banner-copy">
@@ -41,7 +41,12 @@
         </section>
         <aside class="desk-side">
             <section class="desk-panel resources" id="deskResources" hidden>
-                <div class="desk-heading"><h2>{{ '成績、測驗與教材' if user.moodle_token and not is_admin_view else '課程捷徑' }}</h2><span id="deskCourseCount"></span></div>
+                <div class="desk-heading">
+                    <h2>我的課程 <small id="deskCourseCount"></small></h2>
+                    {% if not guest_mode and not is_admin_view %}
+                    <button type="button" id="openWeekly" aria-haspopup="dialog">週課表</button>
+                    {% endif %}
+                </div>
                 <div id="deskCourses"></div>
             </section>
             {% if not guest_mode and not is_admin_view %}
@@ -67,7 +72,21 @@
             <p id="detailDue"></p>
             <p id="detailGrade" hidden></p>
             <div id="detailLinks"></div>
+            <section id="detailRelated" aria-label="相關更新" hidden></section>
             <div id="detailLive" aria-live="polite" hidden></div>
+            <div id="detailZip"></div>
+            <template id="zipTemplate">
+                <details class="zip-check">
+                    <summary>交件前檢查 ZIP</summary>
+                    <small>只在這台裝置比對檔名與路徑，不上傳、不解壓。</small>
+                    <label>選擇 ZIP 檔<input type="file" accept=".zip,application/zip"></label>
+                    <label>要比對的檔名或路徑（選填）<textarea rows="2" maxlength="1200" placeholder="main.py, README.md, src/test.py"></textarea></label>
+                    <div class="zip-hints"></div>
+                    <p role="status"></p>
+                    <details class="zip-list" hidden><summary>查看檔名</summary><pre></pre></details>
+                </details>
+            </template>
+            <button id="detailRecheck" type="button" hidden>重新核對繳交狀態</button>
             {% if not is_admin_view %}
             <div class="detail-actions">
                 <button type="button" id="detailDueEdit">修改期限</button>
@@ -76,6 +95,29 @@
             {% endif %}
         </div>
     </dialog>
+    {% if not guest_mode and not is_admin_view %}
+    <dialog id="deskWeekly" aria-labelledby="weeklyTitle">
+        <div class="desk-heading"><h2 id="weeklyTitle">週課表</h2><button type="button" aria-label="關閉">×</button></div>
+        <div class="week-days" role="group" aria-label="星期"></div>
+        <div id="classSlots"></div>
+        <button type="button" id="addSlot">＋ 新增上課時段</button>
+        <form id="editSlot" hidden>
+            <label>課程<select name="course" required></select></label>
+            <div class="slot-times">
+                <label>開始<input type="time" name="start" required></label>
+                <label>結束<input type="time" name="end" required></label>
+            </div>
+            <label>教室<input name="room" maxlength="40" autocomplete="off" placeholder="選填"></label>
+            <p role="alert" hidden></p>
+            <div class="slot-actions">
+                <button type="button" id="removeSlot">刪除時段</button>
+                <button type="button" id="cancelSlot">取消</button>
+                <button type="submit">儲存</button>
+            </div>
+        </form>
+        <small id="slotScope"></small>
+    </dialog>
+    {% endif %}
     <dialog id="deskCourse" aria-labelledby="courseDeskName">
         <div class="desk-heading"><h2 id="courseDeskName"></h2><button type="button" aria-label="關閉">×</button></div>
         <div id="deskShortcuts"></div>
