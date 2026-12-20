@@ -18,7 +18,7 @@
       <div class="insight-semester-bar">
         {% if semesters %}
         <form method="get" action="{{ url_for('course_overviews') }}" id="insightSemesterForm" class="insight-semester">
-            <select id="overviewSemester" name="semester" aria-label="選擇學期">{% for entry in semesters %}<option value="{{ entry.key }}"{% if entry.key == semester %} selected{% endif %}>{{ entry.label }}</option>{% endfor %}</select>
+            <select id="overviewSemester" name="semester" data-course-semester aria-label="選擇學期">{% for entry in semesters %}<option value="{{ entry.key }}"{% if entry.key == semester %} selected{% endif %}>{{ entry.label }}</option>{% endfor %}</select>
             <noscript><button type="submit" class="btn">切換</button></noscript>
         </form>
         {% endif %}

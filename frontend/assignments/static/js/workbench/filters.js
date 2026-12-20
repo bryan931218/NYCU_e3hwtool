@@ -26,6 +26,8 @@ function ignoredRowsForSelectedSemester(ctx) {
 
 export function register(ctx) {
   let preferenceSave = null;
+  ctx.preferenceRevision = 0;
+  ctx.isSavingPreferences = () => !!preferenceSave;
   ctx.getIgnoredAssignmentUidSet = function getIgnoredAssignmentUidSet() {
     return new Set(
       (ctx.USER_PREFERENCES.ignored_assignment_uids || [])
@@ -140,6 +142,19 @@ export function register(ctx) {
 
   ctx.applyFilters = function applyFilters({ selectionOnly = false } = {}) {
     if (!selectionOnly) {
+      ctx.syncDeskSemester?.();
+      ctx.syncInsightSemester?.();
+    }
+    // The overview owns its filters. Leave hidden tables alone until the user opens one.
+    if (ctx.currentViewMode === "overview" && ctx.syncOverview) {
+      if (!selectionOnly) {
+        ctx.syncCourseColors?.();
+        ctx.refreshCourseMessageUnread?.();
+      }
+      ctx.syncOverview();
+      return;
+    }
+    if (!selectionOnly) {
       ctx.ensureCourseRows?.();
       ctx.syncCourseColors?.();
       ctx.syncCourseFilter?.();
@@ -215,7 +230,7 @@ export function register(ctx) {
       payload.onboarding_completed = partial.onboardingCompleted;
     }
     if (Object.prototype.hasOwnProperty.call(partial, "viewMode")) {
-      const mode = ["due", "course", "calendar"].includes(partial.viewMode)
+      const mode = ["overview", "due", "course", "calendar"].includes(partial.viewMode)
         ? partial.viewMode : "due";
       ctx.USER_PREFERENCES.view_mode = mode;
       payload.viewMode = mode;
@@ -254,9 +269,11 @@ export function register(ctx) {
         ctx.USER_PREFERENCES.ignored_assignment_uids.slice();
     }
     if (!Object.keys(payload).length) return;
+    ctx.preferenceRevision++;
     // Preference patches read and save the same record on the server.
     const save = () => fetch(ctx.PREFERENCES_ENDPOINT, {
       method: "POST",
+      keepalive: true,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
@@ -272,12 +289,12 @@ export function register(ctx) {
   ) {
     if (!nextPrefs || typeof nextPrefs !== "object") return;
     const incoming = {
-      view_mode: ["due", "course", "calendar"].includes(nextPrefs.view_mode)
+      view_mode: ["overview", "due", "course", "calendar"].includes(nextPrefs.view_mode)
         ? nextPrefs.view_mode : "due",
       status_filter: ctx.normalizeStatusFilters(
         nextPrefs.status_filter ?? nextPrefs.statusFilters,
       ),
-      semester_filter: ctx.normalizeSemesterFilters(
+      semester_filter: ctx.linkedSemester ? [] : ctx.normalizeSemesterFilters(
         nextPrefs.semester_filter ?? nextPrefs.semesterFilters,
       ),
       include_ignored_overdue: !!nextPrefs.include_ignored_overdue,

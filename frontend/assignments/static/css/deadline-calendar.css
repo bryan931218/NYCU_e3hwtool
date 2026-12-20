@@ -17,6 +17,7 @@
 #viewCalendarBtn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .toolbar-stack .seg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .deadline-calendar {
+  container: calendar / inline-size;
   font-family: "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 330px;
@@ -137,15 +138,27 @@
   .calendar-period-count { display: block; width: 100%; }
   .calendar-event-time { display: none; }
 }
-@media (max-width: 850px) {
-  .deadline-calendar { grid-template-columns: minmax(0, 1fr); }
+@container calendar (max-width: 910px) {
+  .calendar-main, .calendar-agenda { grid-column: 1 / -1; }
   .calendar-agenda { border-left: 0; border-top: 1px solid var(--border); }
   .calendar-day-list { max-height: none; }
   .calendar-task-course { max-width: none; }
   .calendar-period-count { width: auto; }
   .calendar-task { padding: 16px 0; }
 }
+@container calendar (max-width: 720px) {
+  .calendar-course-legend { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(132px,100%),1fr)); gap:5px 10px; }
+  .calendar-legend-course { max-width:100%; }
+}
+@container calendar (max-width: 350px) {
+  .calendar-toolbar { flex-wrap:wrap; }
+  .calendar-navigation { margin-left:auto; }
+  .calendar-period { flex:1 0 100%; justify-content:space-between; }
+  .calendar-toolbar .calendar-period-count { width:auto; }
+  .calendar-course-legend { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 @media (max-width: 600px) {
+  .deadline-calendar { grid-template-columns:minmax(0,1fr); }
   .deadline-calendar { margin-top: 16px; }
   .calendar-main { padding: 16px 10px 0; }
   .calendar-toolbar { gap: 8px; margin-bottom: 16px; }

@@ -1,5 +1,6 @@
 export function register(ctx) {
   ctx.collectVisibleAssignments = function collectVisibleAssignments() {
+    if (ctx.currentViewMode === "overview") return ctx.overviewForSync?.() || [];
     const mode = ctx.currentViewMode === "course" ? "course" : "due";
     const selector =
       mode === "due" ? "#flatTable tbody tr" : ".courseTable tbody tr";

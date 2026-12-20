@@ -38,7 +38,7 @@ class MoodleApiNewsClient:
             raise TimeoutError('Moodle API read deadline exceeded')
         return min(self.timeout, remaining)
 
-    def _call(self, function, **params):
+    def read_api(self, function, **params):
         from .course_announcements import AnnouncementSessionExpired
         try:
             if not self.verified:
@@ -54,7 +54,7 @@ class MoodleApiNewsClient:
 
     def _catalog(self):
         if not self.courses:
-            rows = self._call('core_enrol_get_users_courses', userid=self.user['moodle_user_id'])
+            rows = self.read_api('core_enrol_get_users_courses', userid=self.user['moodle_user_id'])
             if not isinstance(rows, list):
                 raise ValueError('Invalid course API response')
             self.courses = {int(c['id']): c for c in rows if type(c.get('id')) is int}
@@ -64,7 +64,7 @@ class MoodleApiNewsClient:
         if course_id not in self._catalog():
             raise ValueError('Course outside requested scope')
         if course_id not in self.sections:
-            rows = self._call('core_course_get_contents', courseid=course_id)
+            rows = self.read_api('core_course_get_contents', courseid=course_id)
             if not isinstance(rows, list):
                 raise ValueError('Invalid course API response')
             self.sections[course_id] = rows
@@ -73,7 +73,7 @@ class MoodleApiNewsClient:
     def _forums(self):
         if self.forums is None:
             params = {f'courseids[{i}]': cid for i, cid in enumerate(self._catalog())}
-            rows = self._call('mod_forum_get_forums_by_courses', **params) if params else []
+            rows = self.read_api('mod_forum_get_forums_by_courses', **params) if params else []
             if not isinstance(rows, list) or any(row.get('course') not in self.courses for row in rows):
                 raise ValueError('Invalid forum API response')
             self.forums = rows
@@ -155,7 +155,7 @@ class MoodleApiNewsClient:
             if module.get('modname') != 'page':
                 raise ValueError('Unexpected module type')
             if cid not in self.pages:
-                listing = self._call('mod_page_get_pages_by_courses', **{'courseids[0]': cid})
+                listing = self.read_api('mod_page_get_pages_by_courses', **{'courseids[0]': cid})
                 self.pages[cid] = {page['coursemodule']: page for page in listing.get('pages', [])
                                    if page.get('course') == cid and type(page.get('coursemodule')) is int}
             page = self.pages[cid].get(mid)
@@ -170,7 +170,7 @@ class MoodleApiNewsClient:
             if module.get('modname') != 'assign':
                 raise ValueError('Unexpected module type')
             if cid not in self.assignments:
-                listing = self._call('mod_assign_get_assignments', **{'courseids[0]': cid})
+                listing = self.read_api('mod_assign_get_assignments', **{'courseids[0]': cid})
                 groups = listing.get('courses', [])
                 if any(g.get('id') != cid for g in groups):
                     raise ValueError('Unexpected assignment course')
@@ -185,7 +185,7 @@ class MoodleApiNewsClient:
             forum = next((f for f in self._forums() if f.get('cmid') == mid), None)
             if forum is None:
                 raise ValueError('Forum outside requested courses')
-            listing = self._call('mod_forum_get_forum_discussions', forumid=forum['id'], page=0, perpage=30)
+            listing = self.read_api('mod_forum_get_forum_discussions', forumid=forum['id'], page=0, perpage=30)
             if listing.get('warnings'):
                 raise ValueError('Forum discussions unavailable')
             rows = []
@@ -197,7 +197,7 @@ class MoodleApiNewsClient:
 
         if target.path == '/mod/forum/discuss.php':
             did = number('d')
-            listing = self._call('mod_forum_get_discussion_posts', discussionid=did, sortdirection='ASC')
+            listing = self.read_api('mod_forum_get_discussion_posts', discussionid=did, sortdirection='ASC')
             if listing.get('courseid') not in self._catalog() or listing.get('warnings'):
                 raise ValueError('Discussion outside requested courses')
             root = next((p for p in listing.get('posts', []) if not p.get('hasparent') and p.get('discussionid') == did and not p.get('isdeleted')), None)
@@ -217,11 +217,11 @@ class MoodleApiNewsClient:
                 raise ValueError('Mail course outside requested scope')
             if 'm' in params:
                 mid = number('m')
-                message = self._call('local_dcpcmail_get_message', id=mid)
+                message = self.read_api('local_dcpcmail_get_message', id=mid)
                 if message.get('id') != mid or (message.get('course') or {}).get('id') != cid:
                     raise ValueError('Mail outside requested course')
                 return '<div class="mail_content">' + self._html(message.get('content')) + '</div><div class="mail_attachments">' + self._files(message.get('attachments')) + '</div>'
-            listing = self._call('local_dcpcmail_get_index', type='course', itemid=cid, offset=0, limit=30)
+            listing = self.read_api('local_dcpcmail_get_index', type='course', itemid=cid, offset=0, limit=30)
             rows = []
             for item in listing.get('messages', []):
                 if (item.get('course') or {}).get('id') != cid:

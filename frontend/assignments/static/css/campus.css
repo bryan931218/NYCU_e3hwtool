@@ -1,0 +1,37 @@
+.desk-banner {
+  --air:#dbf1e9; --sky:#a9deda; --sunset:#fff0c4; --light:#fff9da;
+  --hill:#80bcb0; --ridge:#b3cdb6; --trees:#3d9981; --bank:#226f67;
+  --water:#bce5cf; --shallows:#5bb5a9; --front:#104849; --lit:#fff1ba;
+  --roof:#386264; --brick:#f0b07c; --tile:#f27645;
+  position:relative; isolation:isolate; overflow:hidden; background:var(--air);
+  color:#103e39; border-radius:18px;
+}
+[data-theme="dark"] .desk-banner {
+  --air:#193338; --sky:#183758; --sunset:#bd8f88; --light:#fff6ce;
+  --hill:#416584; --ridge:#786e86; --trees:#2a636a; --bank:#153e50;
+  --water:#9ca3a5; --shallows:#306376; --front:#0d2934; --lit:#ffe6a2;
+  --roof:#1e4359; --brick:#ae7968; --tile:#ffba69; color:#eefbf9;
+}
+.desk-banner .campus { position:absolute; z-index:-1; right:0; bottom:0; width:auto; height:100%; pointer-events:none; }
+.campus-stars { opacity:0; }
+[data-theme="dark"] .campus-stars { opacity:.8; }
+@media (prefers-reduced-motion:no-preference) {
+  .campus-clouds { animation:desk-breeze 25s ease-in-out infinite alternate; }
+  @keyframes desk-breeze { to { transform:translateX(36px); } }
+}
+.desk-banner::after { position:absolute; z-index:-1; content:""; inset:0; background:linear-gradient(90deg,var(--air) 20%,transparent 60%); }
+.banner-copy { padding:28px 34px 30px; }
+.banner-copy time { font-size:14px; letter-spacing:.055em; font-weight:600; }
+.banner-copy h2 { font-size:clamp(26px,2.65vw,36px); line-height:1.3; margin:7px 0 10px; letter-spacing:.015em; }
+#deskSummary { font-size:14px; opacity:.88; }
+@media (max-width:860px) {
+  .desk-banner::after { background:linear-gradient(90deg,var(--air) 15%,transparent 75%); }
+  .banner-copy { padding:22px 24px; }
+}
+@media (max-width:620px) {
+  .desk-banner::after { background:linear-gradient(90deg,var(--air),color-mix(in srgb,var(--air) 88%,transparent) min(53%,210px),transparent 95%); }
+  .banner-copy { padding:18px 14px; }
+  .banner-copy h2 { font-size:clamp(18px,5vw,24px); }
+  .banner-copy time, #deskSummary { font-size:12px; }
+  .desk-banner .campus { right:-42px; }
+}

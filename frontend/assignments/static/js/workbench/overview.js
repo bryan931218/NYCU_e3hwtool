@@ -1,0 +1,307 @@
+import { adjacentCalendarDay, calendarAssignments, courseName, quizDeadlines, taipeiDeadline, withCourseSchedule } from "./deadline-calendar.js";
+import { initStudentDesk, node, button, link } from "./student-desk.js";
+const byId = id => document.getElementById(id);
+const weekdays = "日一二三四五六";
+const weekday = day => weekdays[new Date(day + "T12:00:00Z").getUTCDay()];
+const shortDate = day => Number(day.slice(5, 7)) + "/" + Number(day.slice(-2));
+
+export { courseName };
+
+export function dateLabel(item, today) {
+  if (!item.deadline) return "無期限";
+  let { day, time } = item.deadline;
+  if (time === "00:00" && !["quiz", "exam"].includes(item.status) && item.dueTs % 60 === 0) {
+    day = adjacentCalendarDay(day, -1);
+    time = "24:00";
+  }
+  const label = day === today ? "今天" : day === adjacentCalendarDay(today, 1) ? "明天" : shortDate(day) + " 週" + weekday(day);
+  return label + " " + time;
+}
+
+export function deskItems(rows, semesters, ignored, events, quizzes, now) {
+  const scoped = Array.from(rows).filter(({ dataset: d }) =>
+    (d.semester === "custom" || semesters.includes(d.semester || "other")) && !ignored.has(d.uid));
+  const items = withCourseSchedule(calendarAssignments(scoped, { includeHidden: true }), events, "");
+  for (const item of items) {
+    if (["pending", "overdue"].includes(item.status)) item.status = item.dueTs <= now ? "overdue" : "pending";
+  }
+  items.push(...quizDeadlines(quizzes, now));
+  return items.sort((a, b) => a.dueTs - b.dueTs);
+}
+
+export function register(ctx) {
+  const inbox = byId("deskInbox");
+  if (!inbox) return;
+  let kind = "announcements", summary = {};
+  const tabs = inbox.querySelectorAll("[data-inbox]");
+  const go = inbox.querySelector("a");
+  ctx.renderDeskInbox = (counts = summary) => {
+    summary = counts;
+    const url = new URL(go.href);
+    url.searchParams.set("semester", ctx.currentSemesterFilters[0] || "");
+    url.searchParams.set("tab", kind);
+    go.href = url.href;
+    for (const tab of tabs) {
+      const key = tab.dataset.inbox;
+      tab.setAttribute("aria-pressed", String(kind === key));
+      tab.querySelector("span").textContent = counts[key] ? counts[key] + " 未讀" : "";
+    }
+    const rows = (counts.preview?.[kind] || []).map(item => {
+      url.searchParams.set("item", item.key);
+      const entry = link("", url);
+      const meta = node("small");
+      const updated = taipeiDeadline(item.updated_ts);
+      meta.append(node("span", courseName(item.course_title || "")), node("time", updated ? shortDate(updated.day) : ""));
+      entry.append(meta, node("strong", item.title || "無主旨"));
+      if (!item.read_at) entry.dataset.unread = "";
+      return entry;
+    });
+    byId("deskRecent").replaceChildren(...(rows.length ? rows : [node("p",
+      counts.preview ? "目前沒有已同步的訊息，點「查看全部」更新。" : "點「查看全部」讀取課程訊息。")]));
+  };
+  for (const tab of tabs) tab.addEventListener("click", () => {
+    kind = tab.dataset.inbox;
+    ctx.renderDeskInbox();
+  });
+}
+
+export function initialize(ctx) {
+  const root = byId("viewOverview");
+  if (!root) return;
+  const live = initStudentDesk(ctx, root);
+  ctx.getDeskQuizzes = live.quizzes;
+  const detail = byId("deskDetail");
+  let items = [], shown = [], today, now, group = "next", day = "", offset = 0, limit = 10, term, active;
+  const search = byId("deskSearch");
+  const week = byId("deskWeek");
+  const reset = byId("deskReset");
+
+  function deadlineDay(item) {
+    const when = item.deadline;
+    if (!when) return "";
+    return when.time === "00:00" && !["quiz", "exam"].includes(item.status) && item.dueTs % 60 === 0
+      ? adjacentCalendarDay(when.day, -1) : when.day;
+  }
+
+  function inspect(item) {
+    active = item;
+    const row = item.row;
+    const data = row?.dataset || {};
+    const todo = data.semester === "custom";
+    const available = !!row && ["pending", "overdue"].includes(item.status);
+    byId("detailCourse").textContent = courseName(item.course);
+    byId("detailTitle").textContent = item.title;
+    const due = byId("detailDue");
+    due.textContent = (item.schedule || (data.personalDue === "1" ? "個人期限" : "截止")) + "　" + dateLabel(item, today);
+    if (data.personalDue === "1" && data.originalDue) due.append(node("small", "E3 原期限　" + data.originalDue));
+    if (item.quiz) {
+      const q = item.quiz;
+      const start = taipeiDeadline(q.timeopen);
+      due.textContent = "測驗關閉　" + dateLabel(item, today);
+      due.append(node("small", [start && start.day + " " + start.time + " 開放", q.timelimit && "限時 " + Math.ceil(q.timelimit / 60) + " 分鐘",
+        q.attempts && "可作答 " + q.attempts + " 次"].filter(Boolean).join(" · ")));
+    }
+    const totals = row?.querySelector(".submission-pill")?.title;
+    if (totals) due.append(node("small", totals));
+    const snapshot = byId("detailGrade");
+    snapshot.textContent = [data.submission, data.submittedAt, row?.querySelector(".assignment-grade-inline:not(.empty)")?.title, data.feedback].filter(Boolean).join("　");
+    snapshot.hidden = !snapshot.textContent;
+    const bar = byId("detailLinks");
+    bar.replaceChildren();
+    if (item.url) {
+      const e3 = link("前往 E3 ↗", item.url, true);
+      if (row) e3.dataset.e3Assignment = "";
+      bar.append(e3);
+    }
+    if (item.lineReminderUrl && item.status === "pending") bar.append(link("設定 LINE 提醒", item.lineReminderUrl));
+    if (item.sourceUrl) bar.append(link("查看來源 ↗", item.sourceUrl, true));
+    if (data.courseId && !todo) live.shortcuts(bar, data.courseId);
+    if (item.quiz) live.shortcuts(bar, item.quiz.course_id);
+    live.assignment(item);
+    if (!ctx.IS_READONLY_VIEW) {
+      byId("detailDueEdit").hidden = !available;
+      byId("detailIgnore").hidden = !available;
+      byId("detailIgnore").textContent = todo ? "刪除代辦" : "忽略";
+    }
+    detail.showModal();
+  }
+
+  document.addEventListener("click", event => {
+    const target = event.target.closest("[data-open-task]");
+    if (!target) return;
+    const row = target.closest("tr");
+    const source = [...document.querySelectorAll("#flatTable tbody tr[data-uid]")].find(r => r.dataset.uid === row.dataset.uid);
+    if (!source) return;
+    today = taipeiDeadline(Date.now() / 1000).day;
+    inspect(calendarAssignments([source], { includeHidden: true })[0]);
+  });
+  byId("detailClose").addEventListener("click", () => detail.close());
+  byId("detailDueEdit")?.addEventListener("click", () => { detail.close(); ctx.openDueEditModal(active.uid); });
+  byId("detailIgnore")?.addEventListener("click", () => {
+    detail.close();
+    if (active.row.dataset.semester === "custom") ctx.deleteCustomAssignment(active.uid);
+    else {
+      ctx.ignoreAssignment(active.uid);
+      ctx.showToast("已忽略，可在到期日的「篩選」中復原。", "info");
+    }
+  });
+
+  function rowFor(item) {
+    const row = node("div", "", "agenda-row");
+    row.style.setProperty("--accent", ctx.courseAccent(item.courseKey));
+    const open = button("", () => inspect(item), "agenda-open");
+    const text = node("span", "", "agenda-name");
+    const course = node("small", courseName(item.course));
+    course.title = item.course;
+    text.append(course, node("strong", item.title));
+    const meta = node("span", "", "agenda-meta");
+    const date = node("strong", dateLabel(item, today));
+    if (item.dueTs < now + 86400 && group === "next") date.className = "soon";
+    const data = item.row?.dataset;
+    const personal = data?.personalDue === "1";
+    let status = item.schedule || (personal ? "個人期限" : "");
+    if (item.status === "quiz") status = "測驗關閉";
+    else if (item.status === "graded") status = item.row.querySelector(".assignment-grade-inline")?.title || "已評分";
+    else if (item.status === "completed") status = "已繳交";
+    else if (item.status === "overdue") status = "已逾期";
+    else if (data?.submission?.match(/草稿|draft/i)) status = "草稿未送出";
+    else if (!status && item.deadline) status = "剩 " + ctx.formatDuration(item.dueTs - now);
+    meta.append(date, node("small", status));
+    open.append(text, meta);
+    row.append(open);
+    if (item.lineReminderUrl && item.status === "pending") {
+      const reminder = link("", item.lineReminderUrl);
+      reminder.className = "agenda-alarm";
+      reminder.title = "設定 LINE 提醒";
+      reminder.setAttribute("aria-label", item.title + " 設定 LINE 提醒");
+      row.append(reminder);
+    }
+    if (item.url) {
+      const go = link("↗", item.url, true);
+      go.title = "前往 E3";
+      go.setAttribute("aria-label", "前往 E3 · " + item.title);
+      if (item.row) go.dataset.e3Assignment = "";
+      row.append(go);
+    } else row.append(button("›", () => inspect(item), "agenda-detail"));
+    return row;
+  }
+
+  function renderAgenda() {
+    const groups = {
+      next: items.filter(i => i.status === "pending" || i.status === "quiz" ||
+        (i.status === "exam" && (i.deadline.time === "全天" ? i.deadline.day >= today : i.dueTs >= now))),
+      late: items.filter(i => i.status === "overdue").reverse(),
+      done: items.filter(i => ["graded", "completed"].includes(i.status)).reverse(),
+    };
+    const upcoming = groups.next.filter(i => deadlineDay(i) === today);
+    const count = groups.next.filter(i => i.status === "pending" && deadlineDay(i) >= today && deadlineDay(i) <= adjacentCalendarDay(today, 6)).length;
+    const exams = upcoming.filter(i => i.status === "exam").length;
+    const quizzes = upcoming.filter(i => i.status === "quiz").length;
+    const homework = upcoming.length - exams - quizzes;
+    byId("deskHeadline").textContent = upcoming.length
+      ? [homework && homework + " 件作業到期", exams && exams + " 場考試", quizzes && quizzes + " 場測驗截止"].filter(Boolean).join("，")
+      : "今天沒有到期的作業";
+    byId("deskSummary").textContent = "未來 7 天有 " + count + " 件作業" + (groups.late.length ? "　·　" + groups.late.length + " 件逾期" : "");
+    byId("deskDate").textContent = Number(today.slice(5, 7)) + " 月 " + Number(today.slice(-2)) + " 日　星期" + weekday(today);
+    byId("deskDate").dateTime = today;
+    for (const tab of root.querySelectorAll("[data-agenda]")) {
+      tab.setAttribute("aria-pressed", String(tab.dataset.agenda === group));
+      tab.querySelector("span").textContent = groups[tab.dataset.agenda].length;
+    }
+    const query = search.value.trim().toLocaleLowerCase();
+    const eligible = groups[group].filter(i => (i.title + " " + i.course).toLocaleLowerCase().includes(query));
+    const first = adjacentCalendarDay(today, offset);
+    const activeDay = document.activeElement?.dataset?.day;
+    week.replaceChildren();
+    for (let index = 0; index < 7; index++) {
+      const value = adjacentCalendarDay(first, index);
+      const events = eligible.filter(item => deadlineDay(item) === value);
+      const cell = button("", () => {
+        day = day === value ? "" : value;
+        limit = 10;
+        renderAgenda();
+      });
+      cell.dataset.day = value;
+      cell.setAttribute("aria-pressed", String(value === day));
+      cell.setAttribute("aria-label", shortDate(value) + " 週" + weekday(value) + "，" + events.length + " 件");
+      if (value === today) cell.setAttribute("aria-current", "date");
+      const dots = node("span");
+      for (const item of events.slice(0, 3)) {
+        const dot = node("i");
+        dot.style.background = ctx.courseAccent(item.courseKey);
+        dots.append(dot);
+      }
+      if (events.length > 3) dots.append("+");
+      cell.append(node("small", value === today ? "今天" : "週" + weekday(value)),
+        node("strong", !index || value.endsWith("-01") ? shortDate(value) : Number(value.slice(-2))), dots);
+      week.append(cell);
+    }
+    if (activeDay) week.querySelector('[data-day="' + activeDay + '"]')?.focus({ preventScroll: true });
+    shown = eligible.filter(item => !day || deadlineDay(item) === day);
+    reset.hidden = !day && !offset;
+    reset.textContent = day ? shortDate(day) + " ×" : "回今天";
+    const list = byId("deskItems");
+    list.replaceChildren(...shown.slice(0, limit).map(rowFor));
+    if (!shown.length) list.append(node("p", day ? "這天沒有符合條件的項目。" : query ? "找不到符合的項目。" : "目前沒有這類項目。"));
+    byId("deskMore").hidden = shown.length <= limit;
+  }
+
+  function renderCourses() {
+    const cards = [...document.querySelectorAll("#viewCourse .course-card[data-course-id]")]
+      .filter(card => card.dataset.semester === term && card.dataset.courseId !== "custom");
+    byId("deskResources").hidden = byId("courseJump").hidden = !cards.length;
+    byId("courseJump").textContent = root.dataset.mobileApi === "1" ? "成績與教材" : "課程捷徑";
+    byId("deskCourseCount").textContent = cards.length + " 門";
+    byId("deskCourses").replaceChildren(...cards.map(card => {
+      const id = card.dataset.courseId;
+      const name = courseName(card.dataset.courseTitle);
+      const entry = root.dataset.studentApi ? button(name, () => live.openCourse(card))
+        : link(name, card.querySelector("a")?.href, true);
+      entry.title = card.dataset.courseTitle;
+      entry.style.setProperty("--accent", ctx.courseAccent("e3:" + id));
+      return entry;
+    }));
+  }
+
+  function chooseGroup(value) {
+    group = value;
+    day = "";
+    offset = value === "next" ? 0 : -6;
+    limit = 10;
+    renderAgenda();
+  }
+  for (const tab of root.querySelectorAll("[data-agenda]")) tab.addEventListener("click", () => chooseGroup(tab.dataset.agenda));
+  for (const arrow of root.querySelectorAll("[data-week]")) arrow.addEventListener("click", () => {
+    offset += Number(arrow.dataset.week);
+    day = "";
+    renderAgenda();
+  });
+  reset.addEventListener("click", () => { day = ""; offset = 0; renderAgenda(); });
+  search.addEventListener("input", () => { limit = 10; renderAgenda(); });
+  byId("deskMore").addEventListener("click", () => { limit += 20; renderAgenda(); });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey ||
+      event.target.closest("input,textarea,select,[contenteditable]") ||
+      document.querySelector("dialog[open],.modal-root:not(.hidden)")) return;
+    event.preventDefault();
+    (ctx.currentViewMode === "overview" ? search : ctx.assignmentSearch)?.focus();
+  });
+  ctx.overviewForSync = () => shown.filter(i => i.row && i.deadline).map(i => ({
+    uid: i.uid, course: i.course, title: i.title, due: i.row.dataset.due, status: ctx.STATUS_FILTER_LABELS[i.status],
+  }));
+  ctx.syncOverview = () => {
+    if (ctx.currentViewMode !== "overview") return;
+    if (term !== ctx.currentSemesterFilters[0]) {
+      term = ctx.currentSemesterFilters[0];
+      group = "next"; offset = 0; day = ""; limit = 10; search.value = "";
+    }
+    now = Math.floor(Date.now() / 1000);
+    today = taipeiDeadline(now).day;
+    const schedule = byId("courseInsightHome")?.dataset;
+    const events = schedule && schedule.semester === term ? JSON.parse(schedule.events || "[]") : [];
+    items = deskItems(document.querySelectorAll("#flatTable tbody tr[data-uid]"), ctx.currentSemesterFilters,
+      ctx.getIgnoredAssignmentUidSet(), events, live.quizzes(), now);
+    renderAgenda();
+    renderCourses();
+  };
+}

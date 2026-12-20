@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import vm from 'node:vm';
 
-async function setupPlan({due_ts} = {}) {
+async function setupPlan({due_ts, customDays = false} = {}) {
   const calls = [];
   const handlers = {};
   const element = () => ({children: [], disabled: false, dataset: {}, textContent: '', listeners: {}, attributes: {},
@@ -20,6 +20,8 @@ async function setupPlan({due_ts} = {}) {
     'assignment-plan-config': {textContent: JSON.stringify(config)}, assignmentPlanForm: form,
     planStart: {...element(), value: ''}, planMessage: element(),
     planGoogle: {...element(), checked: false}, assignmentPlans: element(),
+    planCustomDays: customDays ? {...element(), value: ''} : null,
+    planApplyDays: customDays ? element() : null,
   };
   const items = [{uid_hash: config.uid, start_ts: 1800000000, minutes: 120},
     {uid_hash: config.uid, start_ts: 1800003600}];
@@ -74,4 +76,35 @@ test('shortcuts for assignments without a deadline count forward from the curren
   assert.deepEqual(presets.map(preset => preset.disabled), [false, false, false]);
   presets[2].listeners.click();
   assert.equal(nodes.planStart.value, '2026-10-09T12:34');
+});
+
+test('custom days support full-width digits and Enter without submitting the reminder', async () => {
+  const due_ts = Date.parse('2026-10-14T19:45:00+08:00') / 1000;
+  const {calls, nodes} = await setupPlan({due_ts, customDays: true});
+  nodes.planCustomDays.value = '５';
+  let prevented = false;
+  nodes.planCustomDays.listeners.keydown({key: 'Enter', preventDefault() {prevented = true;}});
+  assert.equal(prevented, true);
+  assert.equal(nodes.planStart.value, '2026-10-09T19:45');
+  assert.equal(nodes.planCustomDays.attributes['aria-invalid'], 'false');
+  assert.equal(calls.some(call => call.method === 'POST'), false);
+
+  for (const invalid of ['0', '1.5', '20']) {
+    nodes.planCustomDays.value = invalid;
+    nodes.planApplyDays.listeners.click();
+    assert.equal(nodes.planCustomDays.attributes['aria-invalid'], 'true');
+    assert.equal(nodes.planStart.value, '2026-10-09T19:45');
+  }
+});
+
+test('custom days count forward when there is no deadline', async () => {
+  const {nodes} = await setupPlan({customDays: true});
+  nodes.planCustomDays.value = '5';
+  nodes.planApplyDays.listeners.click();
+  assert.equal(nodes.planStart.value, '2026-10-11T12:34');
+
+  nodes.planCustomDays.value = '371';
+  nodes.planApplyDays.listeners.click();
+  assert.equal(nodes.planCustomDays.attributes['aria-invalid'], 'true');
+  assert.equal(nodes.planStart.value, '2026-10-11T12:34');
 });

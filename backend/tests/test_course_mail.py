@@ -120,7 +120,7 @@ class MailAccountTests(unittest.TestCase):
         self.seed_mail()
         html = self.client.get('/courses/mail').get_data(as_text=True)
         self.assertIn('課程信件', html); self.assertIn('"autoOpen": false', html)
-        self.assertIn('/api/course-mail', html); self.assertIn('aria-current="page">信件', html)
+        self.assertIn('/api/course-mail', html); self.assertIn('data-destination="mail" aria-current="page"', html)
         home = self.client.get('/').get_data(as_text=True)
         self.assertIn('/courses/messages', home)
         self.assertNotIn('href="/courses/mail"', home)
@@ -227,6 +227,23 @@ class MailAccountTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/course-messages/unread').json['total'], 0)
         self.cache.update_course_announcement('112550103','115-1','42:7',read=False)
         self.assertEqual(self.client.get('/api/course-messages/unread').json['mail'], 1)
+
+    def test_rail_badges_are_independent_and_preview_omits_bodies(self):
+        news_tests.NewsAccountTests.seed(self)
+        self.seed_mail()
+        self.cache.update_course_announcement('112550103', '115-1', '42:7',
+                                               content={'content': 'private body', 'links': []})
+        url = '/api/course-messages/unread?preview=1&semester=115-1'
+        self.assertEqual(self.client.post('/api/course-messages/seen',
+            json={'semester': '115-1', 'kind': 'mail'}).status_code, 200)
+        response = self.client.get(url)
+        self.assertEqual(response.json['unseen'], {'announcements': 1, 'mail': 0, 'total': 1})
+        self.assertEqual(response.json['total'], 2)
+        self.assertEqual(response.json['preview']['mail'][0]['title'], MAIL['title'])
+        self.assertNotIn('private body', response.get_data(as_text=True))
+        self.assertNotIn('author', response.json['preview']['mail'][0])
+        self.login('Session-synthetic')
+        self.assertEqual(self.client.get(url).json['preview'], {'announcements': [], 'mail': []})
 
     def test_summary_is_own_account_only_and_contains_no_private_message_data(self):
         self.seed_mail()

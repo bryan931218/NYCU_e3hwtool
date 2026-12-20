@@ -1,6 +1,10 @@
 """Serve frontend-owned assets with the same URLs in every environment."""
 
+import hashlib
+
 from flask import abort, send_from_directory
+
+from .security import production_mode
 from jinja2 import FileSystemLoader, PrefixLoader
 from .paths import FRONTEND_ROOT, FRONTEND_OWNERS
 from .input_security import safe_link
@@ -18,17 +22,49 @@ def configure_frontend(app):
     )
 
 
+def public_bundle():
+    """One version for the dependency graph, including relative module imports."""
+    digest = hashlib.sha256()
+    paths = set()
+    for owner in ("assignments", "shared"):
+        root = FRONTEND_ROOT / owner / "static"
+        for pattern in ("js/**/*", "css/**/*", "icons/**/*", "vendor/lucide-calendar/**/*", "vendor/fullcalendar-*.min.js"):
+            for path in sorted(root.glob(pattern)):
+                if path.suffix not in {".css", ".js", ".svg"} or not path.is_file():
+                    continue
+                name = owner + "/" + path.relative_to(root).as_posix()
+                paths.add(name)
+                digest.update(name.encode())
+                digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()[:16], paths
+
+
 def register_frontend_assets(app):
-    def frontend_asset(filename):
+    version, public_files = public_bundle() if production_mode() else (None, set())
+
+    @app.url_defaults
+    def version_public_assets(endpoint, values):
+        if endpoint == "frontend_asset" and values.get("filename") in public_files:
+            values.setdefault("asset_version", version)
+
+    def frontend_asset(filename, asset_version=None):
+        if asset_version is not None and filename not in public_files:
+            abort(404)
         owner, separator, asset = filename.partition("/")
         if not separator or owner not in FRONTEND_OWNERS:
             abort(404)
         response = send_from_directory(FRONTEND_ROOT / owner / "static", asset, max_age=0)
-        # Keep a cached copy, but validate its ETag on each use so deployments stay fresh.
-        response.headers["Cache-Control"] = "public, no-cache, max-age=0, must-revalidate"
+        # Old links and requests spanning a rolling deploy must revalidate.
+        if asset_version and asset_version == version and filename in public_files:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            response.headers.pop("Expires", None)
+        else:
+            response.headers["Cache-Control"] = "public, no-cache, max-age=0, must-revalidate"
         return response
 
     app.add_url_rule("/assets/<path:filename>", "frontend_asset", frontend_asset)
+    if version:
+        app.add_url_rule("/assets/v-<asset_version>/<path:filename>", "frontend_asset", frontend_asset)
 
     def discord_cover():
         return send_from_directory(

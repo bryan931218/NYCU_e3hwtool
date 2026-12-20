@@ -16,11 +16,14 @@ export function initializeMoreMenu(doc = document) {
 
 export function register(ctx) {
   ctx.setView = function setView(mode, options = {}) {
-    const nextMode = ["due", "course", "calendar"].includes(mode) ? mode : "due";
+    const nextMode = ["overview", "due", "course", "calendar"].includes(mode) ? mode : "due";
     const previousMode = ctx.currentViewMode;
+    if (previousMode === nextMode && !options.skipPersist) return;
     ctx.currentViewMode = nextMode;
-    if (ctx.deadlineFilter) ctx.deadlineFilter.hidden = nextMode === "calendar";
+    if (ctx.deadlineFilter) ctx.deadlineFilter.hidden = nextMode === "calendar" || nextMode === "overview";
+    if (document.body) document.body.dataset.workMode = nextMode;
     const views = {
+      overview: [document.getElementById("viewOverview"), document.getElementById("viewOverviewBtn")],
       due: [ctx.viewDue, ctx.viewDueBtn],
       course: [ctx.viewCourse, ctx.viewCourseBtn],
       calendar: [document.getElementById("viewCalendar"), document.getElementById("viewCalendarBtn")],
@@ -94,11 +97,19 @@ export function initialize(ctx) {
     }
     ctx.currentSemesterFilters = nextSemesters;
     ctx.USER_PREFERENCES.semester_filter = nextSemesters.slice();
+    if (ctx.linkedSemester) {
+      const url = new URL(location.href);
+      url.searchParams.delete("semester");
+      history.replaceState(history.state, "", url);
+      ctx.linkedSemester = false;
+    }
     ctx.syncSemesterSelectorSummary(semesterInput, { collapse: true });
     ctx.applyFilters();
     ctx.updateFilterSummary();
     ctx.persistPreferences({ semesterFilters: nextSemesters });
   });
+
+  document.getElementById("viewOverviewBtn")?.addEventListener("click", () => ctx.setView("overview"));
 
   if (ctx.viewCourseBtn) {
     ctx.viewCourseBtn.addEventListener("click", () => ctx.setView("course"));

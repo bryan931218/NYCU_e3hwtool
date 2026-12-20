@@ -73,7 +73,9 @@ def register_notification_routes(app, storage, current_user, login_required, ser
             plan_semester is None or re.fullmatch(r"(?:[0-9]{2,4}-(?:1|2|summer)|other)", plan_semester)
         ):
             plan_return_url = url_for("assignment_plan_page", uid=plan_uid, line=1, semester=plan_semester)
+        term = request.args.get("semester") or plan_semester or ""
         return render_template("assignments/settings/notifications.html", notification_config=status(username),
+                               workspace_semester=term if re.fullmatch(r"(?:[0-9]{2,3}-(?:1|2|summer)|other)", term) else None,
                                plan_return_url=plan_return_url)
 
     @app.route("/api/notifications/settings", methods=["GET", "POST"])

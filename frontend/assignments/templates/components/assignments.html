@@ -142,6 +142,7 @@
     data-due-ts="{{ item.due_ts if item.due_ts is not none else 9999999999 }}"
     data-overdue="{{ 1 if item.overdue else 0 }}"
     data-completed="{{ 1 if item.completed else 0 }}"
+    {% if due_view and not is_admin_view %}data-submitted-at="{{ item.submitted_at or '' }}" data-feedback="{{ (item.feedback_text or '')[:2500] }}" data-submission="{{ raw_status_text }}"{% endif %}
     data-graded="{{ 1 if is_graded else 0 }}"
     data-primary-status="{{ primary_status }}"
     data-ignored="{{ 1 if item_uid in ignored_assignment_uids else 0 }}"
@@ -160,7 +161,7 @@
     <td class="assignment-cell-main">
         <span class="assignment-field-label assignment-title-label">作業名稱</span>
         {% if due_view %}<span class="assignment-eyebrow">{{ course_title }}</span>{% endif %}
-        <div class="assignment-title-row"><span class="assignment-title">{{ item.title }}</span>{% if item.is_new %}<span class="assignment-new-badge">New</span>{% endif %}</div>
+        <div class="assignment-title-row"><button type="button" class="assignment-title" data-open-task aria-haspopup="dialog" title="查看作業詳情">{{ item.title }}</button>{% if item.is_new %}<span class="assignment-new-badge">New</span>{% endif %}</div>
         <div class="assignment-meta">{% if not due_view %}{{ render_remaining_text(item, server_now_ts) }}{% endif %}{{ render_grade_inline(item) }}</div>
     </td>
     <td>

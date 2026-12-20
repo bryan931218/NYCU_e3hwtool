@@ -3,7 +3,6 @@ export function register(ctx) {}
 export function initialize(ctx) {
   if (ctx.filterMenu) {
     document.addEventListener("click", (evt) => {
-      if (window.innerWidth <= 780) return;
       if (!ctx.filterMenu.open) return;
       if (ctx.filterMenu.contains(evt.target)) return;
       ctx.filterMenu.open = false;
@@ -75,6 +74,8 @@ export function initialize(ctx) {
     } catch (err) {}
     async function pollCacheSync() {
       if (document.hidden || polling || ctx.refreshInFlight) return;
+      const revision = ctx.preferenceRevision;
+      const saving = ctx.isSavingPreferences?.();
       polling = true;
       try {
         const options = {
@@ -114,12 +115,8 @@ export function initialize(ctx) {
         if (!Number.isNaN(nextTs) && nextTs > ctx.currentCacheTs) {
           ctx.currentCacheTs = nextTs;
           await ctx.fetchAndSwapContent();
-          if (payload.preferences) {
-            ctx.applyServerPreferenceState(payload.preferences);
-          }
-          return;
         }
-        if (payload.preferences) {
+        if (payload.preferences && !saving && revision === ctx.preferenceRevision) {
           ctx.applyServerPreferenceState(payload.preferences);
         }
       } catch (err) {

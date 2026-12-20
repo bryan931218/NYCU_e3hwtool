@@ -1,0 +1,48 @@
+{# These are ordinary links so keyboard navigation, history and new tabs still work. #}
+{% set term = workspace_semester|default('') or none %}
+{% set current = message_kind if course_page == 'messages' else course_page %}
+{% macro destination(key, label, url, icon, short='', term_link=false) -%}
+<a href="{{ url }}" title="{{ label }}{{ short }}" data-destination="{{ key }}"{% if current == key %} aria-current="page"{% endif %}
+   {% if term_link %}data-course-semester-link{% endif %}
+   {% if key == 'overview' %}id="courseOverviewLink"{% elif key == 'files' %}data-desk-files{% elif key == 'notifications' %}aria-label="通知設定"{% endif %}
+   {% if key in ('announcements', 'mail') %}data-message-kind="{{ key }}"{% endif %}
+   {% if key == 'announcements' and current == 'tasks' %}class="workspace-messages" data-unread-url="{{ url_for('course_messages_unread', preview=1) }}"{% endif %}>
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="{{ icon }}"/></svg>
+    <span>{{ label }}{% if short %}<span class="nav-extra">{{ short }}</span>{% endif %}</span>
+    {% if key in ('announcements', 'mail') %}<i data-unread-dot aria-hidden="true" hidden></i>{% endif %}
+</a>
+{%- endmacro %}
+<button type="button" class="rail-open" aria-label="開啟導覽列" aria-haspopup="dialog" aria-controls="navDrawer" aria-expanded="false">
+    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+</button>
+<dialog id="navDrawer" aria-label="導覽列"></dialog>
+<div class="workspace-rail">
+    <div class="rail-top">
+        <span>功能選單</span>
+        <button type="button" class="rail-toggle" aria-controls="workspaceNav" aria-expanded="true" aria-label="收合導覽列">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M9 4v16m7-11-3 3 3 3"/></svg>
+        </button>
+        <button type="button" class="rail-close" aria-label="關閉導覽列">×</button>
+    </div>
+    <nav id="workspaceNav" class="workspace-nav" data-semester="{{ term or '' }}"
+        {% if current not in ('tasks', 'announcements', 'mail') and show_course_center|default(true) %}data-badges="{{ url_for('course_messages_unread') }}"{% endif %} aria-label="主要導覽">
+    {{ destination('tasks', '作業追蹤', url_for('index', semester=term if current != 'tasks' else none), 'M8 5h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m0-2h8v4H8zM8 14l3 3 5-6', term_link=current != 'tasks') }}
+    {% if show_course_center|default(true) and config['E3_COURSE_OVERVIEW_ENABLED'] %}
+    {{ destination('overview', '課程', url_for('course_overviews', semester=term), 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14', '中心', true) }}
+    {% endif %}
+    {{ destination('files', '附件', url_for('course_files_page', semester=term), 'M3 8V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18', '收納', true) }}
+    <span class="rail-group">課程訊息</span>
+    {{ destination('announcements', '公告', url_for('course_messages_page', semester=term), 'M3 10v4a1 1 0 0 0 1 1h5l10 5V4L9 9H4a1 1 0 0 0-1 1M9 9v6m-4 0 2 6h3l-2-6m14-5v4', term_link=true) }}
+    {{ destination('mail', '信件', url_for('course_messages_page', semester=term, tab='mail'), 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M3 7l9 7 9-7', term_link=true) }}
+    {% if show_course_center|default(true) %}
+    {{ destination('notifications', '通知', settings_url or url_for('notification_settings_page', semester=term), 'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 2 4 0', '設定', true) }}
+    {% endif %}
+    </nav>
+    <svg class="rail-landscape" aria-hidden="true" viewBox="0 0 220 126" fill="none">
+        <circle cx="158" cy="41" r="21" fill="#ffbc69" opacity=".65"/>
+        <path d="M0 84 59 47 109 76 135 61 153 69 220 29v97H0" fill="currentColor" opacity=".10"/>
+        <path d="M0 52 28 63 51 75 77 69 140 93 181 71 220 48v78H0" fill="currentColor" opacity=".12"/>
+        <path d="M0 90Q40 81 88 93T220 82v44H0" fill="currentColor" opacity=".1"/>
+        <path d="M0 88h220m-160 12h36m27-5h39m-28 7h11m-34 12h47M31 27q5-2 10 3 2-6 8-7m7 16q5-2 9 2 2-5 7-6" stroke="currentColor" opacity=".45" stroke-linecap="round"/>
+    </svg>
+</div>

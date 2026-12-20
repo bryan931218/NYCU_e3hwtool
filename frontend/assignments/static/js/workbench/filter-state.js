@@ -156,7 +156,7 @@ export function initialize(ctx) {
 
   ctx.DEFAULT_STATUS_FILTERS = ["pending"];
 
-  ctx.currentViewMode = ["due", "course", "calendar"].includes(
+  ctx.currentViewMode = ["overview", "due", "course", "calendar"].includes(
     ctx.USER_PREFERENCES?.view_mode,
   ) ? ctx.USER_PREFERENCES.view_mode : "due";
 
@@ -167,6 +167,9 @@ export function initialize(ctx) {
   ctx.USER_PREFERENCES.status_filter = ctx.currentStatusFilters.slice();
 
   ctx.currentSemesterFilters = ctx.readCheckedSemesterFilters();
+  // A link from a course page selects an available term for this tab only.
+  const linked = new URLSearchParams(globalThis.location?.search).get("semester");
+  ctx.linkedSemester = !!linked && ctx.currentSemesterFilters.includes(linked);
 
   if (!ctx.currentSemesterFilters.length)
     ctx.currentSemesterFilters = ctx.normalizeSemesterFilters(

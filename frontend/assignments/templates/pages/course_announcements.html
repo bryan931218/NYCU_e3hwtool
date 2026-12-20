@@ -1,9 +1,9 @@
 {% extends 'assignments/pages/course_workspace.html' %}
 {% set course_page = 'messages' %}
-{% set course_page_title = '課程訊息' %}
+{% set course_page_title = '課程' ~ message_noun %}
 {% set workspace_semester = selected_semester %}
 {% set show_course_center = not user.is_guest %}
-{% block document_title %}{{ course_page_title }} · {{ message_noun }}{% endblock %}
+{% block document_title %}{{ course_page_title }}{% endblock %}
 {% block title_count %}<span class="course-workspace-count" id="newsCount" aria-label="{{ message_noun }}數量">0</span>{% endblock %}
 {% block page_assets %}
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-announcements.css') }}">
@@ -14,11 +14,7 @@
 {% endblock %}
 {% block page_content %}
     <div class="course-page-tools">
-        <nav class="news-kinds" aria-label="課程訊息分類">
-            <a href="{{ url_for('course_messages_page', semester=selected_semester) }}" data-course-semester-link data-message-kind="announcements"{% if message_kind == 'announcements' %} aria-current="page"{% endif %}>公告<span class="message-indicator" aria-hidden="true"><span class="message-unread-dot" data-unread-dot hidden></span></span></a>
-            <a href="{{ url_for('course_messages_page', tab='mail', semester=selected_semester) }}" data-course-semester-link data-message-kind="mail"{% if message_kind == 'mail' %} aria-current="page"{% endif %}>信件<span class="message-indicator" aria-hidden="true"><span class="message-unread-dot" data-unread-dot hidden></span></span></a>
-        </nav>
-        <div class="course-page-actions"><a class="icon-button" href="{{ url_for('notification_settings_page') }}" title="通知設定" aria-label="通知設定"><span class="news-icon news-settings" aria-hidden="true"></span></a><button class="btn" type="button" id="newsRefresh"><span class="news-icon news-refresh-icon" aria-hidden="true"></span>更新{{ message_noun }}</button></div>
+        <div class="course-page-actions"><button class="btn" type="button" id="newsRefresh"><span class="news-icon news-refresh-icon" aria-hidden="true"></span>更新{{ message_noun }}</button></div>
         <p class="course-page-updated news-sync-time" id="newsUpdated"></p>
     </div>
     <section class="news-toolbar" aria-label="{{ message_noun }}篩選">

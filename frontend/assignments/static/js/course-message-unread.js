@@ -21,7 +21,7 @@ export function createUnreadUpdater(endpoint, getSemester, render, request = fet
     const pending = controller;
     const timeout = setTimeout(() => pending.abort(), 8000);
     try {
-      const response = await request(`${endpoint}?semester=${encodeURIComponent(semester)}`, {
+      const response = await request(`${endpoint}${endpoint.includes("?") ? "&" : "?"}semester=${encodeURIComponent(semester)}`, {
         credentials: 'same-origin', cache: 'no-store', signal: pending.signal,
       });
       if (!response.ok || response.redirected) return;

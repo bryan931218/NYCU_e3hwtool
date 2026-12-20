@@ -1,0 +1,180 @@
+/* The assignment desk shares the site's light/dark tokens with course pages. */
+.desk { --soft:color-mix(in srgb,var(--primary) 11%,var(--card)); --hair:color-mix(in srgb,var(--border) 70%,transparent); }
+.desk .app-header { display:flex; flex-wrap:wrap; padding:18px 0; gap:12px 30px; margin-bottom:18px; }
+.desk .app-brand h1, .desk-logo, .desk-modes .seg-btn { display:flex; align-items:center; }
+.desk .app-brand h1 { font-size:19px; gap:11px; letter-spacing:.015em; }
+.desk-logo { background:var(--primary); color:var(--card); letter-spacing:-.04em; justify-content:center; width:36px; height:36px; border-radius:11px 11px 11px 3px; }
+.desk .header-actions { margin-left:auto; }
+.desk .header-actions .icon-button { color:var(--muted); border:0; box-shadow:none; background:transparent; }
+.desk .workspace-actions { gap:12px; margin-bottom:19px; }
+.desk .desk-modes { order:-1; background:var(--card-2); border:1px solid var(--hair); gap:2px; border-radius:11px; }
+.desk .desk-modes .seg-btn { justify-content:center; gap:6px; font-weight:650; color:var(--muted); border-radius:8px; min-width:0; font-size:14px; padding:0 15px; }
+.desk .desk-modes .seg-btn.active { background:var(--card); color:var(--primary); box-shadow:0 2px 5px #0001; }
+.desk .workspace-commands .btn,.desk .more-trigger,.desk .semester-selector,.desk .semester-selector-summary { border-radius:10px; box-shadow:none; }
+.desk .workspace-commands .workspace-add { background:var(--primary); color:var(--card); border-color:transparent; }
+.desk .semester-selector-summary { background:none; }
+.desk .semester-selector { overflow:visible; }
+.desk .site-stats { justify-content:center; gap:6px; }
+.desk .site-stat { font-size:11px; }
+.desk .site-stat-updated { margin-left:10px; }
+.desk[data-work-mode="overview"] :is(.toolbar-compact,#courseInsightHome,#workspaceEmpty,#deadlineFilterEmpty) { display:none; }
+.desk .toolbar-compact { grid-template-columns:minmax(0,1fr) auto auto; }
+.desk .filter-panel { left:auto; right:0; }
+.desk .toolbar-compact .workspace-summary { min-height:30px; }
+.overview [hidden] { display:none !important; }
+.overview { font-size:14px; line-height:1.55; font-variant-numeric:tabular-nums; }
+.overview :is(button,a,input,textarea) { color:inherit; font:inherit; }
+.overview button, .overview a { cursor:pointer; text-decoration:none; border:none; background:none; padding:0; }
+.overview button:disabled { opacity:.5; cursor:default; }
+.overview :is(button,a):focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+.overview :is(button,a):hover:not(:disabled), .desk .header-actions .icon-button:hover, .desk .desk-modes button:hover { color:var(--primary); background:var(--soft); }
+.overview :is(input,textarea) { background:var(--bg); border:1px solid var(--border); min-width:0; outline-offset:2px; outline-color:var(--primary); padding:9px 11px; border-radius:9px; }
+.desk-grid { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(320px,1fr); align-items:start; gap:20px; margin-top:20px; }
+.desk-side { display:grid; position:relative; gap:18px; min-width:0; }
+.desk-panel { min-width:0; background:var(--card); border:1px solid var(--hair); border-radius:18px; padding:22px 24px; box-shadow:0 4px 14px #18272405; }
+.desk-heading,.desk-heading h2,.agenda-tools,.agenda-tools label,.desk-tabs,.detail-actions,.agenda-row,.agenda-open,#detailLinks,#deskShortcuts { display:flex; align-items:center; }
+.desk-heading { justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.desk-heading h2 { font-size:18px; line-height:1.4; font-weight:750; gap:9px; margin:0; }
+.desk-heading svg { color:var(--primary); }
+.desk-heading > span,.overview small,.overview p { color:var(--muted); font-size:13px; }
+.desk-tabs { gap:4px; }
+.desk-tabs button,.overview #deskReset,.overview #deskMore { font-size:13px; color:var(--muted); border-radius:9px; font-weight:600; padding:7px 11px; white-space:nowrap; }
+.desk-tabs button[aria-pressed="true"],.overview #deskReset { color:var(--primary); background:var(--soft); }
+.desk-tabs button span { font-size:12px; padding-left:3px; }
+.agenda-week { display:grid; grid-template-columns:26px minmax(0,1fr) 26px; align-items:center; margin:20px -10px 13px; gap:5px; }
+.agenda-week > button { font:24px/42px system-ui; color:var(--muted); border-radius:8px; }
+#deskWeek { display:grid; grid-template-columns:repeat(7,1fr); gap:7px; }
+#deskWeek button { display:grid; place-items:center; border:1px solid transparent; border-radius:12px; padding:9px 0; background:var(--bg); gap:3px; }
+#deskWeek button[aria-current] { color:var(--primary); background:var(--soft); }
+#deskWeek button:is([aria-pressed="true"],:hover) { border-color:var(--primary); background:var(--soft); }
+#deskWeek button strong { font-size:17px; }
+#deskWeek small { font-size:12px; }
+#deskWeek span { display:flex; align-items:center; height:8px; gap:3px; font-size:12px; }
+#deskWeek i,#deskCourses > ::before { width:6px; height:6px; border-radius:50%; }
+.agenda-tools { gap:8px; margin-bottom:8px; }
+.agenda-tools label { flex:1; min-width:0; gap:8px; color:var(--muted); padding:0 10px; background:var(--bg); border-radius:10px; }
+.agenda-tools input { flex:1; background:none; padding:10px 0; font-size:13px; border:0; outline:none; }
+.agenda-tools label:focus-within { outline:2px solid var(--primary); }
+.agenda-tools kbd { font:12px system-ui; border:1px solid var(--border); border-radius:5px; padding:0 6px; }
+.agenda-row { border-bottom:1px solid var(--hair); gap:6px; padding:7px 0; }
+.agenda-row:last-child { border-bottom:none; }
+.agenda-open { flex:1; min-width:0; text-align:left; justify-content:space-between; gap:10px; }
+.agenda-row .agenda-open { padding:10px 9px; margin-left:-9px; border-radius:10px; }
+.agenda-name { display:grid; gap:3px; min-width:0; border-left:4px solid var(--accent); padding-left:13px; }
+.agenda-name strong { font-size:16px; font-weight:650; overflow-wrap:anywhere; line-height:1.45; }
+.agenda-name small { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.agenda-meta { display:grid; gap:3px; text-align:right; white-space:nowrap; }
+.agenda-meta strong { font-weight:650; }
+.overview .soon { color:var(--warn-fg); }
+.agenda-row > a,.agenda-row > .agenda-detail { display:grid; place-items:center; height:36px; width:36px; font-size:19px; border-radius:10px; background:var(--card-2); }
+.agenda-row > .agenda-alarm { background:var(--ok-bg); color:var(--ok-fg); }
+.agenda-alarm::before { content:""; width:17px; height:17px; background:currentColor; mask:url('/assets/shared/icons/bell.svg') center / contain no-repeat; }
+.overview #deskMore { width:100%; margin-top:10px; }
+#deskItems > p { padding:24px 0; text-align:center; }
+#deskQuizStatus { color:var(--warn-fg); font-size:13px; margin:12px 0; overflow-wrap:anywhere; }
+#deskQuizStatus button { text-decoration:underline; }
+.desk-mobile-nav { display:none; }
+.detail-actions,#detailLinks,#deskShortcuts { margin-top:14px; gap:7px; flex-wrap:wrap; }
+.detail-actions button,#detailLinks a,#deskShortcuts a { min-height:38px; padding:8px 11px; border:1px solid var(--border); border-radius:10px; font-weight:650; font-size:13px; }
+#detailLinks a:first-child { background:var(--primary); color:var(--card); border-color:transparent; }
+.desk .assignment-title[data-open-task] { color:inherit; border:none; padding:0; text-align:left; background:none; cursor:pointer; font-family:inherit; }
+.desk .assignment-title[data-open-task]:hover { color:var(--primary); text-decoration:underline; }
+#deskInbox { scroll-margin-top:70px; }
+#deskInbox .desk-heading > a { color:var(--primary); font-size:13px; }
+#deskRecent { margin-top:12px; }
+#deskRecent a { display:grid; gap:4px; padding:12px 3px; border-bottom:1px solid var(--hair); }
+#deskRecent a:last-child { border:none; padding-bottom:4px; }
+#deskRecent strong { font-weight:600; overflow-wrap:anywhere; }
+#deskRecent a[data-unread] strong::before { content:""; display:inline-block; background:var(--primary); width:6px; height:6px; border-radius:50%; margin:0 7px 2px 0; }
+#deskRecent small { display:flex; gap:8px; justify-content:space-between; }
+#deskRecent small span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+#deskRecent time { flex:none; }
+#deskCourses > ::before { content:""; background:var(--accent); flex-shrink:0; width:9px; height:9px; }
+#deskCourses { display:grid; margin-top:12px; max-height:282px; overflow-y:auto; }
+#deskCourses > * { display:flex; align-items:center; gap:11px; padding:11px 4px; text-align:left; overflow-wrap:anywhere; border-bottom:1px solid var(--hair); }
+#deskCourses > :last-child { border-bottom:none; }
+#deskCourses > ::after { content:"›"; margin-left:auto; color:var(--muted); }
+.overview dialog { background:var(--card); color:var(--fg); border-radius:20px; border:1px solid var(--border); padding:24px; width:min(540px,calc(100% - 26px)); max-height:88dvh; box-shadow:var(--shadow); overflow-wrap:anywhere; }
+.overview dialog::backdrop { background:#081a24a6; backdrop-filter:blur(5px); }
+.overview dialog .desk-heading { flex-wrap:nowrap; }
+.overview dialog .desk-heading button { font-size:24px; min-width:36px; border-radius:50%; }
+.overview dialog h2 { margin:8px 0; font-size:21px; }
+.overview dialog p { white-space:pre-line; font-size:14px; margin:6px 0; }
+.overview dialog small { display:block; }
+#detailLive,#courseDeskData { margin-top:18px; padding-top:16px; border-top:1px solid var(--border); }
+#detailLive :is(button,a), #courseDeskData :is(button,a,b),#detailLive strong { color:var(--primary); }
+#detailLive a { margin:5px 0; display:block; }
+#detailLive summary { cursor:pointer; margin:8px 0; }
+#deskCourse .desk-tabs { margin-top:18px; flex-wrap:wrap; }
+#courseDeskData { padding-top:0; }
+#courseDeskData > div { padding:14px 0; border-bottom:1px solid var(--border); display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px; }
+#courseDeskData :is(p,small) { grid-column:1/-1; }
+#courseDeskData .course-total { color:var(--primary); }
+@media (max-width:1050px) {
+  .desk .app-header { gap:8px 14px; }
+  .desk .app-brand h1 { font-size:17px; }
+  .desk-panel { padding:18px; }
+  .desk-grid { gap:14px; }
+  .desk .toolbar-compact .workspace-summary { display:none; }
+  .agenda-name strong { font-size:15px; }
+  .agenda-meta strong { font-size:13px; }
+  .desk .desk-modes .seg-btn { padding:0 10px; }
+}
+@media (max-width:880px) {
+  .desk .app-header { padding:13px 0; margin-bottom:12px; }
+  .desk-grid { grid-template-columns:minmax(0,1fr); }
+  .desk-side { display:contents; }
+  .desk .workspace-refresh { width:38px; padding:0; font-size:0; gap:0; }
+  .desk .workspace-actions { gap:8px; }
+  .desk .workspace-commands { gap:5px; }
+  .desk-mobile-nav { display:flex; position:sticky; top:0; z-index:9; padding:6px 0; background:var(--bg); justify-content:space-evenly; }
+  .desk-mobile-nav :is(button,a) { padding:8px; color:var(--primary); font-size:13px; font-weight:600; border-radius:8px; }
+  .desk-grid { gap:14px; margin-top:0; }
+  #deskResources,#agendaHeading { scroll-margin-top:70px; }
+  .agenda { max-height:none; }
+}
+@media (max-width:680px) {
+  .desk .container { padding-inline:12px; }
+  .desk .app-header { gap:6px; padding-bottom:7px; }
+  .desk .header-actions { gap:3px; }
+  .desk .header-actions .icon-button { width:32px; height:34px; }
+  .desk .header-actions .btn:not(.accent) { min-height:32px; padding:4px 8px; font-size:12px; }
+  .desk .app-brand h1 { font-size:16px; gap:6px; }
+  .desk-logo { width:31px; height:31px; font-size:16px; }
+  .desk .user-meta { display:none; }
+  .desk .workspace-actions { display:flex; gap:10px 4px; margin-bottom:12px; }
+  .desk .desk-modes { display:flex; width:100%; height:42px; }
+  .desk .desk-modes .seg-btn { flex:auto; padding:0 5px; font-size:13px; }
+  .desk .semester-selector-summary { padding:6px 8px; gap:4px; }
+  .desk .workspace-commands { margin-left:auto; width:auto; }
+  .desk .workspace-add { padding:7px 9px; font-size:12px; }
+  .desk .more-trigger,.desk .workspace-refresh { width:36px; height:38px; min-height:38px; }
+  .desk .toolbar-compact { grid-template-columns:minmax(0,1fr); }
+  .desk .toolbar-counts { grid-row:auto; flex-wrap:wrap; }
+  .desk-panel { padding:16px 13px; border-radius:15px; }
+  .desk-heading h2 { font-size:16px; }
+  .agenda .desk-heading { gap:10px; }
+  .agenda .desk-tabs { gap:1px; }
+  .desk-tabs button { padding:6px 7px; font-size:12px; }
+  .agenda-week { margin:13px -10px 12px; gap:2px; grid-template-columns:22px minmax(0,1fr) 22px; }
+  #deskWeek { gap:3px; }
+  #deskWeek button { border-radius:9px; padding:6px 0; }
+  #deskWeek button strong { font-size:13px; }
+  #deskWeek small { font-size:11px; }
+  #deskWeek span { gap:1px; }
+  .agenda-tools kbd { display:none; }
+  .agenda-tools input { font-size:16px; padding-block:7px; }
+  .agenda-row { gap:5px; }
+  .agenda-row .agenda-open { flex-direction:column; align-items:start; gap:4px; margin:0; padding:6px 0; border-radius:0; }
+  .agenda-name { border-width:3px; padding-left:9px; max-width:100%; }
+  .agenda-meta { display:flex; flex-wrap:wrap; padding-left:12px; gap:3px 8px; text-align:left; }
+  .agenda-meta strong,.agenda-meta small,.agenda-name small { font-size:12px; }
+  .overview dialog { padding:18px 14px; }
+  .overview dialog h2 { font-size:18px; }
+  #detailLinks a,#deskShortcuts a,.overview dialog .detail-actions button { font-size:13px; padding:9px; }
+}
+@media (max-width:380px) {
+  .desk .semester-selected-count { display:none; }
+  .desk .desk-modes .seg-btn { gap:3px; }
+  .desk .app-brand h1 { font-size:14px; }
+}

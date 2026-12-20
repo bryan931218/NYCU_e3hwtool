@@ -12,13 +12,15 @@
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/notifications.css') }}">
 <script nonce="{{ csp_nonce() }}" type="application/json" id="notification-config">{{ notification_config|tojson }}</script>
 <script nonce="{{ csp_nonce() }}" type="module" src="{{ url_for('frontend_asset', filename='assignments/js/notifications.js') }}"></script>
+{% include 'assignments/components/nav-assets.html' %}
 </head>
 <body class="notification-page">
-<main class="notification-shell">
-    <header class="notification-header">
-        <a class="back-link" href="{{ url_for('index') }}"><span aria-hidden="true">←</span> 作業追蹤</a>
+<header class="workspace-bar">
+    <a class="nav-brand" href="{{ url_for('index', semester=workspace_semester or none) }}"><span class="desk-logo">E3</span>作業追蹤系統</a>
+    {% with course_page='notifications' %}{% include 'assignments/components/workspace-nav.html' %}{% endwith %}
         <button type="button" class="text-button" id="notificationTheme" aria-label="切換主題" title="切換主題"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.9 13a9 9 0 1 1-9.9-9.9A7 7 0 0 0 20.9 13Z"/></svg></button>
-    </header>
+</header>
+<main class="notification-shell">
     <h1>通知設定</h1>
     <form id="notificationForm">
         <section aria-labelledby="triggerHeading">

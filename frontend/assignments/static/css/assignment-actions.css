@@ -27,6 +27,10 @@
 .plan-preset-options { display: flex; gap: 7px; flex-wrap: wrap; }
 .e3-page .plan-preset { min-width: 54px; background: var(--card-2); white-space: nowrap; }
 .e3-page .plan-preset[aria-pressed="true"] { color: var(--ok-fg); border-color: var(--ok-fg); background: var(--ok-bg); }
+.plan-custom-offset { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+.plan-custom-offset label { margin: 0; color: var(--muted); font-size: 13px; }
+.e3-page .plan-custom-offset #planCustomDays { flex: 0 1 78px; min-height: 36px; padding: 5px 9px; background: var(--bg); font-size: 16px; }
+.e3-page .plan-custom-offset #planCustomDays[aria-invalid="true"] { border-color: var(--err-fg); }
 .plan-calendar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .plan-calendar label { margin: 0; font-size: 13px; }
 .plan-calendar a { font-size: 13px; }

@@ -46,8 +46,8 @@ class FrontendComponentTests(unittest.TestCase):
     def test_more_operations_groups_download_calendar_and_extension_with_explicit_disconnect(self):
         page, _uid = self.render(google_ready=True, google_linked=True, excel_data='cHJldmlldw==', admin=True)
         panel = page.select_one('#moreOperationsPanel')
-        self.assertEqual([h.get_text() for h in panel.select('h3')], ['課程資料', '作業資料', 'Google 日曆', '瀏覽器套件'])
-        self.assertIsNotNone(panel.select_one('a.workspace-files[href="/course_files_page"]'))
+        self.assertEqual([h.get_text() for h in panel.select('h3')], ['作業資料', 'Google 日曆', '瀏覽器套件'])
+        self.assertIsNotNone(page.select_one('.workspace-nav a[data-desk-files][href="/course_files_page"]'))
         self.assertIsNone(panel.select_one('.btn'))
         self.assertEqual(panel.select_one('[data-log-action="download_excel"]')['download'], '待繳作業.xlsx')
         self.assertEqual(panel.select_one('#googleSyncBtn').get_text(strip=True), '同步作業到日曆')
@@ -162,14 +162,14 @@ class FrontendComponentTests(unittest.TestCase):
                     self.assertIn(category, pill['class'])
                     self.assertNotIn('--submission-hue', pill['style'])
 
-    def test_site_name_and_statistics_are_in_header(self):
+    def test_site_name_in_header_and_statistics_in_footer(self):
         document, _uid = self.render()
         self.assertEqual(document.title.get_text(), 'E3作業追蹤系統')
         self.assertEqual(document.select_one('meta[property="og:title"]')['content'], 'E3作業追蹤系統')
         self.assertEqual(document.select_one('.app-header h1').get_text(), 'E3作業追蹤系統')
-        self.assertEqual(document.select_one('.app-header #siteOnlineCount').get_text(), '3')
-        self.assertEqual(document.select_one('.app-header #siteTotalCount').get_text(), '3286')
-        self.assertEqual(document.select_one('.app-header #siteLastUpdated').get_text(), '2026-09-26 13:31')
+        self.assertEqual(document.select_one('.site-footer #siteOnlineCount').get_text(), '3')
+        self.assertEqual(document.select_one('.site-footer #siteTotalCount').get_text(), '3286')
+        self.assertEqual(document.select_one('.site-footer #siteLastUpdated').get_text(), '2026-09-26 13:31')
         self.assertIsNone(document.select_one('.site-footer .site-metrics'))
 
     def test_avatar_uses_surname_with_safe_guest_and_missing_profile_fallbacks(self):

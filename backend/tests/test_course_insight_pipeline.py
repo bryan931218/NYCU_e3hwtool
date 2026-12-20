@@ -129,8 +129,8 @@ class CourseInsightPipelineTests(unittest.TestCase):
     def test_course_pages_share_header_and_keep_the_selected_semester(self):
         for path, title in (
             ('/courses/overview', '課程中心'),
-            ('/courses/messages', '課程訊息'),
-            ('/courses/messages?tab=mail', '課程訊息'),
+            ('/courses/messages', '課程公告'),
+            ('/courses/messages?tab=mail', '課程信件'),
             ('/courses/files', '附件收納'),
         ):
             with self.subTest(path=path):
@@ -139,15 +139,16 @@ class CourseInsightPipelineTests(unittest.TestCase):
                 page = BeautifulSoup(response.data, 'html.parser')
                 header = page.select_one('.course-workspace-header')
                 self.assertIn(title, header.h1.get_text())
-                self.assertEqual(header.select_one('.course-workspace-back')['href'], '/')
-                self.assertIsNotNone(header.select_one('[data-course-theme]'))
-                links = header.select('.course-workspace-nav a')
-                self.assertEqual([link.get_text(strip=True) for link in links], ['課程中心', '課程訊息', '附件收納'])
-                self.assertEqual([link.get_text(strip=True) for link in links if link.get('aria-current') == 'page'], [title])
+                self.assertIsNotNone(page.select_one('[data-course-theme]'))
+                links = page.select('.workspace-nav a')
+                self.assertEqual(links[0]['href'], f'/?semester={TERM}')
+                self.assertEqual(page.select_one('.nav-brand')['href'], links[0]['href'])
+                self.assertEqual([link.get_text(strip=True) for link in links],
+                                 ['作業追蹤', '課程中心', '附件收納', '公告', '信件', '通知設定'])
+                expected = title[2:] if title in ('課程公告', '課程信件') else title
+                self.assertEqual([link.get_text(strip=True) for link in links if link.get('aria-current') == 'page'], [expected])
                 self.assertTrue(all(f'semester={TERM}' in link['href'] for link in links))
-                if title == '課程訊息':
-                    self.assertEqual(page.select_one('.news-kinds [aria-current="page"]').get_text(strip=True),
-                                     '信件' if '?tab=mail' in path else '公告')
+                self.assertIn('tab=mail', links[4]['href'])
 
     def test_disabled_overview_stops_old_page_requests_and_background_scans(self):
         with patch.dict(os.environ, {'E3_COURSE_OVERVIEW_ENABLED': '0', 'E3_COURSE_AI_WORKER': '1'}), \

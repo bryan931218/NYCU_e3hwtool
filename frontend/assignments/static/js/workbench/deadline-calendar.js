@@ -41,11 +41,11 @@ export function taipeiDeadline(ts) {
   return { day, time, iso: `${day}T${time}:${parts.second}+08:00` };
 }
 
-export function calendarAssignments(rows) {
+export function calendarAssignments(rows, { includeHidden = false } = {}) {
   const seen = new Set();
   return Array.from(rows).filter((row) => {
     const uid = row.dataset.uid;
-    if (!uid || seen.has(uid) || row.classList.contains("hidden")) return false;
+    if (!uid || seen.has(uid) || (!includeHidden && row.classList.contains("hidden"))) return false;
     seen.add(uid);
     return true;
   }).map((row) => {
@@ -63,6 +63,23 @@ export function calendarAssignments(rows) {
       row,
     };
   }).sort((a, b) => a.dueTs - b.dueTs || titleCollator.compare(a.title, b.title));
+}
+
+export function courseName(title) {
+  return title.replace(/^(?:【\d{2,3}[上下暑](?:學期)?】|\d{3}[12Xx][.\s])\s*/, "")
+    .replace(/^\d{6}[.\s]*/, "").trim() || title;
+}
+
+export function quizDeadlines(quizzes, now = Date.now() / 1000) {
+  const items = [];
+  for (const quiz of quizzes) {
+    const deadline = taipeiDeadline(quiz.timeclose);
+    if (!deadline || quiz.timeclose <= now) continue;
+    items.push({ uid: "quiz:" + quiz.id, status: "quiz", schedule: "測驗關閉",
+      title: quiz.title, course: quiz.course, courseKey: "e3:" + quiz.course_id,
+      deadline, dueTs: quiz.timeclose, url: quiz.url, quiz });
+  }
+  return items;
 }
 
 export function withCourseSchedule(items, events, courseFilter) {
@@ -194,7 +211,7 @@ export function register(ctx) {
       cell.classList.toggle("calendar-selected-day", !ctx.calendarShowUndated && day === ctx.calendarSelectedDay);
       const number = cell.querySelector(".fc-daygrid-day-number");
       number?.setAttribute("aria-pressed", String(!ctx.calendarShowUndated && day === ctx.calendarSelectedDay));
-      number?.setAttribute("aria-label", `${day}，${count} 件作業`);
+      number?.setAttribute("aria-label", `${day}，${count} 筆到期項目`);
       cell.querySelector(".calendar-mobile-load")?.remove();
       if (count) {
         const marker = element("span", "calendar-mobile-load", String(count));
@@ -233,7 +250,10 @@ export function register(ctx) {
     document.getElementById("calendarDayLabel").textContent = undated ? "無截止日期" : new Intl.DateTimeFormat("zh-TW", { timeZone: TAIPEI, month: "long", day: "numeric" }).format(date);
     document.getElementById("calendarDayWeekday").textContent = undated ? "作業清單" : new Intl.DateTimeFormat("zh-TW", { timeZone: TAIPEI, weekday: "long" }).format(date);
     const exams = items.filter(item => item.status === "exam").length;
-    document.getElementById("calendarDaySummary").textContent = `${items.length - exams} 件作業${exams ? ` · ${exams} 場考試` : ""}`;
+    const quizzes = items.filter(item => item.status === "quiz").length;
+    document.getElementById("calendarDaySummary").textContent = [
+      `${items.length - exams - quizzes} 件作業`, exams && `${exams} 場考試`, quizzes && `${quizzes} 場測驗`,
+    ].filter(Boolean).join(" · ");
     document.getElementById("calendarUndated")?.setAttribute("aria-pressed", String(undated));
     const addButton = document.getElementById("calendarAddTask");
     if (addButton) addButton.hidden = undated;
@@ -251,7 +271,7 @@ export function register(ctx) {
       article.style.setProperty("--course-accent", ctx.courseAccent(item.courseKey));
       article.classList.toggle("calendar-task-selected", ctx.calendarSelectedUid === item.uid);
       const top = element("div", "calendar-task-top");
-      const course = element("span", "calendar-task-course", item.course);
+      const course = element("span", "calendar-task-course", courseName(item.course));
       course.title = item.course;
       top.append(course, element("span", `calendar-task-status calendar-status-${item.status}`, item.schedule || ctx.STATUS_FILTER_LABELS[item.status] || "待處理"));
       const title = element("h4", "calendar-task-title", item.title);
@@ -264,7 +284,7 @@ export function register(ctx) {
         reminder.href = item.lineReminderUrl;
         actions.append(reminder);
       }
-      if (!ctx.IS_READONLY_VIEW && item.status !== "exam") {
+      if (!ctx.IS_READONLY_VIEW && item.row) {
         actions.append(action("pencil", "修改繳交期限", "data-edit-due", item.uid));
         if (item.uid.startsWith("custom|")) {
           actions.append(action("trash-2", "刪除代辦", "data-delete-custom", item.uid));
@@ -281,7 +301,7 @@ export function register(ctx) {
         link.href = url;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
-        link.setAttribute("data-e3-assignment", "");
+        if (item.row) link.setAttribute("data-e3-assignment", "");
         link.append(icon("arrow-up-right"));
         actions.append(link);
       }
@@ -320,7 +340,7 @@ export function register(ctx) {
       const label = element("span", "calendar-legend-course");
       label.style.setProperty("--course-accent", ctx.courseAccent(key));
       label.title = `${course.title}｜${course.count} 件到期`;
-      label.append(element("span", "calendar-course-dot"), element("span", "calendar-legend-title", course.title));
+      label.append(element("span", "calendar-course-dot"), element("span", "calendar-legend-title", courseName(course.title)));
       return label;
     }));
     legend.hidden = courses.size === 0;
@@ -362,10 +382,19 @@ export function register(ctx) {
     }
     ctx.deadlineAssignments = calendarAssignments(document.querySelectorAll("#flatTable tbody tr[data-uid]"));
     const schedule = document.getElementById("courseInsightHome");
-    if (schedule?.dataset.events) {
+    if (schedule?.dataset.events && schedule.dataset.semester === ctx.currentSemesterFilters?.[0]) {
       ctx.deadlineAssignments = withCourseSchedule(ctx.deadlineAssignments,
         JSON.parse(schedule.dataset.events), document.getElementById("courseFilter")?.value || "");
     }
+    const quizzes = ctx.currentStatusFilters?.includes("pending") ? quizDeadlines(ctx.getDeskQuizzes?.() || []) : [];
+    const matches = item => (!ctx.currentCourseFilter || ctx.currentCourseFilter === item.course)
+      && (!ctx.currentAssignmentQuery || (item.title + " " + item.course).toLocaleLowerCase("zh-Hant").includes(ctx.currentAssignmentQuery));
+    ctx.deadlineAssignments = ctx.deadlineAssignments.filter(item => item.row || matches(item));
+    if (quizzes.length) {
+      ctx.deadlineAssignments.push(...quizzes.filter(matches));
+      ctx.deadlineAssignments.sort((a, b) => a.dueTs - b.dueTs);
+    }
+    if (ctx.totalCountEl) ctx.totalCountEl.textContent = ctx.deadlineAssignments.length;
     const signature = JSON.stringify(ctx.deadlineAssignments.map(({row, ...item}) => item));
     if (ctx.deadlineCalendar && signature === ctx.calendarDataSignature) {
       ctx.renderCalendarAgenda();
@@ -384,6 +413,7 @@ export function register(ctx) {
         firstDay: 1,
         headerToolbar: false,
         height: ctx.calendarHeight(),
+        handleWindowResize: false,
         fixedWeekCount: false,
         expandRows: true,
         // Prepare the visible preview directly, avoiding layout of hidden events.
@@ -500,7 +530,19 @@ export function initialize(ctx) {
     ctx.openModalRoot(ctx.customAssignmentModal);
     ctx.customTitleInput?.focus();
   });
-  window.addEventListener("resize", () => {
-    ctx.resizeDeadlineCalendar();
-  });
+  // Collapsing the side navigation changes the available width without a window resize.
+  const calendarBox = document.getElementById("assignmentCalendar");
+  if (calendarBox && typeof ResizeObserver !== "undefined") {
+    let lastWidth, resizeTimer;
+    new ResizeObserver(([entry]) => {
+      const width = Math.round(entry.contentRect.width);
+      if (width === lastWidth) return;
+      lastWidth = width;
+      clearTimeout(resizeTimer);
+      // Resizing FullCalendar on every animation frame rebuilds the month repeatedly.
+      if (width) resizeTimer = setTimeout(ctx.resizeDeadlineCalendar, 70);
+    }).observe(calendarBox);
+  } else {
+    window.addEventListener("resize", ctx.resizeDeadlineCalendar);
+  }
 }

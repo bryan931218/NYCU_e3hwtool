@@ -1,0 +1,89 @@
+<section id="viewOverview" class="overview{% if initial_view != 'overview' %} hidden{% endif %}" aria-label="作業總覽"
+    {% if user and not guest_mode and not is_admin_view %}data-student-api="{{ url_for('student_desk') }}" data-mobile-api="{{ 1 if user.moodle_token else 0 }}"{% endif %}>
+    <div class="desk-banner">
+        {% include 'assignments/components/campus.html' %}
+        <div class="banner-copy">
+            <time id="deskDate"></time>
+            <h2 id="deskHeadline">作業總覽</h2>
+            <div id="deskSummary"></div>
+        </div>
+    </div>
+    <nav class="desk-mobile-nav" aria-label="總覽捷徑">
+        <a href="#agendaHeading">作業與考試</a>
+        {% if not is_admin_view and not guest_mode %}<a href="#deskInbox">公告與信件</a>{% endif %}
+        <a href="#deskResources" id="courseJump" hidden>成績與教材</a>
+    </nav>
+    <div class="desk-grid">
+        <section class="desk-panel agenda" aria-labelledby="agendaHeading">
+            <div class="desk-heading">
+                <h2 id="agendaHeading">作業與考試</h2>
+                <div class="desk-tabs" role="group" aria-label="事項狀態">
+                    <button type="button" data-agenda="next" aria-pressed="true">近期 <span></span></button>
+                    <button type="button" data-agenda="late" aria-pressed="false">逾期 <span></span></button>
+                    <button type="button" data-agenda="done" aria-pressed="false">已完成 <span></span></button>
+                </div>
+            </div>
+            <div class="agenda-week">
+                <button type="button" data-week="-7" aria-label="前七天">‹</button>
+                <div id="deskWeek" role="group" aria-label="依日期查看"></div>
+                <button type="button" data-week="7" aria-label="後七天">›</button>
+            </div>
+            <div class="agenda-tools">
+                <button type="button" id="deskReset" hidden>回到全部 ×</button>
+                <label><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></svg>
+                    <input type="search" id="deskSearch" placeholder="搜尋課程或作業" aria-label="搜尋總覽" autocomplete="off" data-1p-ignore data-lpignore="true">
+                    <kbd>/</kbd>
+                </label>
+            </div>
+            <div id="deskQuizStatus" hidden></div>
+            <div id="deskItems"></div>
+            <button type="button" id="deskMore" hidden>顯示更多</button>
+        </section>
+        <aside class="desk-side">
+            <section class="desk-panel resources" id="deskResources" hidden>
+                <div class="desk-heading"><h2>{{ '成績、測驗與教材' if user.moodle_token and not is_admin_view else '課程捷徑' }}</h2><span id="deskCourseCount"></span></div>
+                <div id="deskCourses"></div>
+            </section>
+            {% if not guest_mode and not is_admin_view %}
+            <section class="desk-panel" id="deskInbox" aria-label="近期課程訊息">
+                <div class="desk-heading">
+                    <div class="desk-tabs" role="group" aria-label="訊息類別">
+                        <button type="button" data-inbox="announcements" aria-pressed="true">公告 <span></span></button>
+                        <button type="button" data-inbox="mail" aria-pressed="false">信件 <span></span></button>
+                    </div>
+                    <a href="{{ url_for('course_messages_page', semester=selected_semester) }}">查看全部 →</a>
+                </div>
+                <div id="deskRecent"></div>
+            </section>
+            {% endif %}
+        </aside>
+    </div>
+</section>
+<div class="overview desk-dialogs">
+    <dialog id="deskDetail" aria-labelledby="detailTitle">
+        <div>
+            <div class="desk-heading"><span id="detailCourse"></span><button type="button" id="detailClose" aria-label="關閉">×</button></div>
+            <h2 id="detailTitle"></h2>
+            <p id="detailDue"></p>
+            <p id="detailGrade" hidden></p>
+            <div id="detailLinks"></div>
+            <div id="detailLive" aria-live="polite" hidden></div>
+            {% if not is_admin_view %}
+            <div class="detail-actions">
+                <button type="button" id="detailDueEdit">修改期限</button>
+                <button type="button" id="detailIgnore">忽略</button>
+            </div>
+            {% endif %}
+        </div>
+    </dialog>
+    <dialog id="deskCourse" aria-labelledby="courseDeskName">
+        <div class="desk-heading"><h2 id="courseDeskName"></h2><button type="button" aria-label="關閉">×</button></div>
+        <div id="deskShortcuts"></div>
+        <div class="desk-tabs" role="group" aria-label="課程資訊"{% if not user.moodle_token %} hidden{% endif %}>
+            <button type="button" data-panel="grades">我的成績</button>
+            <button type="button" data-panel="quizzes">線上測驗</button>
+            <button type="button" data-panel="materials">教材與活動</button>
+        </div>
+        <div id="courseDeskData" aria-live="polite"></div>
+    </dialog>
+</div>

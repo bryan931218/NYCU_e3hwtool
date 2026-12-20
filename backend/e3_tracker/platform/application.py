@@ -224,7 +224,8 @@ def create_app(
 
     @app.before_request
     def clean_expired_guest_data():
-        storage.purge_expired_guest_data()
+        if request.endpoint not in {"frontend_asset", "discord_cover"}:
+            storage.purge_expired_guest_data()
 
     def current_user() -> Optional[Dict[str, Any]]:
         session_token = session.get("session_token")

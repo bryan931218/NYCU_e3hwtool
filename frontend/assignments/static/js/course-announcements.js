@@ -58,6 +58,7 @@ function initialize(config) {
   let pollTimer;
   let searchTimer;
   let loading = false;
+  let listRequest;
   let refreshing = false;
   let itemRevision = 0;
   let acknowledgedGeneration = -1;
@@ -109,7 +110,7 @@ function initialize(config) {
     if (document.hidden || !config.seenUrl || acknowledgedGeneration === generation || acknowledgingGeneration === generation) return;
     acknowledgingGeneration = generation;
     try {
-      await post(config.seenUrl, {semester: semester.value});
+      await post(config.seenUrl, {semester: semester.value, kind: config.kind});
       if (generation === state.generation) {
         acknowledgedGeneration = generation;
         void refreshUnread();
@@ -344,12 +345,14 @@ function initialize(config) {
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? nodes.length - 1 : Math.min(nodes.length - 1, Math.max(0, index + (event.key === 'ArrowDown' ? 1 : -1)));
     nodes[next]?.focus();
   });
+  let initialCourse = new URL(location.href).searchParams.get('course');
   const syncCourses = () => {
     colors.ensure(state.courses.map(item => `e3:${item.id}`));
     const entries = [{id:'', title:'全部課程'}, ...state.courses];
     const signature = JSON.stringify(entries);
     if (course.dataset.signature !== signature) {
-      const value = course.value;
+      const value = initialCourse || course.value;
+      if (state.courses.length) initialCourse = null;
       course.replaceChildren(...entries.map(item => { const option = element('option', '', item.title); option.value = String(item.id); return option; }));
       if (entries.some(item => String(item.id) === value)) course.value = value;
       course.dataset.signature = signature;
@@ -365,8 +368,10 @@ function initialize(config) {
     const generation = state.generation;
     const revision = itemRevision;
     loading = true;
+    listRequest = new AbortController();
     try {
-      const data = await fetchJson(`${config.dataUrl}?semester=${encodeURIComponent(semester.value)}`);
+      const signal = AbortSignal.any?.([listRequest.signal, AbortSignal.timeout(20000)]) || AbortSignal.timeout(20000);
+      const data = await fetchJson(`${config.dataUrl}?semester=${encodeURIComponent(semester.value)}`, {signal});
       if (generation !== state.generation) return;
       const changed = JSON.stringify(state.items) !== JSON.stringify(data.items);
       if (revision === itemRevision) state.items = data.items;
@@ -385,15 +390,12 @@ function initialize(config) {
       if (acknowledgedGeneration === generation) void refreshUnread(); else void acknowledgeEntry();
       if (auto && !refreshing && data.stale && !data.running && !state.attempted.has(semester.value)) {
         state.attempted.add(semester.value);
-        await refresh();
+        void refresh();
       }
     } catch (error) {
       if (generation === state.generation) {
         loading = false; state.running = false; state.loadError = error.message; renderList(); message(error.message, true);
       }
-    } finally {
-      loading = false;
-      if (generation !== state.generation) void load();
     }
   };
   const refresh = async () => {
@@ -408,16 +410,25 @@ function initialize(config) {
       await load(false);
     } catch (error) { if (generation === state.generation) message(error.message, true); }
     finally {
-      refreshing = false; counters(); schedule();
-      if (generation !== state.generation) void load();
+      if (generation === state.generation) { refreshing = false; counters(); schedule(); }
     }
   };
   refreshButton.addEventListener('click', refresh);
   semester.addEventListener('change', () => {
+    const url = new URL(location.href);
+    url.searchParams.set('semester', semester.value);
+    url.searchParams.delete('course');
+    url.searchParams.delete('item');
+    history.replaceState(history.state, '', url);
+    listRequest?.abort();
+    loading = refreshing = false;
+    initialCourse = null;
     state.generation++; state.active = ''; state.errors.clear(); state.items = []; state.courses = []; state.running = false;
     translations.clear();
     state.loadError = ''; state.requested = ''; byId('newsUpdated').textContent = '';
     workspace.dataset.reading = 'false';
+    for (const tab of tabs) updateUnreadIndicator(tab, 0, tab.dataset.messageKind === 'mail' ? '課程信件' : '課程公告');
+    message(`讀取${noun}中…`);
     clearTimeout(pollTimer); syncCourses(); render(); void load();
   });
   course.addEventListener('change', () => { state.active = ''; render(true); });

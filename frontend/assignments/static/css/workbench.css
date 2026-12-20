@@ -1760,7 +1760,6 @@ html[data-theme="dark"] #flatTable .assignment-new-badge {
   white-space: nowrap;
   padding-right: 3px;
 }
-.course-message-icon { display: inline-block; width: 17px; height: 17px; flex: none; background: currentColor; mask: url('/assets/shared/icons/inbox.svg') center / contain no-repeat; }
 .toolbar-counts strong {
   color: var(--fg);
   font-variant-numeric: tabular-nums;
@@ -1923,9 +1922,30 @@ html[data-theme="dark"]
     flex: 1 1 220px;
     min-width: 0;
   }
-  #viewDue > .table-shell {
-    --assignment-columns: minmax(100px, 1fr) 172px 115px 100px 140px;
+  .modal-panel {
+    padding: 18px;
   }
+}
+
+/* The open rail can leave a laptop with as little table space as a tablet. */
+#viewDue, #viewCourse { container-type: inline-size; }
+#viewCourse .course-card > .panel:first-child h2 { overflow-wrap:anywhere; }
+#viewCourse .course-card > .panel:first-child .btn { flex:none; }
+@media (min-width:681px) {
+  #viewCourse .assignment-table { min-width:0; table-layout:fixed; }
+  #viewCourse .course-col-due { width:184px; }
+  #viewCourse .course-col-stats { width:112px; }
+  #viewCourse .course-col-status { width:86px; }
+  #viewCourse .course-col-link { width:150px; }
+  #viewCourse .assignment-table :is(th,td) { padding-inline:9px; }
+  @container (max-width:740px) {
+    #viewCourse .course-col-stats { width:98px; }
+    #viewCourse .course-col-status { width:72px; }
+    #viewCourse .course-col-link { width:134px; }
+    #viewCourse .assignment-table :is(th,td) { padding-inline:6px; }
+  }
+}
+@container (max-width: 940px) {
   .assignment-column-head {
     display: none;
   }
@@ -1935,17 +1955,19 @@ html[data-theme="dark"]
   #flatTable .assignment-title-label {
     display: none;
   }
-  #flatTable tbody tr[data-uid] > td:nth-child(4) {
-    display: block;
-  }
-  #flatTable tbody tr[data-uid] > td:nth-child(5) {
-    display: none;
-  }
-  #flatTable tbody tr[data-uid] > td:nth-child(6) {
-    grid-column: 5;
-  }
-  .modal-panel {
-    padding: 18px;
+  @media (min-width:681px) {
+    #viewDue > .table-shell { --assignment-columns:minmax(0,1fr) 180px 104px 146px; }
+    #flatTable tbody tr[data-uid] > td { padding:5px 8px; }
+    #flatTable tbody tr[data-uid] > td:nth-child(2) { grid-row:1 / 3; padding:14px 10px 14px 16px; }
+    #flatTable tbody tr[data-uid] > td:nth-child(3) { grid-column:2; align-self:end; }
+    #flatTable tbody tr[data-uid] > td:nth-child(1) { grid-column:2; grid-row:2; align-self:start; text-align:left !important; }
+    #flatTable tbody tr[data-uid] > td:nth-child(4) { grid-column:3; grid-row:1 / 3; }
+    #flatTable tbody tr[data-uid] > td:nth-child(5) { grid-column:4; grid-row:1; align-self:end; }
+    #flatTable tbody tr[data-uid] > td:nth-child(6) { grid-column:4; grid-row:2; padding-bottom:12px; }
+    #flatTable .row-status-stack { flex-direction:row; justify-content:flex-end; }
+    #flatTable .assignment-eyebrow { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #flatTable .assignment-title { overflow-wrap:anywhere; }
+    #flatTable .assignment-signal { align-items:center; }
   }
 }
 
@@ -2047,11 +2069,6 @@ html[data-theme="dark"]
     width: 100%;
     flex-wrap: wrap;
   }
-  .workspace-messages {
-    padding: 8px 10px;
-    font-size: 12px;
-    margin-right: auto;
-  }
   .workspace-refresh {
     width: 40px;
     padding: 0;
@@ -2110,13 +2127,6 @@ html[data-theme="dark"]
     grid-column: 1/-1;
     min-width: 0;
     width: 100%;
-  }
-  .toolbar-stack:has(#courseOverviewLink) .assignment-search {
-    grid-column: 1;
-  }
-  #courseOverviewLink {
-    grid-column: 2;
-    white-space: nowrap;
   }
   .course-filter {
     width: 100%;

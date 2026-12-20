@@ -9,6 +9,7 @@ import * as customTodoNotifications from "./custom-todo-notifications.js";
 import * as filters from "./filters.js";
 import * as calendar from "./calendar.js";
 import * as deadlineCalendar from "./deadline-calendar.js";
+import * as overview from "./overview.js";
 import * as interactions from "./interactions.js";
 import * as cacheEvents from "./cache-events.js";
 import * as calendarEvents from "./calendar-events.js";
@@ -33,6 +34,7 @@ const features = [
   filters,
   calendar,
   deadlineCalendar,
+  overview,
   interactions,
   search,
   cacheEvents,

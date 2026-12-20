@@ -56,11 +56,12 @@ if (list) {
     const presets = [...form.querySelectorAll('[data-plan-offset]')].map(option => ({
       option, offset: Number(option.dataset.planOffset) * dayMs,
     }));
-    const presetTime = (offset, current) => Math.floor((deadline === null ? current + offset : deadline - offset) / 60000) * 60000;
+    const reminderTime = (offset, current) => Math.floor((deadline === null ? current + offset : deadline - offset) / 60000) * 60000;
+    const isAvailableTime = (target, current) => !start.disabled && target >= current + 30000 && target <= maximum;
     const syncPresets = (current = Date.now()) => {
       for (const preset of presets) {
-        const target = presetTime(preset.offset, current);
-        preset.option.disabled = start.disabled || target < current + 30000 || target > maximum;
+        const target = reminderTime(preset.offset, current);
+        preset.option.disabled = !isAvailableTime(target, current);
         preset.option.setAttribute('aria-pressed', String(!preset.option.disabled && start.value === preset.selectedValue));
       }
     };
@@ -69,7 +70,7 @@ if (list) {
         const current = Date.now();
         syncPresets(current);
         if (preset.option.disabled) return;
-        preset.selectedValue = local(presetTime(preset.offset, current));
+        preset.selectedValue = local(reminderTime(preset.offset, current));
         start.value = preset.selectedValue;
         syncPresets(current);
       });
@@ -77,6 +78,36 @@ if (list) {
     start.addEventListener('input', () => syncPresets());
     form.addEventListener('focusin', () => syncPresets());
     syncPresets();
+    const customDays = document.getElementById('planCustomDays');
+    if (customDays) {
+      const applyDays = document.getElementById('planApplyDays');
+      customDays.disabled = applyDays.disabled = start.disabled;
+      const apply = () => {
+        if (applyDays.disabled) return;
+        const value = customDays.value.trim().normalize('NFKC');
+        const days = Number(value);
+        const current = Date.now();
+        const target = reminderTime(days * dayMs, current);
+        let error = '';
+        if (!/^\d+$/.test(value) || !Number.isSafeInteger(days) || days < 1) {
+          error = '請輸入大於 0 的整數天數。';
+        } else if (!isAvailableTime(target, current)) {
+          error = '這個天數換算出的時間已超出可設定範圍，請調整天數。';
+        }
+        customDays.setAttribute('aria-invalid', String(!!error));
+        if (!error) {
+          start.value = local(target);
+          syncPresets(current);
+        }
+        show(error || '已套用自訂天數。', !!error);
+      };
+      applyDays.addEventListener('click', apply);
+      customDays.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || event.isComposing) return;
+        event.preventDefault();
+        apply();
+      });
+    }
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (button.disabled) return;

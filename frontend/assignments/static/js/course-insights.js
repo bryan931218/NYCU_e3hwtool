@@ -91,6 +91,7 @@ export function initHomeInsights(context) {
         return li;
       }));
       section.hidden = !upcoming.length;
+      context.syncOverview?.();
       if (context.deadlineCalendar) context.syncDeadlineCalendar?.();
       if (result.configured) timer = setTimeout(update, result.running ? 11000 : 95000);
     } catch {
@@ -98,12 +99,14 @@ export function initHomeInsights(context) {
     }
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) update(); });
-  document.addEventListener("change", event => {
-    if (!event.target.matches("[data-semester-filter]")) return;
+  let activeSemester = semester();
+  context.syncInsightSemester = () => {
+    if (activeSemester === semester()) return;
+    activeSemester = semester();
     section.hidden = true;
     section.dataset.events = "[]";
     update();
-  });
+  };
   update();
 }
 

@@ -33,7 +33,7 @@ export function tourSteps(doc) {
     { selector: "#themeToggle", title: "切換外觀", text: "切換深色或淺色模式。" },
     { selector: "#manualRefreshBtn", title: "更新作業", text: "重新同步 E3 的課程與作業資料。" },
     { selector: "#filterMenu > summary", title: "篩選作業", text: "切換作業狀態，也能查看或復原已忽略的作業。" },
-    { selector: "#moreOperations > summary", title: "更多工具", text: doc.querySelector(".workspace-files") ? "附件、Excel 匯出與 Google 日曆都在這裡，也能重新開啟使用教學。" : "匯出與整合工具都在這裡，也能重新開啟使用教學。" },
+    { selector: "#moreOperations > summary", title: "更多工具", text: "Excel 匯出與 Google 日曆都在這裡，也能重新開啟使用教學。" },
   ].filter(step => {
     const target = doc.querySelector(step.selector);
     return target && !hasVisibleLabel(target, getStyle);

@@ -9,14 +9,17 @@
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/assignment-actions.css') }}">
 <script nonce="{{ csp_nonce() }}" type="application/json" id="assignment-plan-config">{{ plan_config|tojson }}</script>
 <script nonce="{{ csp_nonce() }}" type="module" src="{{ url_for('frontend_asset', filename='assignments/js/assignment-plan.js') }}"></script>
+{% include 'assignments/components/nav-assets.html' %}
 </head>
 <body class="e3-page assignment-plan-page">
-{% from 'shared/components/e3-page-header.html' import page_header with context %}
-<main class="page-shell page-shell-narrow">
 {% set settings_url = url_for('notification_settings_page', plan_uid=plan_config.uid, plan_semester=plan_config.semester, _anchor='lineNotifications') if item and plan_config.line_only else url_for('notification_settings_page') %}
-{% call page_header('設定 LINE 提醒' if plan_config.line_only else '設定提醒時間', url_for('index')) %}
-{% if not line_state %}<a class="btn" href="{{ settings_url }}">通知設定</a>{% endif %}
-{% endcall %}
+<header class="workspace-bar">
+    <a class="nav-brand" href="{{ url_for('index') }}"><span class="desk-logo">E3</span>作業追蹤系統</a>
+    {% with course_page='reminder', workspace_semester=plan_config.semester %}{% include 'assignments/components/workspace-nav.html' %}{% endwith %}
+    <button class="page-theme" type="button" data-e3-theme title="切換主題" aria-label="切換主題"><span class="page-icon page-icon-theme" aria-hidden="true"></span></button>
+</header>
+<main class="page-shell page-shell-narrow">
+<header class="page-header"><h1>{{ '設定 LINE 提醒' if plan_config.line_only else '設定提醒時間' }}</h1></header>
 {% if item %}
 <section class="plan-card plan-subject" aria-labelledby="planSubjectTitle">
     <span class="plan-subject-icon" aria-hidden="true"><span class="page-icon"></span></span>
@@ -54,6 +57,11 @@
                 <legend>{{ '截止前' if plan_config.due_ts else '從現在起' }}</legend>
                 <div class="plan-preset-options">
                     {% for day in (1, 2, 3) %}<button type="button" class="btn plan-preset" data-plan-offset="{{ day }}" aria-pressed="false" disabled>{{ day }} 天</button>{% endfor %}
+                </div>
+                <div class="plan-custom-offset">
+                    <label for="planCustomDays">自訂天數</label>
+                    <input id="planCustomDays" type="text" inputmode="numeric" autocomplete="off" disabled>
+                    <button id="planApplyDays" type="button" class="btn" disabled>套用</button>
                 </div>
             </fieldset>
             {% endif %}

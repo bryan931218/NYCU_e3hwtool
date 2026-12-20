@@ -1,5 +1,6 @@
 export function register(ctx) {
   ctx.fetchAndSwapContent = async function fetchAndSwapContent() {
+    const initialTerm = ctx.currentSemesterFilters?.[0];
     const contentResponse = await fetch(window.location.href);
     if (!contentResponse.ok) {
       throw new Error("無法獲取更新後的內容");
@@ -49,6 +50,15 @@ export function register(ctx) {
       if (actions) actions.prepend(newSemesterSelector.cloneNode(true));
     } else if (currentSemesterSelector && !newSemesterSelector) {
       currentSemesterSelector.remove();
+    }
+    // A slow background refresh may have rendered the previously selected term.
+    const activeTerm = ctx.currentSemesterFilters?.[0];
+    if (activeTerm && (activeTerm !== initialTerm || ctx.isSavingPreferences?.())) {
+      const active = Array.from(document.querySelectorAll("[data-semester-filter]")).find(input => input.value === activeTerm);
+      if (active) {
+        active.checked = true;
+        ctx.syncSemesterSelectorSummary(active);
+      }
     }
     const refreshedSemesterFilters = ctx.readCheckedSemesterFilters();
     if (refreshedSemesterFilters.length) {

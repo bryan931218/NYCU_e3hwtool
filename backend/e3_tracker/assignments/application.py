@@ -1,5 +1,6 @@
 from e3_tracker.assignments.routes.assignments import register_assignments_routes
 from e3_tracker.assignments.routes.dashboard import register_dashboard_routes
+from e3_tracker.assignments.routes.student_desk import register_student_desk
 from e3_tracker.assignments.routes.notifications import register_notification_routes
 from e3_tracker.assignments.routes.course_announcements import register_course_announcement_routes, register_course_message_entry
 from e3_tracker.assignments.services.course_announcements import CourseAnnouncementService
@@ -117,7 +118,7 @@ def register_assignment_site(
     app.extensions["e3_server_sso"] = server_sso
 
     DEFAULT_PREFERENCES = {
-        "view_mode": "due",
+        "view_mode": "overview",
         "status_filter": ["pending"],
         "semester_filter": [],
         "include_ignored_overdue": False,
@@ -209,7 +210,7 @@ def register_assignment_site(
             view_mode = raw.get("viewMode")
         if isinstance(view_mode, str):
             lowered = view_mode.strip().lower()
-            if lowered in {"course", "due", "calendar"}:
+            if lowered in {"overview", "course", "due", "calendar"}:
                 clean["view_mode"] = lowered
         valid_status_filters = ("pending", "completed", "graded", "overdue")
 
@@ -366,9 +367,9 @@ def register_assignment_site(
             )
         return AccountIdentities(storage.list_user_profiles()).view_options(items, get_viewed_username())
 
-    def get_user_preferences(username: Optional[str] = None) -> Dict[str, Any]:
+    def get_user_preferences(username: Optional[str] = None, *, actor=None) -> Dict[str, Any]:
         prefs = dict(DEFAULT_PREFERENCES)
-        resolved_username = _selected_view_username(username)
+        resolved_username = _selected_view_username(username, actor=actor)
         if not resolved_username:
             return prefs
         stored = storage.load_user_preferences(resolved_username)
@@ -389,8 +390,8 @@ def register_assignment_site(
         storage.save_user_preferences(resolved_username, prefs)
         return prefs
 
-    def get_assign_cache(username: Optional[str] = None) -> Optional[Dict[str, Any]]:
-        resolved_username = _selected_view_username(username)
+    def get_assign_cache(username: Optional[str] = None, *, actor=None) -> Optional[Dict[str, Any]]:
+        resolved_username = _selected_view_username(username, actor=actor)
         if not resolved_username:
             return None
         return load_cache_from_disk(resolved_username)
@@ -634,13 +635,11 @@ def register_assignment_site(
     def _build_dashboard_context(user: Dict[str, Any]) -> Dict[str, Any]:
         user = dict(user, surname=storage.load_user_surname(user["username"]),
                     student_number=storage.load_student_number(user["username"]))
-        admin_view_options: List[Dict[str, Any]] = []
         viewed_username = user["username"]
         if user.get("is_admin"):
-            admin_view_options = list_admin_view_options()
             requested_view_username = (_request_view_username() or "").strip()
             if requested_view_username and requested_view_username != user["username"]:
-                valid_usernames = {item["username"] for item in admin_view_options}
+                valid_usernames = {item["username"] for item in list_admin_view_options()}
                 if requested_view_username in valid_usernames:
                     viewed_username = requested_view_username
                 else:
@@ -648,33 +647,10 @@ def register_assignment_site(
         is_admin_view = is_admin_viewing_other_user(
             actor=user, viewed_username=viewed_username
         )
-        if user["username"] not in {item["username"] for item in admin_view_options}:
-            self_cache = load_cache_from_disk(user["username"]) or {}
-            admin_view_options.insert(
-                0,
-                {
-                    "username": user["username"],
-                    "is_admin": bool(user.get("is_admin")),
-                    "fetched_ts": self_cache.get("ts"),
-                    "fetched_label": (
-                        datetime.fromtimestamp(
-                            int(self_cache.get("ts")), TAIPEI_TZ
-                        ).strftime("%Y-%m-%d %H:%M")
-                        if self_cache.get("ts")
-                        else "尚未更新"
-                    ),
-                    "assignment_count": len(
-                        (self_cache.get("result") or {}).get("all_assignments", [])
-                    ),
-                    "course_count": len(
-                        (self_cache.get("result") or {}).get("courses", [])
-                    ),
-                },
-            )
-        cache = get_assign_cache(viewed_username)
+        cache = get_assign_cache(viewed_username, actor=user)
         result = cache.get("result") if cache else None
         excel_data = cache.get("excel_data") if cache else None
-        preferences = get_user_preferences(viewed_username)
+        preferences = get_user_preferences(viewed_username, actor=user)
         if result:
             preferred_semesters = preferences.get("semester_filter") or None
             annotate_result_semesters(result, selected_keys=preferred_semesters)
@@ -744,7 +720,6 @@ def register_assignment_site(
             "viewed_username": viewed_username,
             "viewed_student_number": storage.load_student_number(viewed_username),
             "is_admin_view": is_admin_view,
-            "admin_view_options": admin_view_options,
         }
 
     def fetch_assignments_for(
@@ -920,6 +895,7 @@ def register_assignment_site(
         course_files.catalog, course_mail, record_activity, kind='mail', translation=message_translation)
     register_course_message_entry(app, login_required, current_user, course_files.catalog,
         notification_service.course_message_services)
+    register_student_desk(app, storage, current_user, login_required, course_files)
     register_course_file_routes(app, storage, current_user, login_required, course_files, record_activity)
     course_overview_enabled = _env_flag_truthy(os.getenv('E3_COURSE_OVERVIEW_ENABLED', '1'))
     app.config['E3_COURSE_OVERVIEW_ENABLED'] = course_overview_enabled

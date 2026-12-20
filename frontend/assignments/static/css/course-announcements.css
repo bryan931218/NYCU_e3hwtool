@@ -1,10 +1,11 @@
 .news-reader-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.news-settings { mask: url('/assets/shared/icons/settings-2.svg') center / contain no-repeat; }
-.news-kinds { display: inline-flex; align-items: center; gap: 2px; padding: 3px; background: var(--card); border: 1px solid var(--border); border-radius: 7px; }
-.news-kinds a { display: inline-flex; align-items: center; min-height: 32px; padding-inline: 9px; border-radius: 4px; color: var(--muted); text-decoration: none; white-space: nowrap; font-size: 14px; font-weight: 650; }
-.news-kinds a:hover { color: var(--fg); }
-.news-kinds a[aria-current="page"] { color: var(--primary); background: var(--card-2); }
-.news-sync-time { flex-basis: 100%; }
+.news-sync-time { margin:0; order:-1; }
+.course-workspace-shell:has(.news-workspace) .course-page-tools { margin-bottom:16px; }
+.course-workspace-shell:has(.news-workspace) .course-workspace-header { margin-bottom:8px; }
+@media (min-width:681px) {
+  .course-workspace-shell:has(.news-workspace) .course-page-tools { min-height:40px; }
+  .course-workspace-shell:has(.news-workspace) .course-page-actions { transform:translateY(-28px); }
+}
 #newsRefresh, .news-reader .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; }
 .news-icon { display: inline-block; width: 18px; height: 18px; flex: none; background: currentColor; }
 .news-back { mask: url('/assets/assignments/vendor/lucide-calendar/chevron-left.svg') center / contain no-repeat; }
@@ -73,7 +74,6 @@
   .news-reader h2 { font-size: 21px; }
 }
 @media (max-width: 420px) {
-  .news-kinds a { padding-inline: 6px; }
   #newsRefresh { padding-inline: 9px; }
 }
 @media (prefers-reduced-motion: reduce) { #newsRefresh[aria-busy="true"] .news-refresh-icon { animation: none; } }

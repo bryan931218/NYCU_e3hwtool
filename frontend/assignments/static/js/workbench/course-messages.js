@@ -2,18 +2,19 @@ import { createUnreadUpdater, updateUnreadIndicator } from '../course-message-un
 
 export function register(ctx) {
   const entry = document.querySelector('.workspace-messages');
-  const files = document.querySelector('.workspace-files');
+  const links = document.querySelectorAll('[data-course-semester-link]');
   if (!entry?.dataset.unreadUrl) return;
   const semester = () => ctx.currentSemesterFilters?.[0] || '';
-  const refresh = createUnreadUpdater(entry.dataset.unreadUrl, semester, counts => updateUnreadIndicator(entry, counts.unseen?.total || 0, '課程訊息'));
+  const refresh = createUnreadUpdater(entry.dataset.unreadUrl, semester, counts => {
+    updateUnreadIndicator(entry, counts.unseen?.announcements || 0, '課程公告');
+    updateUnreadIndicator(document.querySelector('[data-message-kind="mail"]'), counts.unseen?.mail || 0, '課程信件');
+    ctx.renderDeskInbox?.(counts);
+  });
   let previous;
   ctx.refreshCourseMessageUnread = (force = false) => {
     if (document.hidden || (!force && previous === semester())) return;
     previous = semester();
-    const url = new URL(entry.href);
-    if (previous) url.searchParams.set('semester', previous); else url.searchParams.delete('semester');
-    entry.href = url.href;
-    if (files) {
+    for (const files of links) {
       const target = new URL(files.href);
       if (previous) target.searchParams.set('semester', previous); else target.searchParams.delete('semester');
       files.href = target.href;

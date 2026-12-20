@@ -154,6 +154,35 @@ test('unchanged calendar data never rebuilds its event source and replaced table
   } finally { if(previousWindow===undefined)delete globalThis.window;else globalThis.window=previousWindow; }
 });
 
+test('the calendar filters quiz closings and rejects schedules from a previous semester', () => {
+  const previousWindow = globalThis.window;
+  globalThis.window = { FullCalendar: {} };
+  const exam = {kind:'exam', course_id:7, course:'Numerics', id:'exam:1', title:'Final', date:'2030-11-01', origin:{url:'https://example.test'}};
+  const nodes = {assignmentCalendar:{}, calendarUndated:{}, calendarUndatedCount:{},
+    courseInsightHome:{dataset:{semester:'114-2',events:JSON.stringify([exam])}}};
+  try {
+    withDocument({ getElementById:id=>nodes[id], querySelectorAll:()=>[] }, () => {
+      const ctx = {currentViewMode:'calendar', currentStatusFilters:['pending'], currentSemesterFilters:['115-1'],
+        deadlineCalendar:{refetchEvents(){}}, getDeskQuizzes:()=>[
+          {id:5,title:'Lab quiz',course:'Networks',course_id:7,timeclose:Math.floor(Date.now()/1000)+3600},
+          {id:6,title:'Closed',course:'Networks',course_id:7,timeclose:1},
+        ]};
+      registerDeadlineCalendar(ctx);
+      ctx.renderCalendarAgenda=ctx.renderCalendarMonthSummary=ctx.paintCalendarDays=()=>{};
+      ctx.syncDeadlineCalendar();
+      assert.deepEqual(ctx.deadlineAssignments.map(i=>i.uid), ['quiz:5']);
+      ctx.currentCourseFilter='Numerics';
+      ctx.syncDeadlineCalendar();
+      assert.equal(ctx.deadlineAssignments.length,0);
+      nodes.courseInsightHome.dataset.semester='115-1';
+      ctx.currentCourseFilter='';
+      ctx.currentAssignmentQuery='final';
+      ctx.syncDeadlineCalendar();
+      assert.deepEqual(ctx.deadlineAssignments.map(i=>i.status), ['exam']);
+    });
+  } finally { if(previousWindow===undefined) delete globalThis.window; else globalThis.window=previousWindow; }
+});
+
 test('hydration defers filtering to the caller but the minute refresh still applies updated statuses', () => {
   const ctx={};registerAssignments(ctx);
   let filters=0;
@@ -316,6 +345,12 @@ test('cache polling pauses in background, rejects overlap and recovers after fai
     await poll();
     await poll();
     assert.equal(calls, 3, 'a failed request must release the polling lock');
+    fail = false;
+    const stale = poll();
+    ctx.preferenceRevision = 1;
+    resolve({ok:true,json:async()=>({ok:true,ts:1,preferences:{semester_filter:['114-2']}})});
+    await stale;
+    assert.equal(preferenceUpdates, 1, 'a local switch wins over an outstanding preferences poll');
   } finally {
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete globalThis[key]; else globalThis[key] = value;

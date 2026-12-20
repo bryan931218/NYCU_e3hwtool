@@ -37,7 +37,15 @@ def register_course_message_entry(app, login_required, current_user, catalog, so
                        if item['course_id'] in courses] if courses else [] for kind, source in sources.items()}
         counts = {kind: sum(not item.get('read_at') for item in entries) for kind, entries in items.items()}
         unseen = {kind: sum(not item.get('seen_at', item.get('read_at', 0)) for item in entries) for kind, entries in items.items()}
-        return {'ok': True, 'semester': semester, **counts, 'total': sum(counts.values()),
+        extra = {}
+        if request.args.get('preview') == '1':
+            fields = ('key', 'course_title', 'title', 'updated_ts', 'read_at')
+            extra['preview'] = {
+                kind: [{key: item.get(key) for key in fields} for item in
+                       sorted(entries, key=lambda row: row.get('updated_ts') or 0, reverse=True)[:4]]
+                for kind, entries in items.items()
+            }
+        return {'ok': True, 'semester': semester, **counts, **extra, 'total': sum(counts.values()),
                 'unseen': {**unseen, 'total': sum(unseen.values())}}, 200, {'Cache-Control': 'no-store'}
 
     @app.post('/api/course-messages/seen')
@@ -52,7 +60,11 @@ def register_course_message_entry(app, login_required, current_user, catalog, so
         semester, courses = scope(user, payload['semester'])
         if not courses:
             return {'ok': False, 'error': '找不到該學期課程。'}, 400
-        for source in sources.values():
+        kind = payload.get('kind')
+        if kind is not None and (not isinstance(kind, str) or kind not in sources):
+            return {'ok': False, 'error': '請選擇訊息類型。'}, 400
+        # Legacy clients presented a combined badge.
+        for source in ([sources[kind]] if kind else sources.values()):
             source.storage.acknowledge_course_messages(user['username'], semester, courses)
         return {'ok': True}, 200, {'Cache-Control': 'no-store'}
 
