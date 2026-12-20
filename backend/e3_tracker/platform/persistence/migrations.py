@@ -125,6 +125,11 @@ def _course_mail(conn):
     course_mail_cache.create(conn, checkfirst=True)
 
 
+def _line_assistant(conn):
+    from e3_tracker.assignments.persistence.notification_schema import line_assistant
+    line_assistant.create(conn, checkfirst=True)
+
+
 def _course_files(conn):
     from e3_tracker.assignments.persistence.course_files import course_file_cache
     course_file_cache.create(conn, checkfirst=True)
@@ -230,6 +235,7 @@ MIGRATIONS = (
     ("0021_course_insights", _course_insights),
     ("0022_course_semester_catalog", _course_semester_catalog),
     ("0023_course_insight_queue", _course_insight_queue),
+    ("0024_line_assistant", _line_assistant),
 )
 
 

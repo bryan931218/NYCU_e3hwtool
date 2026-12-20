@@ -119,39 +119,109 @@ test('page transitions are opted in by E3 templates, not study templates, and re
   assert.doesNotMatch(read('../study/templates/admin_study_home.html'), /page-transitions/);
 });
 
-test('every continuous homepage animation can pause and respects reduced motion', () => {
+const homeSource = readFileSync(new URL('../assignments/static/js/home.js', import.meta.url), 'utf8');
+const sceneNames = ['delivery', 'deadline', 'finish', 'mail', 'notify', 'export', 'files'];
+
+test('cover illustrations stay decorative and respect reduced motion and hidden tabs', () => {
   const css = readFileSync(new URL('../assignments/static/css/home.css', import.meta.url), 'utf8');
-  const paused = css.slice(css.indexOf('html.motion-paused'));
-  const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
-  for (const selector of ['.stationery-paper', '.demo-check.checked', '.demo-check.checked path', '.due-tag.complete', '.assignment-complete h3::after']) {
-    assert.ok(paused.includes(selector), `must pause ${selector}`);
-    assert.ok(reduced.includes(selector), `must disable ${selector}`);
-  }
-  assert.match(paused, /animation-play-state: paused/);
-  assert.match(reduced, /animation: none/);
-  assert.doesNotMatch(css, /(?:stat-shimmer|stat-pulse|perspective\(|ambient-drift|preview-float)/);
   const template = readFileSync(new URL('../assignments/templates/home.html', import.meta.url), 'utf8');
-  assert.doesNotMatch(template, /home-ambient/);
-  assert.match(template, /class="home-stationery" aria-hidden="true"/);
-  assert.equal((template.match(/class="stationery-paper"/g) || []).length, 4);
-  assert.match(css, /\.home-stationery\s*\{[^}]*pointer-events: none/);
-  assert.match(reduced, /\.home-stationery\s*\{\s*display: none/);
-  for (const frames of css.match(/@keyframes [^\n]+/g)) {
+  const art = readFileSync(new URL('../assignments/templates/components/home-motion.html', import.meta.url), 'utf8');
+  assert.match(css, /html\.motion-paused \.home-hero \* \{ animation-play-state: paused/);
+  assert.match(css, /prefers-reduced-motion: reduce[\s\S]*\.home-page \* \{ animation: none/);
+  assert.doesNotMatch(css, /background-image|stat-shimmer|stat-pulse/);
+  assert.doesNotMatch(template, /scene-controls|data-animation|hero-description/);
+  assert.match(art, /<svg class="motion-art"[^>]*aria-hidden="true"/);
+  assert.match(css, /\.motion-art\s*\{[^}]*pointer-events: none/);
+  assert.deepEqual([...art.matchAll(/data-story="([^"]+)"/g)].map(match => match[1]), sceneNames);
+  for (const name of sceneNames) {
+    assert.ok(css.includes(':not([data-scene="' + name + '"]) [data-story="' + name + '"]'));
+  }
+  for (const [frames] of css.matchAll(/@keyframes [^{]+\{(?:[^{}]|\{[^{}]*\})*\}/g)) {
     assert.doesNotMatch(frames, /\b(?:width|height|top|left|margin|padding|filter|box-shadow)\s*:/);
   }
 });
 
-test('homepage pauses motion in a hidden tab and resumes without a timer loop', () => {
-  const code = readFileSync(new URL('../assignments/static/js/home.js', import.meta.url), 'utf8');
-  const listeners = new Map();
+test('only small details keep moving after the cover entrance in every scene', () => {
+  const css = readFileSync(new URL('../assignments/static/css/home.css', import.meta.url), 'utf8');
+  const loops = [...css.matchAll(/animation:\s*([^;]+infinite);/g)].map(match => match[1].split(',').at(-1).trim());
+  const idleNames = new Set(loops.map(loop => loop.split(' ')[0]));
+  assert.deepEqual(idleNames, new Set([
+    'balance', 'blink', 'glance', 'glide', 'glimmer', 'sway', 'tick',
+    'wave', 'bell-sway', 'typing', 'more-rows', 'scan', 'hover-craft', 'transfer',
+  ]));
+  for (const loop of loops) assert.ok(loop.includes('var(--idle-start)'), loop);
+  assert.match(css, /\.fly \{ animation: fly var\(--idle-start\)/);
+  assert.doesNotMatch(homeSource, /setInterval|requestAnimationFrame|setTimeout/);
+});
+
+function homeFixture(storage = new Map()) {
+  const listeners = {};
   const classes = new Map();
-  const root = { dataset: { theme: 'dark' }, style: {}, classList: { toggle: (name, value) => classes.set(name, value) } };
-  const button = { setAttribute() {}, addEventListener() {} };
-  const document = { hidden: true, documentElement: root, getElementById: () => button, addEventListener: (name, callback) => listeners.set(name, callback) };
-  runInNewContext(code, { document, localStorage: { getItem: () => null } });
-  assert.equal(classes.get('motion-paused'), true);
-  document.hidden = false;
-  listeners.get('visibilitychange')();
-  assert.equal(classes.get('motion-paused'), false);
-  assert.equal(button.hidden, false);
+  const root = { dataset: { theme: 'dark' }, classList: { toggle: (name, value) => classes.set(name, value) } };
+  const homeThemeToggle = {
+    hidden: true,
+    setAttribute(key, value) { this[key] = value; },
+    addEventListener(name, callback) { this[name] = callback; },
+  };
+  const coverDate = { parentElement: { hidden: true } };
+  const addEventListener = (name, callback) => { listeners[name] = callback; };
+  const document = {
+    hidden: true, documentElement: root, addEventListener,
+    getElementById: id => ({ homeThemeToggle, coverDate })[id],
+    querySelectorAll: selector => selector === '[data-story]' ? sceneNames.map(story => ({ dataset: { story } })) : [],
+  };
+  const localStorage = storage
+    ? { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) }
+    : { getItem() { throw Error('blocked'); }, setItem() { throw Error('blocked'); } };
+  runInNewContext(homeSource, { document, window: { addEventListener }, localStorage });
+  return { document, root, classes, listeners, homeThemeToggle, coverDate };
+}
+
+test('homepage rotates through all illustrations before repeating, including cached visits', () => {
+  const storage = new Map([['e3_home_scenes', 'tasks,calendar,reminder']]);
+  const seen = [];
+  const count = sceneNames.length;
+  for (let i = 0; i < count * 4; i++) {
+    const { root, listeners } = homeFixture(storage);
+    const scene = root.dataset.scene;
+    listeners.pageshow({ persisted: false });
+    assert.equal(root.dataset.scene, scene);
+    assert.notEqual(scene, seen.at(-1));
+    seen.push(scene);
+    if (seen.length % count === 0) assert.deepEqual(seen.slice(-count).sort(), [...sceneNames].sort());
+    if (i === count * 4 - 1) {
+      listeners.pageshow({ persisted: true });
+      assert.notEqual(root.dataset.scene, scene);
+    }
+  }
+});
+
+test('returning visitors who saw the previous three scenes get all four new stories next', () => {
+  const storage = new Map([['e3_home_scenes', 'delivery,finish,deadline']]);
+  const seen = Array.from({ length: 4 }, () => homeFixture(storage).root.dataset.scene);
+  assert.deepEqual(seen.sort(), ['export', 'files', 'mail', 'notify']);
+});
+
+test('homepage pauses in a hidden tab and shows the date and preferred theme on return', () => {
+  const storage = new Map();
+  const f = homeFixture(storage);
+  assert.equal(f.classes.get('motion-paused'), true);
+  f.document.hidden = false;
+  f.listeners.visibilitychange();
+  assert.equal(f.classes.get('motion-paused'), false);
+  assert.equal(f.coverDate.parentElement.hidden, false);
+  assert.match(f.coverDate.dateTime, /^\d{4}-\d{2}-\d{2}$/);
+  f.homeThemeToggle.click();
+  const g = homeFixture(storage);
+  assert.equal(g.homeThemeToggle.hidden, false);
+  assert.equal(g.root.dataset.theme, 'light');
+});
+
+test('homepage can choose a different scene on a history restore even when storage is blocked', () => {
+  const f = homeFixture(null);
+  const scene = f.root.dataset.scene;
+  assert.ok(sceneNames.includes(scene));
+  f.homeThemeToggle.click();
+  f.listeners.pageshow({ persisted: true });
+  assert.notEqual(f.root.dataset.scene, scene);
 });

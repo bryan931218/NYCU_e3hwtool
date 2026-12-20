@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import re
+import time
 from functools import wraps
 from flask import request, render_template, send_from_directory, url_for
 from e3_tracker.platform.paths import FRONTEND_ROOT
@@ -23,12 +24,35 @@ from e3_tracker.assignments.routes.custom_todo_notifications import (
 )
 from e3_tracker.assignments.routes.assignment_actions import register_assignment_action_routes
 from e3_tracker.assignments.services.line_reminder_menu import LineReminderMenu
+from e3_tracker.assignments.domain.line_daily import DAILY_KEYS
+from e3_tracker.assignments.services.line_daily import LineDaily, build_report
 from e3_tracker.assignments.services.line_file_menu import LineFileMenu
+from e3_tracker.assignments.services.line_assistant import LineAssistant
+from e3_tracker.assignments.domain.line_assistant import command
+from e3_tracker.assignments.services.line_assistant_delivery import AssistantDelivery
+from e3_tracker.assignments.services.line_reading import LineReading
+from e3_tracker.assignments.services.line_rich_menu import IMAGE, RichMenuRelease, web_shortcuts
+from .line_reading import register_line_reading
 
 
-def register_notification_routes(app, storage, current_user, login_required, service, record_activity, *, file_service):
+def register_notification_routes(app, storage, current_user, login_required, service, record_activity, *,
+                                 file_service, admin_user_id):
     line_menu = LineReminderMenu(storage, service)
+    daily = LineDaily(app,service,line_menu)
     file_menu = LineFileMenu(storage, service, file_service, app)
+    assistant = AssistantDelivery(app, LineAssistant(line_menu, file_menu, admin_user_id=admin_user_id))
+    app.extensions['e3_line_assistant'] = assistant
+    file_menu.reader = LineReading(assistant.assistant,app.secret_key)
+    register_line_reading(app,file_menu.reader,current_user)
+    rich_menu = RichMenuRelease(service)
+    rich_menu.start()
+
+    @app.get('/line/menu.png')
+    def line_menu_image():
+        response = send_from_directory(IMAGE.parent, IMAGE.name,max_age=0)
+        response.headers['X-Line-Menu'] = rich_menu.state
+        return response
+
     def activity(username, action, detail="", status="success"):
         if not username or is_guest_identity(username) or action not in NOTIFICATION_ACTION_LABELS:
             return
@@ -76,7 +100,15 @@ def register_notification_routes(app, storage, current_user, login_required, ser
         term = request.args.get("semester") or plan_semester or ""
         return render_template("assignments/settings/notifications.html", notification_config=status(username),
                                workspace_semester=term if re.fullmatch(r"(?:[0-9]{2,3}-(?:1|2|summer)|other)", term) else None,
+                               line_assistant_available=service.line_ready and assistant.available(username),
                                plan_return_url=plan_return_url)
+
+    @app.get('/api/notifications/daily')
+    @account_only
+    def notification_daily_preview(username):
+        if not storage.consume_security_limit('daily-preview:'+username,30,600):
+            return {'ok':False,'message':'預覽次數較多，請稍後再試。'},429
+        return {'ok':True,'report':build_report(service,username,time.time())},200,{'Cache-Control':'private, no-store'}
 
     @app.route("/api/notifications/settings", methods=["GET", "POST"])
     @account_only
@@ -87,7 +119,7 @@ def register_notification_routes(app, storage, current_user, login_required, ser
                 data = request.get_json(silent=True)
                 if isinstance(data, dict):
                     # Older open settings tabs must not silently reset new preferences.
-                    data = {**{key: previous['preferences'][key] for key in ('new_announcement', 'site_announcement', 'new_mail', 'deadline_changes', 'assignment_graded')}, **data}
+                    data = {**{key: previous['preferences'][key] for key in ('new_announcement', 'site_announcement', 'new_mail', 'deadline_changes', 'assignment_graded', *DAILY_KEYS)}, **data}
                 prefs = validate_preferences(data)
                 if prefs["browser_enabled"] and not service.browser_ready:
                     raise ValueError("瀏覽器推播服務尚未啟用")
@@ -101,6 +133,8 @@ def register_notification_routes(app, storage, current_user, login_required, ser
                 changes = notification_setting_changes(previous["preferences"], prefs)
                 if changes:
                     activity(username, "notification_settings_updated", changes)
+                if all(prefs[k]==previous['preferences'][k] for k in prefs if k not in DAILY_KEYS):
+                    return status(username)
                 cache = storage.load_user_cache(username) or {}
                 if cache.get("result"):
                     service.observe(username, cache["result"], baseline=True)
@@ -209,17 +243,58 @@ def register_notification_routes(app, storage, current_user, login_required, ser
                 target = source.get("userId", "")
                 if source.get("type") != "user" or not re.fullmatch(r"U[0-9a-f]{32}", target):
                     continue
+                if event.get('type') == 'unsend':
+                    assistant.receive(event, target, '', unsend=True)
+                    continue
                 if event.get("type") == "unfollow":
                     owner = storage.unlink_line(target_hash=digest(target))
                     if owner:
                         activity(owner, "notification_line_unlinked", "透過 LINE 取消追蹤")
+                message_data = event.get('message') or {}
+                post_data = event.get('postback') or {}
+                daily_input = None
+                if event.get('type')=='message' and message_data.get('type')=='text':
+                    raw_text = str(message_data.get('text','')).strip()
+                    if raw_text in daily.commands:
+                        daily_input = raw_text
+                elif event.get('type')=='postback' and str(post_data.get('data','')).startswith('ld:'):
+                    daily_input = str(post_data['data'])
+                if daily_input:
+                    if not event.get('replyToken') or event.get('deliveryContext',{}).get('isRedelivery'):
+                        continue
+                    eid = event.get('webhookEventId') or message_data.get('id')
+                    if eid and not storage.consume_security_limit('line-daily-event:'+digest(eid),1,86400):
+                        continue
+                    try:
+                        answer = daily.handle(target,daily_input,post_data.get('params'))
+                    except ValueError as error:
+                        answer = line_menu.reply(str(error),[{'type':'message','label':'日報設定','text':'日報設定'}])
+                    except Exception:
+                        app.logger.warning('LINE daily report unavailable')
+                        answer = line_menu.reply('日報暫時無法讀取，請稍後再試。')
+                    try:
+                        service.line_request('reply',{'replyToken':event['replyToken'],'messages':[answer]})
+                    except Exception:
+                        app.logger.warning('LINE daily reply unavailable')
+                    continue
                 if event.get('type') == 'postback':
                     is_file = False
                     try:
                         postback = event.get('postback') or {}
                         data = postback.get('data')
+                        if isinstance(data, str) and data.startswith('la:'):
+                            assistant.receive(event, target, data, postback=True)
+                            continue
                         is_file = isinstance(data, str) and data.startswith('lf:')
-                        if is_file:
+                        if data in ('lm:work','lm:news'):
+                            if event.get('deliveryContext', {}).get('isRedelivery'):
+                                continue
+                            owner = storage.line_reminder_owner(digest(target))
+                            if assistant.available(owner) and assistant.conversation(owner,target):
+                                assistant.receive(event,target,'我的作業' if data=='lm:work' else '最新公告')
+                                continue
+                            message = web_shortcuts(line_menu,service,data=='lm:work')
+                        elif is_file:
                             if event.get('deliveryContext', {}).get('isRedelivery'):
                                 continue
                             message = file_menu.handle_postback(data, target)
@@ -260,6 +335,8 @@ def register_notification_routes(app, storage, current_user, login_required, ser
                     choices = response.setdefault('quickReply', {}).setdefault('items', [])
                     if len(choices) < 13:
                         choices.append({'type': 'action', 'action': {'type': 'message', 'label': '找附件', 'text': '找附件'}})
+                    if len(choices) < 13:
+                        choices.append({'type':'action','action':{'type':'message','label':'今日日報','text':'日報'}})
                     if event.get('replyToken') and not event.get('deliveryContext', {}).get('isRedelivery'):
                         try:
                             service.line_request('reply', {'replyToken': event['replyToken'], 'messages': [response]})
@@ -275,6 +352,10 @@ def register_notification_routes(app, storage, current_user, login_required, ser
                             service.reply_linked(event["replyToken"])
                         except Exception:
                             app.logger.warning("LINE binding reply unavailable")
+                elif not match:
+                    question = command(text)
+                    if question:
+                        assistant.receive(event, target, question)
         except (ValueError, TypeError, AttributeError):
             return {"ok": False}, 400
         return {"ok": True}

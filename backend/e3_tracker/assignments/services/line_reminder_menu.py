@@ -123,6 +123,9 @@ class LineReminderMenu:
             start = int(TAIPEI_TZ.localize(datetime.strptime(value.upper(), '%Y-%m-%dT%H:%M')).timestamp())
         except ValueError:
             raise ValueError('日期與時間無效，請重新選擇。') from None
+        return self.schedule(owner, target, key, item, start)
+
+    def schedule(self, owner, target, key, item, start):
         # Same account, assignment and minute share one plan across retries and fresh menus.
         request_id = f'line-menu:{start}'
         plan_id = digest(f'{key}:{request_id}')

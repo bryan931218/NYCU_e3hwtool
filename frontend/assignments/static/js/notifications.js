@@ -92,6 +92,7 @@ function renderChannels() {
   byId("notifyLine").disabled = !state.line_ready || !state.line_linked;
   if (!state.line_ready || !state.line_linked) byId("notifyLine").checked = false;
   byId("notifySiteAnnouncement").disabled = byId("notifyLine").disabled || !byId("notifyLine").checked;
+  updateDaily();
   byId("linkLine").disabled = !state.line_ready;
   byId("linkLine").hidden = state.line_linked;
   byId("unlinkLine").hidden = !state.line_linked;
@@ -104,6 +105,15 @@ function renderChannels() {
   byId("syncNote").textContent = state.sync_error ? "目前無法更新 E3 作業，請重新登入。既有作業仍會依設定提醒。" : "";
 }
 
+function updateDaily() {
+  const enabled = state.line_ready && state.line_linked && byId("notifyLine").checked;
+  const daily = byId("notifyDaily");
+  daily.disabled = !enabled;
+  if (!enabled) daily.checked = false;
+  byId("dailyTime").disabled = !daily.checked;
+  byId("dailyQuietRow").hidden = !daily.checked;
+}
+
 function applyPreferences(prefs) {
   byId("notifyNew").checked = prefs.new_assignment;
   byId("notifyGraded").checked = !!prefs.assignment_graded;
@@ -114,6 +124,9 @@ function applyPreferences(prefs) {
   byId("notifyBrowser").checked = prefs.browser_enabled;
   byId("notifyLine").checked = prefs.line_enabled;
   byId("notifySiteAnnouncement").checked = !!prefs.site_announcement;
+  byId("notifyDaily").checked = !!prefs.line_daily;
+  byId("dailyQuiet").checked = !!prefs.daily_quiet;
+  byId("dailyTime").value = prefs.daily_time || "08:00";
   byId("dayInputs").replaceChildren(); prefs.days_before.forEach(addDay);
   updateDayControls();
 }
@@ -133,6 +146,41 @@ async function hashSubscription() {
     (value) => value.toString(16).padStart(2, "0")).join("") : "";
 }
 
+function renderDaily(report) {
+  function add(parent, tag, value, css) {
+    const node = document.createElement(tag);
+    node.textContent = value;
+    if (css) node.className = css;
+    parent.append(node);
+    return node;
+  }
+  const card = byId("dailyCard");
+  card.replaceChildren();
+  const header = add(card, "div", "", "daily-head");
+  add(header, "b", "E3 日報　·　" + report.date);
+  add(header, "strong", "今天 " + report.counts[0] + " 件　明天 " + report.counts[1] + " 件");
+  add(header, "div", report.insight);
+  const list = add(card, "div", "", "daily-list");
+  add(list, "small", "未來七天 · 每日到期件數");
+  const week = add(list, "div", "", "daily-week");
+  report.counts.forEach((n,i) => add(add(week, "span", report.labels[i], n >= 2 ? "busy" : ""), "b", n));
+  for (const item of report.highlights) {
+    const row = add(list, "div", "", item.today ? "daily-task today" : "daily-task");
+    add(row, "b", item.when);
+    add(row, "strong", item.title);
+    add(row, "small", [item.course, item.personal ? "個人期限" : !item.key ? "自訂待辦" : ""].filter(Boolean).join(" · "));
+  }
+  report.details.forEach(line => add(list, "p", line));
+  add(list, "small", report.freshness, report.stale ? "stale" : "");
+}
+byId("notifyDaily").addEventListener("change", updateDaily);
+byId("dailyPreview").addEventListener("click", () => action(byId("dailyPreview"), async () => {
+  const card = byId("dailyCard");
+  if (card.hidden) renderDaily((await api("daily")).report);
+  card.hidden = !card.hidden;
+  byId("dailyPreview").setAttribute("aria-expanded", String(!card.hidden));
+  byId("dailyPreview").textContent = card.hidden ? "預覽今天" : "收起預覽";
+}));
 byId("notifyDue").addEventListener("change", updateDayControls);
 byId("notifyLine").addEventListener("change", renderChannels);
 byId("addDay").addEventListener("click", () => addDay());
@@ -144,6 +192,10 @@ form.addEventListener("submit", async (event) => {
       assignment_graded: byId("notifyGraded").checked,
       new_announcement: byId("notifyAnnouncement").checked, new_mail: byId("notifyMail").checked,
       site_announcement: byId("notifySiteAnnouncement").checked,
+      ...Object.fromEntries(Object.entries({
+        line_daily: byId("notifyDaily").checked, daily_quiet: byId("dailyQuiet").checked,
+        daily_time: byId("dailyTime").value || "08:00",
+      }).filter(([key,value]) => value !== state.preferences[key])),
       deadline_changes: byId("notifyDeadlineChanges").checked,
       browser_enabled: byId("notifyBrowser").checked, line_enabled: byId("notifyLine").checked,
       days_before: [...byId("dayInputs").querySelectorAll("input")].map((input) => Number(input.value)),

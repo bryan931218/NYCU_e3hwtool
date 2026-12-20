@@ -172,7 +172,7 @@ def _should_record(response) -> bool:
     path = request.path or "/"
     if path.startswith(("/assets/", "/static/", "/admin/")):
         return False
-    if path in {"/healthz", "/favicon.ico", "/traffic-stats"}:
+    if path in {"/healthz", "/favicon.ico", "/traffic-stats", "/line/attachment"}:
         return False
     return True
 
