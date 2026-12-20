@@ -1,13 +1,19 @@
 """Private, same-account student reads. E3 credentials never go into a response."""
+import hashlib
+import hmac
 import threading
 
 import requests
-from flask import request
+from flask import abort, render_template, request
 
 from ..services.course_announcements import AnnouncementSessionExpired
 from ..services.desk_context import desk_context
 from ..services.weekly_schedule import WeeklySchedule
 from ..services.student_desk import cached_module, read_student_desk
+
+
+def desk_storage_key(app, username):
+    return hmac.new(str(app.secret_key).encode(), str(username).encode(), hashlib.sha256).hexdigest()[:24]
 
 
 def register_student_desk(app, storage, current_user, login_required, catalog):
@@ -16,6 +22,23 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
 
     def reply(http_code, **body):
         return {"ok": http_code == 200, **body}, http_code, {"Cache-Control": "private, no-store"}
+
+    @app.get("/timetable")
+    @login_required
+    def timetable():
+        user = current_user()
+        if user.get("is_guest"):
+            abort(403)
+        username = user["username"]
+        try:
+            term, courses, semesters = catalog.scope(username, request.args.get("semester") or None)
+        except ValueError:
+            term, courses, semesters = "", [], []
+        return render_template(
+            "assignments/pages/timetable.html", course_page="timetable", course_page_title="週課表",
+            workspace_semester=term, courses=courses, semesters=semesters,
+            onboarding_key=desk_storage_key(app, username),
+        ), 200, {"Cache-Control": "private, no-store"}
 
     @app.post("/api/student-desk/context")
     @login_required

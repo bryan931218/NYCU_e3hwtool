@@ -30,6 +30,15 @@ const stamp = ts => {
   return value ? value.day.slice(5).replace("-", "/") + " " + value.time : "";
 };
 
+export async function readDesk(api, semester, payload, signal) {
+  const result = await fetch(api, { method: "POST", signal, cache: "no-store",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, semester }) });
+  if (result.redirected) throw new Error("請重新登入後再試。");
+  const data = await result.json();
+  if (!result.ok || !data.ok) throw new Error(data.error || "暫時無法讀取。");
+  return data;
+}
+
 export function initStudentDesk(ctx, root) {
   const dialog = byId("deskCourse");
   const api = root.dataset.studentApi;
@@ -44,14 +53,7 @@ export function initStudentDesk(ctx, root) {
   let semester;
   const quizStatus = byId("deskQuizStatus");
 
-  async function request(payload, signal) {
-    const result = await fetch(api, { method: "POST", signal, cache: "no-store",
-      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, semester: term() }) });
-    if (result.redirected) throw new Error("請重新登入後再試。");
-    const data = await result.json();
-    if (!result.ok || !data.ok) throw new Error(data.error || "暫時無法讀取。");
-    return data;
-  }
+  const request = (payload, signal) => readDesk(api, term(), payload, signal);
 
   function loadQuizzes(force = false) {
     if (quizPending) return quizPending;

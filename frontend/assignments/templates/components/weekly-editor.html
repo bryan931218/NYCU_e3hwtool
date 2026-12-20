@@ -1,0 +1,21 @@
+    <dialog id="deskWeekly" aria-labelledby="weeklyTitle">
+        <div class="desk-heading"><h2 id="weeklyTitle">編輯時段</h2><button type="button" aria-label="關閉">×</button></div>
+        <div class="week-days" role="group" aria-label="星期"></div>
+        <div id="classSlots"></div>
+        <button type="button" id="addSlot">＋ 新增上課時段</button>
+        <form id="editSlot" hidden>
+            <label>課程<select name="course" required></select></label>
+            <div class="slot-times">
+                <label>開始<input type="time" name="start" required></label>
+                <label>結束<input type="time" name="end" required></label>
+            </div>
+            <label>教室<input name="room" maxlength="40" autocomplete="off" placeholder="選填"></label>
+            <p role="alert" hidden></p>
+            <div class="slot-actions">
+                <button type="button" id="removeSlot">刪除時段</button>
+                <button type="button" id="cancelSlot">取消</button>
+                <button type="submit">儲存</button>
+            </div>
+        </form>
+        <small id="slotScope"></small>
+    </dialog>

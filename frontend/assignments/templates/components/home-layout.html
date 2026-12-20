@@ -1,0 +1,15 @@
+<dialog id="layoutEditor" aria-labelledby="layoutTitle">
+    <header class="desk-heading">
+        <h2 id="layoutTitle">編排首頁</h2>
+        <button type="button" data-layout-close aria-label="關閉">×</button>
+    </header>
+    <p>拖曳區塊或用箭頭排序。窄螢幕會依序排成一欄。</p>
+    <div id="layoutPreview" aria-hidden="true"></div>
+    <div id="layoutList"></div>
+    <p role="alert" hidden></p>
+    <footer>
+        <button type="button" id="layoutReset">還原預設</button>
+        <button type="button" data-layout-close>取消</button>
+        <button type="button" id="layoutSave">儲存</button>
+    </footer>
+</dialog>

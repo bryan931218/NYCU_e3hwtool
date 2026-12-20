@@ -4,7 +4,19 @@ import { courseName, deskItems, dateLabel } from "../assignments/static/js/workb
 import { createUnreadUpdater } from "../assignments/static/js/course-message-unread.js";
 
 import { validSlot, courseOrder, mergeMeetings } from "../assignments/static/js/workbench/course-shortcuts.js";
+import { readLayout } from "../assignments/static/js/workbench/home-layout.js";
 import { compareNames, zipDirectory } from "../assignments/static/js/workbench/zip-check.js";
+
+test("layout restores the chosen order and width, adding new sections and rejecting invalid entries", () => {
+  const ids = ["banner", "agenda", "today", "courses", "messages"];
+  const result = readLayout(ids, [{id:"today", span:3}, {id:"agenda", span:8, off:true}, null,
+    {id:"today", span:6}, {id:"unknown"}, {id:"banner", span:4, off:"false"}]);
+  assert.deepEqual(result.map(t => t.id), ["today", "agenda", "banner", "courses", "messages"]);
+  assert.deepEqual(result.map(t => t.span), [3,4,4,2,2]);
+  assert.deepEqual(result.map(t => t.off), [false,true,false,false,false]);
+  assert.deepEqual(readLayout(ids, {}), readLayout(ids, ids.map(id => ({ id, off:true }))));
+  assert.deepEqual(readLayout(["agenda"], result), [{id:"agenda", span:4, off:false}]);
+});
 
 const now = Date.parse("2026-10-05T12:00:00+08:00") / 1000;
 const midnight = now + 12 * 3600;

@@ -1,5 +1,6 @@
 import { adjacentCalendarDay, calendarAssignments, courseName, quizDeadlines, taipeiDeadline, withCourseSchedule } from "./deadline-calendar.js";
 import { initStudentDesk, node, button, link } from "./student-desk.js";
+import { initLayout } from "./home-layout.js";
 import { courseShortcuts } from "./course-shortcuts.js";
 const byId = id => document.getElementById(id);
 const weekdays = "日一二三四五六";
@@ -69,6 +70,7 @@ export function register(ctx) {
 export function initialize(ctx) {
   const root = byId("viewOverview");
   if (!root) return;
+  initLayout(ctx, root);
   const live = initStudentDesk(ctx, root);
   ctx.getDeskQuizzes = live.quizzes;
   const detail = byId("deskDetail");

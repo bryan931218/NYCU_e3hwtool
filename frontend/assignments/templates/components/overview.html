@@ -1,20 +1,21 @@
 <section id="viewOverview" class="overview{% if initial_view != 'overview' %} hidden{% endif %}" aria-label="作業總覽"
     {% if user and not guest_mode and not is_admin_view %}data-student-api="{{ url_for('student_desk') }}" data-task-context="{{ url_for('student_context') }}" data-mobile-api="{{ 1 if user.moodle_token else 0 }}"{% endif %}>
-    <div class="desk-banner">
-        {% include 'assignments/components/campus.html' %}
-        <div class="banner-copy">
-            <time id="deskDate"></time>
-            <h2 id="deskHeadline">作業總覽</h2>
-            <div id="deskSummary"></div>
-        </div>
-    </div>
     <nav class="desk-mobile-nav" aria-label="總覽捷徑">
         <a href="#agendaHeading">作業與考試</a>
         {% if not is_admin_view and not guest_mode %}<a href="#deskInbox">公告與信件</a>{% endif %}
+        {% if not is_admin_view and not guest_mode %}<a href="#deskToday">課表</a>{% endif %}
         <a href="#deskResources" id="courseJump" hidden>成績與教材</a>
     </nav>
     <div class="desk-grid">
-        <section class="desk-panel agenda" aria-labelledby="agendaHeading">
+        <div class="desk-banner" data-tile="banner">
+            {% include 'assignments/components/campus.html' %}
+            <div class="banner-copy">
+                <time id="deskDate"></time>
+                <h2 id="deskHeadline">作業總覽</h2>
+                <div id="deskSummary"></div>
+            </div>
+        </div>
+        <section class="desk-panel agenda" data-tile="agenda" aria-labelledby="agendaHeading">
             <div class="desk-heading">
                 <h2 id="agendaHeading">作業與考試</h2>
                 <div class="desk-tabs" role="group" aria-label="事項狀態">
@@ -39,30 +40,35 @@
             <div id="deskItems"></div>
             <button type="button" id="deskMore" hidden>顯示更多</button>
         </section>
-        <aside class="desk-side">
-            <section class="desk-panel resources" id="deskResources" hidden>
-                <div class="desk-heading">
-                    <h2>我的課程 <small id="deskCourseCount"></small></h2>
-                    {% if not guest_mode and not is_admin_view %}
-                    <button type="button" id="openWeekly" aria-haspopup="dialog">週課表</button>
-                    {% endif %}
+        {% if not guest_mode and not is_admin_view %}
+        <section class="desk-panel" id="deskToday" data-tile="today">
+            <div class="desk-heading"><h2>今日課表</h2><a data-course-semester-link href="{{ url_for('timetable', semester=selected_semester) }}">整週課表 →</a></div>
+            <div id="dailySlots"></div>
+            <small id="weekStatus" hidden></small>
+        </section>
+        {% endif %}
+        <section class="desk-panel resources" id="deskResources" data-tile="courses" hidden>
+            <div class="desk-heading">
+                <h2>我的課程 <small id="deskCourseCount"></small></h2>
+            </div>
+            <div id="deskCourses"></div>
+        </section>
+        {% if not guest_mode and not is_admin_view %}
+        <section class="desk-panel" id="deskInbox" data-tile="messages" aria-label="近期課程訊息">
+            <div class="desk-heading">
+                <div class="desk-tabs" role="group" aria-label="訊息類別">
+                    <button type="button" data-inbox="announcements" aria-pressed="true">公告 <span></span></button>
+                    <button type="button" data-inbox="mail" aria-pressed="false">信件 <span></span></button>
                 </div>
-                <div id="deskCourses"></div>
-            </section>
-            {% if not guest_mode and not is_admin_view %}
-            <section class="desk-panel" id="deskInbox" aria-label="近期課程訊息">
-                <div class="desk-heading">
-                    <div class="desk-tabs" role="group" aria-label="訊息類別">
-                        <button type="button" data-inbox="announcements" aria-pressed="true">公告 <span></span></button>
-                        <button type="button" data-inbox="mail" aria-pressed="false">信件 <span></span></button>
-                    </div>
-                    <a href="{{ url_for('course_messages_page', semester=selected_semester) }}">查看全部 →</a>
-                </div>
-                <div id="deskRecent"></div>
-            </section>
-            {% endif %}
-        </aside>
+                <a href="{{ url_for('course_messages_page', semester=selected_semester) }}">查看全部 →</a>
+            </div>
+            <div id="deskRecent"></div>
+        </section>
+        {% endif %}
     </div>
+    {% if not is_admin_view %}
+    {% include 'assignments/components/home-layout.html' %}
+    {% endif %}
 </section>
 <div class="overview desk-dialogs">
     <dialog id="deskDetail" aria-labelledby="detailTitle">
@@ -115,33 +121,6 @@
             </details>
         </template>
     </dialog>
-    {% if not guest_mode and not is_admin_view %}
-    <dialog id="deskWeekly" aria-labelledby="weeklyTitle">
-        <div class="desk-heading"><h2 id="weeklyTitle">週課表</h2><button type="button" aria-label="關閉">×</button></div>
-        <div class="week-sync">
-            <span id="weekStatus" role="status"></span>
-            <button id="syncWeek" type="button">同步課表</button>
-        </div>
-        <div class="week-days" role="group" aria-label="星期"></div>
-        <div id="classSlots"></div>
-        <button type="button" id="addSlot">＋ 新增上課時段</button>
-        <form id="editSlot" hidden>
-            <label>課程<select name="course" required></select></label>
-            <div class="slot-times">
-                <label>開始<input type="time" name="start" required></label>
-                <label>結束<input type="time" name="end" required></label>
-            </div>
-            <label>教室<input name="room" maxlength="40" autocomplete="off" placeholder="選填"></label>
-            <p role="alert" hidden></p>
-            <div class="slot-actions">
-                <button type="button" id="removeSlot">刪除時段</button>
-                <button type="button" id="cancelSlot">取消</button>
-                <button type="submit">儲存</button>
-            </div>
-        </form>
-        <small id="slotScope"></small>
-    </dialog>
-    {% endif %}
     <dialog id="deskCourse" aria-labelledby="courseDeskName">
         <div class="desk-heading"><h2 id="courseDeskName"></h2><button type="button" aria-label="關閉">×</button></div>
         <div id="deskShortcuts"></div>

@@ -1,0 +1,67 @@
+.desk:not([data-work-mode="overview"]) #arrangeHome, .overview .tile-off { display:none !important; }
+#viewOverview { container:home / inline-size; }
+.desk-mobile-nav:not(:has(a:not([hidden],.tile-off))) { display:none; }
+.desk-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; align-items:start; }
+.desk-grid > * { min-width:0; scroll-margin-top:110px; container-type:inline-size; }
+@container home (min-width:900px) {
+  .desk-grid { grid-template-columns:repeat(6,minmax(0,1fr)); gap:18px; }
+  .desk-grid > * { grid-column:span var(--width,6); }
+  .desk-grid.packed { grid-auto-rows:4px; row-gap:0; }
+  .desk-grid.packed > * { grid-row-end:span var(--rows,50); }
+}
+#deskToday a { font-size:13px; color:var(--primary); }
+#dailySlots { margin-top:12px; display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr)); }
+#dailySlots button { display:grid; text-align:left; gap:4px; padding:10px 12px; border-radius:10px; border-left:4px solid var(--accent); background:color-mix(in srgb,var(--accent) 10%,var(--card)); overflow-wrap:anywhere; }
+#dailySlots button:hover { background:var(--soft); }
+#dailySlots p { margin:0; }
+#dailySlots .is-active small { color:var(--primary); font-weight:700; }
+#layoutEditor { width:min(520px,100% - 24px); max-height:92dvh; padding:20px; }
+#layoutEditor .desk-heading h2 { margin:0; }
+#layoutEditor p { font-size:13px; }
+#layoutEditor [role=alert] { color:var(--danger,#bc5140); }
+#layoutPreview { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:5px; padding:10px; margin:16px 0; background:var(--bg); border:1px solid var(--hair); border-radius:14px; }
+#layoutPreview span { display:grid; place-items:center; padding:7px 2px; font-size:12px; color:var(--primary); background:var(--soft); font-weight:650; border-radius:7px; cursor:grab; touch-action:none; user-select:none; }
+#layoutList > div { display:flex; gap:5px; align-items:center; min-width:0; padding:8px 0; border-bottom:1px solid var(--hair); }
+#layoutList .layout-grip { display:grid; place-items:center; color:var(--muted); font-size:22px; cursor:grab; padding:0 6px; touch-action:none; user-select:none; }
+#layoutEditor .moving { opacity:.45; }
+#layoutEditor .landing { outline:2px dashed var(--primary); outline-offset:-2px; border-radius:9px; }
+#layoutList label { display:flex; align-items:center; gap:9px; flex:auto; cursor:pointer; font-weight:600; min-height:36px; }
+#layoutList input { margin:0; width:17px; height:17px; flex:none; accent-color:var(--primary); cursor:pointer; }
+#layoutList select { border:1px solid var(--border); border-radius:8px; padding:6px; background:var(--card); color:var(--fg); font:inherit; font-size:13px; }
+#layoutList button { color:var(--fg); background:var(--card-2); border-radius:9px; width:36px; height:36px; font:18px system-ui; }
+#layoutList button:disabled { opacity:.25; }
+#layoutEditor footer { display:flex; align-items:center; gap:6px; margin-top:18px; }
+#layoutEditor footer button { padding:9px 15px; border-radius:9px; font-weight:650; }
+#layoutEditor #layoutReset { margin-right:auto; color:var(--muted); padding-inline:5px; }
+#layoutEditor #layoutSave { color:var(--card); background:var(--primary); padding-inline:22px; }
+@container (max-width:490px) {
+  .desk-banner .banner-copy { padding:20px; }
+  .banner-copy h2 { font-size:22px; }
+  .banner-copy { background:linear-gradient(90deg,var(--air),color-mix(in srgb,var(--air) 88%,transparent) 55%, transparent); }
+  .agenda-row .agenda-open { flex-direction:column; align-items:start; gap:4px; padding:6px 0; margin:0; }
+  .agenda-name { max-width:100%; }
+  .agenda-meta { display:flex; flex-wrap:wrap; gap:3px 8px; padding-left:12px; }
+  .agenda-meta strong,.agenda-meta small,.agenda-name small { font-size:12px; }
+  .agenda-week { grid-template-columns:18px minmax(0,1fr) 18px; gap:2px; }
+  .agenda-tools kbd { display:none; }
+  #deskWeek { gap:2px; grid-template-columns:repeat(7,minmax(0,1fr)); }
+  #deskWeek button { min-width:0; }
+  #deskWeek button strong { font-size:13px; }
+  #deskWeek small { font-size:11px; }
+  #deskWeek span { gap:1px; }
+  .desk-tabs button { padding:6px; font-size:12px; }
+  .course-access > div :is(button,a) { padding-inline:6px; }
+}
+@media (max-width:1300px) {
+  .desk #arrangeHome { padding:0; gap:0; font-size:0; width:36px; height:38px; min-height:38px; }
+}
+@media (max-width:480px) {
+  #layoutEditor { padding:15px 12px; }
+  #layoutList > div { gap:3px; }
+  #layoutList .layout-grip { padding:0 2px; font-size:18px; }
+  #layoutList label { gap:4px; font-size:13px; }
+  #layoutList select { font-size:12px; padding:6px 2px; }
+  #layoutList button { width:32px; flex:none; }
+  #layoutPreview span { font-size:11px; }
+  .desk .workspace-commands #arrangeHome { border:none; background:none; }
+}

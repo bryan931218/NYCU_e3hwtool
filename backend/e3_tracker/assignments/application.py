@@ -1,6 +1,6 @@
 from e3_tracker.assignments.routes.assignments import register_assignments_routes
 from e3_tracker.assignments.routes.dashboard import register_dashboard_routes
-from e3_tracker.assignments.routes.student_desk import register_student_desk
+from e3_tracker.assignments.routes.student_desk import desk_storage_key, register_student_desk
 from e3_tracker.assignments.routes.notifications import register_notification_routes
 from e3_tracker.assignments.routes.course_announcements import register_course_announcement_routes, register_course_message_entry
 from e3_tracker.assignments.services.course_announcements import CourseAnnouncementService
@@ -16,8 +16,6 @@ from e3_tracker.assignments.domain.assignment_actions import effective_result
 from e3_tracker.assignments.services.session_identity import SessionIdentitySync
 from e3_tracker.platform.services.account_identity import AccountIdentities
 import base64
-import hashlib
-import hmac
 import json
 import os
 import secrets
@@ -706,9 +704,7 @@ def register_assignment_site(
             "stats_version": stats_version_value,
             "now_ts": now_ts,
             "preferences": preferences,
-            "onboarding_key": "guest" if guest_mode else hmac.new(
-                str(app.secret_key).encode(), str(user["username"]).encode(), hashlib.sha256
-            ).hexdigest()[:24],
+            "onboarding_key": "guest" if guest_mode else desk_storage_key(app, user["username"]),
             "ignored_semester_count": ignored_semester_count,
             "cache_ts": cache_ts_val,
             "last_updated_ts": cache_ts_val,

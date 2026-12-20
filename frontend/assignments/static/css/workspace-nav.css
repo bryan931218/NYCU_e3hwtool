@@ -54,8 +54,6 @@
   [data-rail="compact"] .workspace-nav .rail-group { margin:12px 8px; font-size:0; padding:0; }
 }
 @media (min-width:861px) and (max-width:1110px) {
-  html:not([data-rail="compact"]) .desk:has(.workspace-rail) .desk-grid { grid-template-columns:minmax(0,1fr); }
-  html:not([data-rail="compact"]) .desk:has(.workspace-rail) .desk-side { display:grid; grid-template-columns:1fr 1fr; }
   html:not([data-rail="compact"]) .desk:has(.workspace-rail) .desk-modes .seg-btn { padding-inline:8px; }
   html:not([data-rail="compact"]) .desk:has(.workspace-rail) .workspace-refresh { font-size:0; gap:0; width:38px; padding:0; }
 }

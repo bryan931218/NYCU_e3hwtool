@@ -1,0 +1,30 @@
+{% extends "assignments/pages/course_workspace.html" %}
+{% block page_assets %}
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/overview.css') }}">
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/timetable.css') }}">
+<script nonce="{{ csp_nonce() }}" type="module" src="{{ url_for('frontend_asset', filename='assignments/js/timetable.js') }}"></script>
+{% endblock %}
+{% block page_content %}
+{% if courses %}
+<div id="weeklyPage" class="overview" data-key="{{ onboarding_key }}" data-student-api="{{ url_for('student_desk') }}">
+    <div class="timetable-tools">
+        <select aria-label="選擇學期" data-course-semester>
+            {% for term in semesters %}<option value="{{ term.key }}" {% if term.key == workspace_semester %}selected{% endif %}>{{ term.label or term.key }}</option>{% endfor %}
+        </select>
+        <span id="weekStatus" role="status"></span>
+        <button type="button" id="syncWeek">同步課表</button>
+        <button type="button" id="openWeekly" aria-haspopup="dialog">編輯時段</button>
+    </div>
+    <div hidden>
+        {% for course in courses %}
+        <div data-course-id="{{ course.id }}" data-course-title="{{ course.title }}" data-semester="{{ workspace_semester }}"></div>
+        {% endfor %}
+    </div>
+    <div id="weekGrid" aria-label="每週上課時間"></div>
+    <section id="unscheduled" hidden><h2>未排時段</h2><div></div></section>
+    {% include 'assignments/components/weekly-editor.html' %}
+</div>
+{% else %}
+<p>尚未取得這學期的課程。<a href="{{ url_for('index') }}">回作業追蹤更新課程 →</a></p>
+{% endif %}
+{% endblock %}

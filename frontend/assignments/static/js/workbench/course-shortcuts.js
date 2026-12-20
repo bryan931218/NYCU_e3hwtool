@@ -50,7 +50,7 @@ export function courseShortcuts(ctx, root, live) {
   const dialog = byId("deskWeekly");
   const form = byId("editSlot");
   const mobileApi = root.dataset.mobileApi === "1";
-  const local = dialog && ctx.config.onboardingKey;
+  const local = root.dataset.studentApi && ctx.config.onboardingKey;
   const cards = new Map();
   const title = id => courseName(cards.get(id).dataset.courseTitle);
   const mainPanel = mobileApi ? "materials" : "grades";
@@ -76,7 +76,7 @@ export function courseShortcuts(ctx, root, live) {
       return true;
     } catch {
       const error = "此裝置無法儲存，請允許瀏覽器使用本機儲存空間。";
-      if (dialog.open) warn(error);
+      if (dialog?.open) warn(error);
       else ctx.showToast(error, "warning");
       return false;
     }
@@ -95,8 +95,10 @@ export function courseShortcuts(ctx, root, live) {
     const controller = new AbortController();
     sync = controller;
     const current = key;
-    syncButton.disabled = true;
+    if (syncButton) syncButton.disabled = true;
     status.textContent = "正在同步校方課表…";
+    const notice = byId("dailySlots")?.querySelector("p");
+    if (notice && !slots.length) notice.textContent = status.textContent;
     try {
       const data = await live.weekly(controller.signal);
       if (controller !== sync || current !== key || ctx.currentSemesterFilters[0] !== semester) return;
@@ -107,7 +109,7 @@ export function courseShortcuts(ctx, root, live) {
           status.textContent = "無法儲存課表，請允許瀏覽器儲存資料。";
           return;
         }
-        if (dialog.open && form.hidden) view(selectedDay);
+        if (dialog?.open && form.hidden) view(selectedDay);
       }
       if (data.pending && attempt < 9) {
         retry = setTimeout(() => refreshWeek(attempt + 1), Math.min(5500, 1200 * (attempt + 1)));
@@ -122,7 +124,10 @@ export function courseShortcuts(ctx, root, live) {
         refreshAfter = Date.now() + 60000;
       }
     } finally {
-      if (controller === sync) syncButton.disabled = false;
+      if (controller === sync && syncButton) syncButton.disabled = false;
+      if (controller === sync && refreshAfter && notice?.isConnected && !slots.length) {
+        notice.textContent = "尚無時段，可到週課表確認。";
+      }
     }
   }
 
@@ -179,6 +184,37 @@ export function courseShortcuts(ctx, root, live) {
   function render() {
     clearTimeout(timer);
     const ts = Date.now() / 1000;
+    const now = clock(ts);
+    const meetings = slots.filter(s => cards.has(s.course)).sort((a, b) => a.start.localeCompare(b.start));
+    if (live.drawTable) {
+      live.drawTable({ cards, meetings, now, title, openEditor });
+    } else {
+      const daily = byId("dailySlots");
+      if (daily) {
+        const today = meetings.filter(s => s.day === now.day);
+        const lessons = today.map(slot => {
+          const row = button("", () => live.openCourse(cards.get(slot.course), mainPanel));
+          row.style.setProperty("--accent", ctx.courseAccent("e3:" + slot.course));
+          const active = slot.start <= now.time && slot.end > now.time;
+          row.append(node("strong", title(slot.course)), node("small",
+            [active ? "上課中" : "", slot.start + "–" + slot.end, slot.room].filter(Boolean).join(" · ")));
+          if (active) row.className = "is-active";
+          return row;
+        });
+        daily.replaceChildren(...(lessons.length ? lessons : [node("p", meetings.length
+          ? "今天沒有排課。" : "尚無時段，可到週課表確認。")]));
+      }
+      renderCourses(ts);
+    }
+    if (!meetings.length || document.hidden || ctx.currentViewMode !== "overview") return;
+    // Update only at the next class boundary or Taipei midnight.
+    const next = meetings.filter(s => s.day === now.day).flatMap(s => [s.start, s.end])
+      .filter(time => time > now.time).sort()[0] || "24:00";
+    const date = taipeiDeadline(ts).day;
+    timer = setTimeout(render, Date.parse(date + "T" + next + ":00+08:00") - Date.now() + 100);
+  }
+
+  function renderCourses(ts) {
     const rows = courseOrder([...cards.keys()], pins, slots, ts);
     const count = Math.max(3, rows.filter(row => row.slot || row.pinned).length);
     list.replaceChildren(...(expanded ? rows : rows.slice(0, count)).map(courseRow));
@@ -192,13 +228,6 @@ export function courseShortcuts(ctx, root, live) {
       more.setAttribute("aria-expanded", String(expanded));
       list.append(more);
     }
-    if (!slots.length || document.hidden || ctx.currentViewMode !== "overview") return;
-    // Update only at the next class boundary or Taipei midnight.
-    const now = clock(ts);
-    const next = slots.filter(s => s.day === now.day).flatMap(s => [s.start, s.end])
-      .filter(time => time > now.time).sort()[0] || "24:00";
-    const date = taipeiDeadline(ts).day;
-    timer = setTimeout(render, Date.parse(date + "T" + next + ":00+08:00") - Date.now() + 100);
   }
 
   function warn(message) {
@@ -209,6 +238,7 @@ export function courseShortcuts(ctx, root, live) {
   function edit(slot) {
     editing = slot;
     form.hidden = false;
+    byId("classSlots").hidden = true;
     byId("addSlot").hidden = true;
     byId("removeSlot").hidden = !slot;
     form.elements.course.value = slot?.course || cards.keys().next().value;
@@ -219,10 +249,14 @@ export function courseShortcuts(ctx, root, live) {
     form.elements.course.focus();
   }
   function view(day) {
-    selectedDay = day;
     form.hidden = true;
+    byId("classSlots").hidden = false;
     editing = null;
     byId("addSlot").hidden = false;
+    selectDay(day);
+  }
+  function selectDay(day) {
+    selectedDay = day;
     for (const item of dialog.querySelectorAll("[data-weekday]")) {
       const n = slots.filter(s => s.day === Number(item.dataset.weekday) && cards.has(s.course)).length;
       item.classList.toggle("has-classes", n > 0);
@@ -233,7 +267,7 @@ export function courseShortcuts(ctx, root, live) {
       .sort((a, b) => a.start.localeCompare(b.start)).map(slot => {
         const row = node("div");
         row.style.setProperty("--accent", ctx.courseAccent("e3:" + slot.course));
-        const label = button(title(slot.course), () => live.openCourse(cards.get(slot.course), mainPanel));
+        const label = button(title(slot.course), () => edit(slot));
         if (slot.automatic) label.append(node("span", "校方", "slot-origin"));
         label.append(node("small", slot.start + "–" + slot.end + (slot.room ? " · " + slot.room : "")));
         row.append(label, button("編輯", () => edit(slot)));
@@ -241,22 +275,26 @@ export function courseShortcuts(ctx, root, live) {
       });
     byId("classSlots").replaceChildren(...(rows.length ? rows : [node("p", "週" + days[day] + " 尚未加入課程")]));
   }
-  if (local) {
+  function openEditor(day, slot, course) {
+    form.elements.course.replaceChildren(...Array.from(cards.keys(), id => new Option(title(id), id)));
+    const today = clock(Date.now() / 1000).day;
+    const activeDay = Array.from({ length: 7 }, (_, i) => (today + i) % 7)
+      .find(d => slots.some(s => s.day === d && cards.has(s.course)));
+    view(day ?? activeDay ?? today);
+    dialog.showModal();
+    if (slot || course) edit(slot);
+    if (course) form.elements.course.value = course;
+  }
+
+  if (local && dialog) {
     for (const day of [1, 2, 3, 4, 5, 6, 0]) {
-      const pick = button(days[day], () => view(day));
+      const pick = button(days[day], () => selectDay(day));
       pick.dataset.weekday = day;
       pick.setAttribute("aria-label", "週" + days[day]);
       dialog.querySelector(".week-days").append(pick);
     }
     syncButton.addEventListener("click", () => refreshWeek());
-    byId("openWeekly").addEventListener("click", () => {
-      form.elements.course.replaceChildren(...Array.from(cards.keys(), id => new Option(title(id), id)));
-      const today = clock(Date.now() / 1000).day;
-      const activeDay = Array.from({ length: 7 }, (_, i) => (today + i) % 7)
-        .find(day => slots.some(s => s.day === day && cards.has(s.course)));
-      view(activeDay ?? today);
-      dialog.showModal();
-    });
+    byId("openWeekly").addEventListener("click", () => openEditor());
     dialog.querySelector(".desk-heading button").addEventListener("click", () => dialog.close());
     byId("addSlot").addEventListener("click", () => edit(null));
     byId("cancelSlot").addEventListener("click", () => view(selectedDay));
@@ -273,32 +311,42 @@ export function courseShortcuts(ctx, root, live) {
         return warn("這門課已有重疊的上課時段。");
       if (saveEdit([...other, slot])) view(selectedDay);
     });
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && ctx.currentViewMode === "overview" && !dialog.open) {
-        restore(); render();
-        if (Date.now() >= refreshAfter && !syncButton.disabled) refreshWeek();
+  }
+  if (local) {
+    window.addEventListener("storage", event => {
+      if (event.key === key && !dialog?.open) {
+        restore();
+        render();
       }
     });
-  } else if (byId("openWeekly")) byId("openWeekly").hidden = true;
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && ctx.currentViewMode === "overview" && !dialog?.open) {
+        restore(); render();
+        if (Date.now() >= refreshAfter && !syncButton?.disabled) refreshWeek();
+      }
+    });
+  }
 
   return term => {
     cards.clear();
-    for (const card of document.querySelectorAll("#viewCourse .course-card[data-course-id]")) {
+    for (const card of document.querySelectorAll(live.drawTable ? "#weeklyPage [data-course-id]" : "#viewCourse .course-card[data-course-id]")) {
       if (card.dataset.semester === term && card.dataset.courseId !== "custom") cards.set(card.dataset.courseId, card);
     }
-    byId("deskResources").hidden = byId("courseJump").hidden = !cards.size;
-    byId("courseJump").textContent = "我的課程";
-    byId("deskCourseCount").textContent = cards.size + " 門";
+    if (list) {
+      byId("deskResources").hidden = byId("courseJump").hidden = !cards.size;
+      byId("courseJump").textContent = "我的課程";
+      byId("deskCourseCount").textContent = cards.size + " 門";
+    }
     if (local && key !== "e3:weekly:" + local + ":" + term) {
       expanded = false;
-      if (dialog.open) dialog.close();
+      if (dialog?.open) dialog.close();
       key = "e3:weekly:" + local + ":" + term;
-      byId("slotScope").textContent = term + " · 每週重複，台北時間 · 僅儲存在此瀏覽器";
+      if (dialog) byId("slotScope").textContent = term + " · 每週重複，台北時間 · 僅儲存在此瀏覽器";
       restore();
     }
     render();
     const catalog = JSON.stringify([term, ...cards.keys()]);
-    if (local && (lastCatalog !== catalog || (refreshAfter && Date.now() >= refreshAfter && !syncButton.disabled))) {
+    if (local && (lastCatalog !== catalog || (refreshAfter && Date.now() >= refreshAfter && !syncButton?.disabled))) {
       lastCatalog = catalog;
       semester = term;
       clearTimeout(retry);

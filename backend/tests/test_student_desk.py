@@ -215,6 +215,25 @@ class StudentDeskTests(unittest.TestCase):
         self.assertEqual(self.client.post("/preferences", json={"viewMode": "calendar"}).json["preferences"]["view_mode"], "calendar")
         self.assertEqual(self.client.post("/preferences", json={"viewMode": "overview"}).json["preferences"]["view_mode"], "overview")
 
+    def test_timetable_is_private_and_scoped_to_the_selected_semester(self):
+        home = BeautifulSoup(self.client.get("/").data, "html.parser")
+        self.assertIsNotNone(home.select_one("#arrangeHome"))
+        self.assertEqual(len(home.select(".desk-grid > [data-tile]")), 5)
+        self.assertIsNone(home.select_one("#deskWeekly"))
+        self.assertIsNotNone(home.select_one('[data-destination="timetable"]'))
+        response = self.client.get("/timetable?semester=115-1&view_user=other")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        self.assertNotIn("synthetic-test-token", response.get_data(as_text=True))
+        page = BeautifulSoup(response.data, "html.parser")
+        self.assertEqual(page.select_one("#workspaceNav [aria-current]")["data-destination"], "timetable")
+        self.assertEqual(page.select_one("#weeklyPage [data-course-id]")["data-course-id"], "10")
+        self.assertIsNotNone(page.select_one("#deskWeekly"))
+        self.assertNotIn("data-course-id", self.client.get("/timetable?semester=114-1").get_data(as_text=True))
+        self.storage.save_web_session("desk", "student", is_guest=True)
+        self.assertEqual(self.client.get("/timetable").status_code, 403)
+        self.api.assert_not_called()
+
     def test_sidebar_preserves_term_without_overwriting_saved_preferences(self):
         old = dict(COURSE, id=20, title="【114下】線性代數", semester_key="114-2", assignments=[])
         self.storage.save_user_cache("student", {"ts": time.time(), "excel_data": "cHJldmlldw==",
