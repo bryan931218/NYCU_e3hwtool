@@ -66,34 +66,54 @@
 </section>
 <div class="overview desk-dialogs">
     <dialog id="deskDetail" aria-labelledby="detailTitle">
-        <div>
-            <div class="desk-heading"><span id="detailCourse"></span><button type="button" id="detailClose" aria-label="關閉">×</button></div>
-            <h2 id="detailTitle"></h2>
-            <p id="detailDue"></p>
+        <div class="detail-top">
+            <span id="detailCourse"></span>
+            <button type="button" id="detailClose" aria-label="關閉"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+        </div>
+        <div class="detail-body" tabindex="0" aria-label="詳細資訊">
+            <h2 id="detailTitle" tabindex="-1" autofocus></h2>
+            <div class="detail-facts">
+                <div><span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM3 10h18M8 3v4m8-4v4"/></svg><span id="detailWhen">截止時間</span></span><strong id="detailDue"></strong></div>
+                <div id="detailState" hidden><span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM8 12l3 3 5-6"/></svg><span id="detailStateLabel">繳交狀態</span></span><strong id="detailStatus" role="status"></strong></div>
+                <div id="detailCount" hidden><span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM3 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M17 5a3.5 3.5 0 0 1 0 6.5M18 14a5 5 0 0 1 3 5v1"/></svg>全班已繳交</span><strong id="detailRatio"></strong></div>
+            </div>
+            <p id="detailTiming" hidden></p>
             <p id="detailGrade" hidden></p>
-            <div id="detailLinks"></div>
             <section id="detailRelated" aria-label="相關更新" hidden></section>
             <div id="detailLive" aria-live="polite" hidden></div>
             <div id="detailZip"></div>
-            <template id="zipTemplate">
-                <details class="zip-check">
-                    <summary>交件前檢查 ZIP</summary>
-                    <small>只在這台裝置比對檔名與路徑，不上傳、不解壓。</small>
-                    <label>選擇 ZIP 檔<input type="file" accept=".zip,application/zip"></label>
-                    <label>要比對的檔名或路徑（選填）<textarea rows="2" maxlength="1200" placeholder="main.py, README.md, src/test.py"></textarea></label>
-                    <div class="zip-hints"></div>
-                    <p role="status"></p>
-                    <details class="zip-list" hidden><summary>查看檔名</summary><pre></pre></details>
-                </details>
-            </template>
-            <button id="detailRecheck" type="button" hidden>重新核對繳交狀態</button>
-            {% if not is_admin_view %}
-            <div class="detail-actions">
-                <button type="button" id="detailDueEdit">修改期限</button>
-                <button type="button" id="detailIgnore">忽略</button>
+            <div id="detailSync" hidden>
+                <span id="detailChecked"></span>
+                <button id="detailRecheck" type="button" aria-label="重新核對繳交狀態"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10A8 8 0 0 0 6 6L3 10m0-6v6h6m-5 4a8 8 0 0 0 14 4l3-4m0 6v-6h-6"/></svg>重新核對</button>
             </div>
-            {% endif %}
         </div>
+        <div class="detail-footer">
+            <details id="detailMore">
+                <summary>更多操作 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></summary>
+                <div class="detail-menu">
+                    <div id="detailShortcuts"></div>
+                    {% if not is_admin_view %}
+                    <button type="button" id="detailDueEdit">修改期限</button>
+                    <button type="button" id="detailIgnore">忽略</button>
+                    {% endif %}
+                </div>
+            </details>
+            <div id="detailLinks"></div>
+        </div>
+        <template id="detailFileIcon">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9zM13 3v6h6M9 13h6m-6 4h4"/></svg>
+        </template>
+        <template id="zipTemplate">
+            <details class="zip-check">
+                <summary><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8h16v12H4zM3 4h18v4H3zm7 8h4"/></svg>交件前檢查 ZIP</summary>
+                <small>只在這台裝置比對檔名與路徑，不上傳、不解壓。</small>
+                <label>選擇 ZIP 檔<input type="file" accept=".zip,application/zip"></label>
+                <label>要比對的檔名或路徑（選填）<textarea rows="2" maxlength="1200" placeholder="main.py, README.md, src/test.py"></textarea></label>
+                <div class="zip-hints"></div>
+                <p role="status"></p>
+                <details class="zip-list" hidden><summary>查看檔名</summary><pre></pre></details>
+            </details>
+        </template>
     </dialog>
     {% if not guest_mode and not is_admin_view %}
     <dialog id="deskWeekly" aria-labelledby="weeklyTitle">

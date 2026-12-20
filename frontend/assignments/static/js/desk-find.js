@@ -24,7 +24,8 @@ export function resultLink(kind, entry, related = false) {
   const info = document.createElement("small");
   const stamp = entry.updated ? new Date(entry.updated * 1000).toLocaleDateString("zh-TW", {
     timeZone: "Asia/Taipei", month: "numeric", day: "numeric" }) : "";
-  info.textContent = [related ? stamp : entry.course, entry.evidence || entry.snippet].filter(Boolean).join(" · ");
+  if (related && stamp) label.textContent += " · " + stamp + " 更新";
+  info.textContent = [!related && entry.course, entry.evidence || entry.snippet].filter(Boolean).join(" · ");
   result.append(label, title);
   if (info.textContent) result.append(info);
   return result;

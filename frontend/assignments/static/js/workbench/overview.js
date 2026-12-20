@@ -90,43 +90,75 @@ export function initialize(ctx) {
     const data = row?.dataset || {};
     const todo = data.semester === "custom";
     const available = !!row && ["pending", "overdue"].includes(item.status);
+    detail.style.setProperty("--accent", ctx.courseAccent(item.courseKey));
     byId("detailCourse").textContent = courseName(item.course);
     byId("detailTitle").textContent = item.title;
-    const due = byId("detailDue");
-    due.textContent = (item.schedule || (data.personalDue === "1" ? "個人期限" : "截止")) + "　" + dateLabel(item, today);
-    if ((data.personalDue === "1" || item.schedule) && data.originalDue) due.append(node("small", "E3 原期限　" + data.originalDue));
+    byId("detailWhen").textContent = item.schedule || (data.personalDue === "1" ? "個人期限" : "截止時間");
+    byId("detailDue").textContent = dateLabel(item, today);
+    const timing = byId("detailTiming");
+    timing.textContent = (data.personalDue === "1" || item.schedule) && data.originalDue ? "E3 原期限　" + data.originalDue : "";
     if (item.quiz) {
       const q = item.quiz;
       const start = taipeiDeadline(q.timeopen);
-      due.textContent = "測驗關閉　" + dateLabel(item, today);
-      due.append(node("small", [start && start.day + " " + start.time + " 開放", q.timelimit && "限時 " + Math.ceil(q.timelimit / 60) + " 分鐘",
-        q.attempts && "可作答 " + q.attempts + " 次"].filter(Boolean).join(" · ")));
+      timing.textContent = [start && start.day + " " + start.time + " 開放", q.timelimit && "限時 " + Math.ceil(q.timelimit / 60) + " 分鐘",
+        q.attempts && "可作答 " + q.attempts + " 次"].filter(Boolean).join(" · ");
     }
-    const totals = row?.querySelector(".submission-pill")?.title;
-    if (totals) due.append(node("small", totals));
+    timing.hidden = !timing.textContent;
+    const totals = row?.querySelector(".submission-pill");
+    byId("detailCount").hidden = !totals;
+    if (totals) {
+      const count = byId("detailRatio");
+      count.replaceChildren(totals.querySelector(".submission-pill-count").textContent,
+        node("span", " / " + totals.querySelector(".submission-pill-total").textContent + " 人"));
+      count.title = totals.title;
+    }
+    byId("detailState").hidden = true;
     const snapshot = byId("detailGrade");
     snapshot.textContent = [data.submission, data.submittedAt, row?.querySelector(".assignment-grade-inline:not(.empty)")?.title, data.feedback].filter(Boolean).join("　");
     snapshot.hidden = !snapshot.textContent;
     if (!snapshot.hidden && root.dataset.studentApi) snapshot.prepend("上次同步　");
     const bar = byId("detailLinks");
     bar.replaceChildren();
+    if (item.lineReminderUrl && item.status === "pending") {
+      const reminder = link("設定 LINE 提醒", item.lineReminderUrl);
+      reminder.className = "detail-reminder";
+      bar.append(reminder);
+    }
+    if (item.sourceUrl) bar.append(link("查看來源 ↗", item.sourceUrl, true));
     if (item.url) {
-      const e3 = link("前往 E3 ↗", item.url, true);
+      const e3 = link("前往 E3", item.url, true);
       if (row) e3.dataset.e3Assignment = "";
+      e3.className = "detail-primary";
       bar.append(e3);
     }
-    if (item.lineReminderUrl && item.status === "pending") bar.append(link("設定 LINE 提醒", item.lineReminderUrl));
-    if (item.sourceUrl) bar.append(link("查看來源 ↗", item.sourceUrl, true));
-    if (data.courseId && !todo) live.shortcuts(bar, data.courseId);
-    if (item.quiz) live.shortcuts(bar, item.quiz.course_id);
+    const shortcuts = byId("detailShortcuts");
+    shortcuts.replaceChildren();
+    if (data.courseId && !todo) live.shortcuts(shortcuts, data.courseId);
+    if (item.quiz) live.shortcuts(shortcuts, item.quiz.course_id);
     live.assignment(item);
     if (!ctx.IS_READONLY_VIEW) {
       byId("detailDueEdit").hidden = !available;
       byId("detailIgnore").hidden = !available;
-      byId("detailIgnore").textContent = todo ? "刪除代辦" : "忽略";
+      byId("detailIgnore").textContent = todo ? "刪除代辦" : "忽略作業";
     }
+    more.open = false;
+    more.hidden = !shortcuts.childElementCount && (ctx.IS_READONLY_VIEW || !available);
+    bar.parentElement.hidden = more.hidden && !bar.childElementCount;
     detail.showModal();
+    detail.querySelector(".detail-body").scrollTop = 0;
   }
+
+  const more = byId("detailMore");
+  detail.addEventListener("click", event => {
+    if (!event.target.closest("#detailMore summary")) more.open = false;
+  });
+  detail.addEventListener("cancel", event => {
+    if (more.open) {
+      event.preventDefault();
+      more.open = false;
+      more.querySelector("summary").focus();
+    }
+  });
 
   document.addEventListener("click", event => {
     const target = event.target.closest("[data-open-task]");

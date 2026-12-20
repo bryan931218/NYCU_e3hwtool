@@ -129,6 +129,10 @@ export function initStudentDesk(ctx, root) {
   const related = byId("detailRelated");
   const recheck = byId("detailRecheck");
   const detail = byId("deskDetail");
+  const state = byId("detailState");
+  const status = byId("detailStatus");
+  const checked = byId("detailChecked");
+  const sync = byId("detailSync");
   const detailTime = value => {
     const when = taipeiDeadline(value);
     return when ? when.day + " " + when.time : "";
@@ -139,21 +143,31 @@ export function initStudentDesk(ctx, root) {
     try {
       const data = await lookup(root.dataset.taskContext, { ...payload, semester: term() }, controller.signal);
       if (controller.signal.aborted || !detail.open) return;
-      const notes = [];
-      for (const time of data.reminders) notes.push(node("strong", "已排提醒　" + detailTime(time)));
+      const alerts = [], references = [];
       for (const kind of ["announcements", "mail", "files"]) {
         for (const entry of data.groups[kind]) {
           const row = resultLink(kind, entry, true);
           if (entry.evidence) {
             row.classList.add("deadline-note");
-            row.prepend(node("b", entry.conditional ? "期限可能因班別或組別而異" : entry.mentioned ? "提及 " + detailTime(entry.mentioned) + " · 請核對適用對象" : "可能有期限異動 · 請核對原文"));
-          }
-          notes.push(row);
+            const warning = entry.conditional ? "請核對適用班別或組別" :
+              entry.mentioned ? "提及 " + detailTime(entry.mentioned) + "，請核對適用對象" : "期限可能異動，請核對原文";
+            row.prepend(node("b", warning));
+            alerts.push({ row, updated: entry.updated || 0 });
+          } else references.push(row);
         }
       }
-      if (!notes.length) { related.hidden = true; return; }
-      related.replaceChildren(...notes);
-      related.hidden = false;
+      const [latest, ...others] = alerts.sort((a, b) => b.updated - a.updated).map(item => item.row);
+      related.replaceChildren();
+      if (latest) related.append(latest);
+      for (const time of data.reminders) related.append(node("strong", "已排提醒　" + detailTime(time)));
+      if (others.length || references.length) {
+        const group = node("details", "", "detail-references");
+        const label = [others.length && "其他期限提醒 " + others.length, references.length && "相關訊息與附件 " + references.length];
+        group.open = !others.length && references.length <= 2;
+        group.append(node("summary", label.filter(Boolean).join(" · ")), ...others, ...references);
+        related.append(group);
+      }
+      related.hidden = !related.childElementCount;
     } catch {
       if (!controller.signal.aborted) {
         related.hidden = false;
@@ -177,19 +191,19 @@ export function initStudentDesk(ctx, root) {
     });
   }
 
-  function assignment(item, refresh = false) {
+  async function assignment(item, refresh = false) {
     if (!refresh) {
       inspection = null;
       checker.replaceChildren();
       relatedRequest?.abort();
       related.replaceChildren();
-      related.hidden = recheck.hidden = true;
+      related.hidden = sync.hidden = true;
     }
     const box = byId("detailLive");
     box.hidden = true;
     box.replaceChildren();
     const url = safeCalendarUrl(item.url, location.href);
-    if (!api || !url || item.status === "quiz") return;
+    if (!api || !url || !item.row || item.status === "quiz") return;
     const parsed = new URL(url);
     const module = Number(parsed.searchParams.get("id"));
     if (parsed.pathname !== "/mod/assign/view.php" || !Number.isInteger(module) || module < 1) return;
@@ -200,32 +214,82 @@ export function initStudentDesk(ctx, root) {
       if (checkable) offerCheck("");
       void evidence({ course, module });
     }
-    recheck.hidden = false;
-    fill(box, { panel: "assignment", course, module }, data => {
+    requests.get(box)?.abort();
+    const controller = new AbortController();
+    requests.set(box, controller);
+    byId("detailGrade").hidden = true;
+    state.hidden = sync.hidden = false;
+    recheck.disabled = true;
+    checked.textContent = "正在向 E3 核對…";
+    byId("detailStateLabel").textContent = "繳交狀態";
+    status.textContent = "查詢中…";
+    status.className = "";
+    try {
+      const data = await request({ panel: "assignment", course, module }, controller.signal);
+      if (controller.signal.aborted) return;
       if (checkable && data.state !== "submitted") {
         if (!checker.querySelector("[data-ready]")) offerCheck(data.content);
       } else checker.replaceChildren();
-      const status = node("strong", "E3 · " + data.status);
-      if (["draft", "reopened"].includes(data.state)) status.className = "review-needed";
-      box.append(status);
-      if (data.personal) box.append(node("p", "個人狀態　" + data.personal));
-      if (data.requires_confirmation) box.append(node("b", "這份小組作業仍需要你確認送出。", "review-needed"));
-      box.append(node("small", ["查詢時間 " + stamp(Date.now() / 1000), data.modified && "最後修改 " + stamp(data.modified)].filter(Boolean).join(" · ")));
-      if (data.files.length) box.append(node("p", (data.state === "draft" ? "草稿檔案　" : "檔案　") + data.files.join("、")));
-      if (data.grade && data.grade !== "-") box.append(node("p", "成績　" + data.grade));
+
+      const team = !!data.personal;
+      const groupStatus = data.status.replace(/^小組\s*·\s*/, "");
+      byId("detailStateLabel").textContent = team ? "個人繳交" : "繳交狀態";
+      const labels = { draft: "草稿未送出", reopened: "已重新開放" };
+      if (team) {
+        status.textContent = data.requires_confirmation ? "待你確認" : data.personal;
+        if (data.requires_confirmation) status.className = "review-needed";
+        const report = node("section", "", "detail-team");
+        report.append(node("p", "小組　" + groupStatus), node("p", "個人　" + data.personal));
+        if (data.requires_confirmation) report.append(node("b", "請到 E3 確認送出這份小組作業。", "review-needed"));
+        box.append(report);
+      } else {
+        status.textContent = labels[data.state] || groupStatus;
+        if (data.state === "submitted") status.className = "confirmed";
+        if (["draft", "reopened"].includes(data.state)) status.className = "review-needed";
+      }
+      const reminder = detail.querySelector(".detail-reminder");
+      if (reminder) reminder.hidden = data.state === "submitted" && !team;
+      checked.textContent = "E3 核對時間 " + stamp(Date.now() / 1000);
+      if (data.state === "reopened") box.append(node("p", "請到 E3 確認是否需要重新繳交。", "review-needed"));
+
+      const grade = data.grade && data.grade !== "-" ? data.grade : "";
+      if (grade) box.append(node("h3", "成績　" + grade));
+      else {
+        const cached = item.row.querySelector(".assignment-grade-inline:not(.empty)")?.title;
+        if (cached) box.append(node("p", "上次同步" + cached));
+      }
       if (data.feedback) box.append(node("p", "評語　" + data.feedback));
-      if (data.content) {
-        const intro = node("details");
-        intro.open = data.content.length <= 180;
-        intro.append(node("summary", "作業說明"), node("p", data.content));
+      else if (item.row.dataset.feedback) box.append(node("p", "上次同步評語　" + item.row.dataset.feedback));
+      if (data.content || data.links.length) {
+        const intro = node("details", "", "detail-intro");
+        intro.open = true;
+        intro.append(node("summary", "作業說明"));
+        if (data.content) intro.append(node("p", data.content));
+        for (const entry of data.links) intro.append(link(entry.title + " ↗", entry.url, true));
         box.append(intro);
       }
-      for (const entry of data.links) box.append(link(entry.title + " ↗", entry.url, true));
-      if (data.status) {
-        byId("detailGrade").hidden = true;
-        if (!data.feedback && item.row.dataset.feedback) box.append(node("p", "上次同步評語　" + item.row.dataset.feedback));
-      }
-    });
+      if (data.files.length) {
+        const block = node("section", "", "detail-files");
+        const heading = node("h3", data.state === "draft" ? "草稿檔案" : "繳交檔案");
+        if (data.modified) heading.append(node("small", "最後修改 " + stamp(data.modified)));
+        block.append(heading);
+        for (const name of data.files) {
+          const file = node("span", name);
+          file.prepend(byId("detailFileIcon").content.cloneNode(true));
+          block.append(file);
+        }
+        box.append(block);
+      } else if (data.modified) box.append(node("small", "最後修改 " + stamp(data.modified)));
+      box.hidden = !box.childElementCount;
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      status.textContent = "尚未確認";
+      checked.textContent = error instanceof TypeError || error instanceof SyntaxError ? "無法連線至 E3。" : error.message;
+      const snapshot = byId("detailGrade");
+      snapshot.hidden = !snapshot.textContent;
+    } finally {
+      if (!controller.signal.aborted) recheck.disabled = false;
+    }
   }
 
   function verify() {
