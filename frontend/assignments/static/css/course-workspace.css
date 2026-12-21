@@ -2,14 +2,18 @@
 .course-workspace-page [hidden] { display: none !important; }
 .course-workspace-page :focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .course-workspace-page :is(button, input, select) { font: inherit; }
-.course-workspace-shell { --course-semester-width: 150px; width: min(1280px, 100% - 48px); margin-inline: auto; padding-block: 24px 48px; }
+.course-workspace-shell { --surface-shadow: 0 3px 12px #14283e06; --course-semester-width: 150px; width: min(1280px, 100% - 48px); margin-inline: auto; padding-block: 10px 48px; }
 .course-workspace-header { display: block; margin-bottom: 20px; }
 .course-workspace-theme span { display: inline-block; width: 18px; height: 18px; flex: none; background: currentColor; }
-.course-workspace-page .icon-button { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--fg); cursor: pointer; }
+.course-workspace-page .icon-button { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--fg); cursor: pointer; }
 .course-workspace-theme span { mask: url('/assets/shared/icons/moon.svg') center / contain no-repeat; }
 html[data-theme="dark"] .course-workspace-theme span { mask-image: url('/assets/shared/icons/sun.svg'); }
-.course-workspace-header h1 { display: flex; align-items: center; gap: 10px; margin: 16px 0 10px; font-size: clamp(1.5rem, 2.5vw, 1.875rem); line-height: 1.25; }
-.course-workspace-count { display: inline-grid; place-items: center; min-width: 30px; height: 26px; padding-inline: 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--card-2); color: var(--muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.course-workspace-header h1 { display: flex; align-items: center; gap: 10px; margin: 14px 0 8px; font-size: clamp(1.4rem, 2.3vw, 1.7rem); line-height: 1.25; }
+.course-workspace-count { display: inline-grid; place-items: center; min-width: 30px; height: 26px; padding-inline: 6px; border-radius: 10px; border: 1px solid var(--border); background: color-mix(in srgb,var(--primary) 10%,var(--card)); color: var(--primary); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.course-workspace-shell :is(.btn,.course-picker-toggle) { border-radius: 10px; box-shadow: none; }
+.course-page-actions .btn { background: var(--card); color: var(--primary); }
+.course-page-actions .btn:hover { background: var(--card-2); }
+.course-workspace-shell:has(.course-page-tools) .course-workspace-header { margin-bottom: 6px; }
 .course-page-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 14px; }
 .course-page-updated { color: var(--muted); font-size: 13px; margin: 0; }
 .course-page-updated:empty { display: none; }

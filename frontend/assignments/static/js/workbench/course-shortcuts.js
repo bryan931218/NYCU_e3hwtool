@@ -1,4 +1,5 @@
 import { button, link, node } from "./student-desk.js";
+import { weekDays, schoolDay } from "./week-grid.js";
 import { courseName, taipeiDeadline } from "./deadline-calendar.js";
 
 const byId = id => document.getElementById(id);
@@ -32,7 +33,7 @@ function clock(ts) {
 
 export function courseOrder(ids, pins, slots, ts) {
   const now = clock(ts);
-  const upcoming = slots.filter(s => s.day === now.day && s.end > now.time)
+  const upcoming = slots.filter(s => weekDays.includes(s.day) && s.day === now.day && s.end > now.time)
     .sort((a, b) => a.start.localeCompare(b.start));
   return ids.map(id => {
     const slot = upcoming.find(s => s.course === id);
@@ -103,6 +104,7 @@ export function courseShortcuts(ctx, root, live) {
       const data = await live.weekly(controller.signal);
       if (controller !== sync || current !== key || ctx.currentSemesterFilters[0] !== semester) return;
       const meetings = new Map(Object.entries(data.meetings).filter(([id, times]) => cards.has(id) && times.length));
+      const scheduled = [...meetings.values()].filter(times => times.some(t => weekDays.includes(t.day))).length;
       if (meetings.size) {
         restore();
         if (!save({ slots: mergeMeetings(slots, meetings, hidden) })) {
@@ -117,7 +119,7 @@ export function courseShortcuts(ctx, root, live) {
       }
       refreshAfter = Date.now() + (data.pending ? 60000 : 6 * 3600000);
       status.textContent = data.pending ? "部分時段仍在同步，稍後可重試。" :
-        meetings.size ? "校方提供 " + meetings.size + " / " + cards.size + " 門課的時段" : "未取得固定時段，可手動新增。";
+        scheduled ? "已同步 " + scheduled + " / " + cards.size + " 門課的平日時段" : "未取得平日時段，可手動新增。";
     } catch {
       if (controller === sync) {
         status.textContent = "課表同步失敗，已保留原有時段。";
@@ -185,7 +187,8 @@ export function courseShortcuts(ctx, root, live) {
     clearTimeout(timer);
     const ts = Date.now() / 1000;
     const now = clock(ts);
-    const meetings = slots.filter(s => cards.has(s.course)).sort((a, b) => a.start.localeCompare(b.start));
+    // Only filter the view. Keep weekend entries intact when editing or syncing.
+    const meetings = slots.filter(s => weekDays.includes(s.day) && cards.has(s.course)).sort((a, b) => a.start.localeCompare(b.start));
     if (live.drawTable) {
       live.drawTable({ cards, meetings, now, title, openEditor });
     } else {
@@ -196,8 +199,13 @@ export function courseShortcuts(ctx, root, live) {
           const row = button("", () => live.openCourse(cards.get(slot.course), mainPanel));
           row.style.setProperty("--accent", ctx.courseAccent("e3:" + slot.course));
           const active = slot.start <= now.time && slot.end > now.time;
-          row.append(node("strong", title(slot.course)), node("small",
-            [active ? "上課中" : "", slot.start + "–" + slot.end, slot.room].filter(Boolean).join(" · ")));
+          const time = node("span", "", "lesson-time");
+          time.append(node("time", slot.start), node("time", slot.end));
+          const info = node("span", "", "lesson-info");
+          info.append(node("strong", title(slot.course)));
+          const note = [active ? "上課中" : "", slot.room].filter(Boolean).join(" · ");
+          if (note) info.append(node("small", note));
+          row.append(time, info);
           if (active) row.className = "is-active";
           return row;
         });
@@ -278,9 +286,10 @@ export function courseShortcuts(ctx, root, live) {
   function openEditor(day, slot, course, period) {
     form.elements.course.replaceChildren(...Array.from(cards.keys(), id => new Option(title(id), id)));
     const today = clock(Date.now() / 1000).day;
-    const activeDay = Array.from({ length: 7 }, (_, i) => (today + i) % 7)
+    const start = weekDays.indexOf(schoolDay(today));
+    const activeDay = [...weekDays.slice(start), ...weekDays.slice(0, start)]
       .find(d => slots.some(s => s.day === d && cards.has(s.course)));
-    view(day ?? activeDay ?? today);
+    view(schoolDay(day ?? activeDay ?? today));
     dialog.showModal();
     if (slot || course || period) edit(slot);
     if (period) {
@@ -291,7 +300,7 @@ export function courseShortcuts(ctx, root, live) {
   }
 
   if (local && dialog) {
-    for (const day of [1, 2, 3, 4, 5, 6, 0]) {
+    for (const day of weekDays) {
       const pick = button(days[day], () => selectDay(day));
       pick.dataset.weekday = day;
       pick.setAttribute("aria-label", "週" + days[day]);

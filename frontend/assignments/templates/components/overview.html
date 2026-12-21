@@ -17,14 +17,14 @@
         </div>
         <section class="desk-panel agenda" data-tile="agenda" aria-labelledby="agendaHeading">
             <div class="desk-heading">
-                <h2 id="agendaHeading">作業與考試</h2>
+                <h2 id="agendaHeading"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4V2h6v2M9 12l2 2 4-5"/></svg>作業與考試</h2>
                 <div class="desk-tabs" role="group" aria-label="事項狀態">
                     <button type="button" data-agenda="next" aria-pressed="true">近期 <span></span></button>
                     <button type="button" data-agenda="late" aria-pressed="false">逾期 <span></span></button>
                     <button type="button" data-agenda="done" aria-pressed="false">已完成 <span></span></button>
                 </div>
             </div>
-            <div class="agenda-week">
+            <div class="agenda-week" id="agendaDates" hidden>
                 <button type="button" data-week="-7" aria-label="前七天">‹</button>
                 <div id="deskWeek" role="group" aria-label="依日期查看"></div>
                 <button type="button" data-week="7" aria-label="後七天">›</button>
@@ -35,6 +35,9 @@
                     <input type="search" id="deskSearch" placeholder="搜尋課程或作業" aria-label="搜尋總覽" autocomplete="off" data-1p-ignore data-lpignore="true">
                     <kbd>/</kbd>
                 </label>
+                <button type="button" id="agendaCalendar" aria-controls="agendaDates" aria-expanded="false" aria-label="依日期篩選">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg><span>日期</span>
+                </button>
             </div>
             <div id="deskQuizStatus" hidden></div>
             <div id="deskItems"></div>
@@ -42,20 +45,21 @@
         </section>
         {% if not guest_mode and not is_admin_view %}
         <section class="desk-panel" id="deskToday" data-tile="today">
-            <div class="desk-heading"><h2>今日課表</h2><a data-course-semester-link href="{{ url_for('timetable', semester=selected_semester) }}">整週課表 →</a></div>
+            <div class="desk-heading"><h2><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>今日課表</h2><a data-course-semester-link href="{{ url_for('timetable', semester=selected_semester) }}">整週課表 →</a></div>
             <div id="dailySlots"></div>
             <small id="weekStatus" hidden></small>
         </section>
         {% endif %}
         <section class="desk-panel resources" id="deskResources" data-tile="courses" hidden>
             <div class="desk-heading">
-                <h2>我的課程 <small id="deskCourseCount"></small></h2>
+                <h2><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>我的課程 <small id="deskCourseCount"></small></h2>
             </div>
             <div id="deskCourses"></div>
         </section>
         {% if not guest_mode and not is_admin_view %}
         <section class="desk-panel" id="deskInbox" data-tile="messages" aria-label="近期課程訊息">
             <div class="desk-heading">
+                <h2><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 15V8l16-5v17L3 15Zm0 0 4 6h4l-3-4m14-7v3"/></svg>課程訊息</h2>
                 <div class="desk-tabs" role="group" aria-label="訊息類別">
                     <button type="button" data-inbox="announcements" aria-pressed="true">公告 <span></span></button>
                     <button type="button" data-inbox="mail" aria-pressed="false">信件 <span></span></button>

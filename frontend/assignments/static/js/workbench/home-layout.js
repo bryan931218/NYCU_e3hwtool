@@ -5,9 +5,16 @@ const tiles = {
   agenda: ["作業與考試", 4],
   today: ["今日課表", 2],
   courses: ["我的課程", 2],
-  messages: ["公告與信件", 2],
+  messages: ["公告與信件", 4],
 };
 const widths = new Map([[2, "1/3 寬"], [3, "半寬"], [4, "2/3 寬"], [6, "全寬"]]);
+
+// Upgrade only the original unmodified template. Keep custom sizes and order.
+export function isStandardLayout(items, messageSpan = tiles.messages[1]) {
+  const order = Object.keys(tiles);
+  return items.every(({ id, span, off }, i) => !off && (i === 0 || order.indexOf(items[i - 1].id) < order.indexOf(id))
+    && span === (id === "messages" ? messageSpan : tiles[id][1]));
+}
 
 // Preserve saved order, discard unknown widgets and append any newly introduced ones.
 export function readLayout(ids, saved) {
@@ -33,8 +40,10 @@ export function initLayout(ctx, root) {
   if (editor) {
     try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
   }
-  let current = readLayout(ids, saved);
+  let current = readLayout(ids, saved?.tiles ?? saved);
+  if (Array.isArray(saved) && isStandardLayout(current, 2)) current = readLayout(ids);
   function apply() {
+    grid.classList.toggle("standard", isStandardLayout(current));
     for (const { id, span, off } of current) {
       const el = elements.get(id);
       el.classList.toggle("tile-off", off);
@@ -68,11 +77,12 @@ export function initLayout(ctx, root) {
   let draft, drag;
   function showPreview() {
     const visible = draft.filter(t => !t.off);
+    preview.classList.toggle("standard", isStandardLayout(draft));
     preview.replaceChildren(...visible.map(({ id, span }) => {
       const block = node("span", tiles[id][0]);
-      block.style.gridColumn = "span " + span;
+      block.style.setProperty("--width", span);
       block.dataset.item = id;
-      if (id === "agenda") block.style.gridRow = "span 3";
+      if (id === "agenda" || id === "courses") block.style.gridRow = "span 2";
       return block;
     }));
     save.disabled = !visible.length;
@@ -153,7 +163,7 @@ export function initLayout(ctx, root) {
   for (const close of editor.querySelectorAll("[data-layout-close]")) close.onclick = () => editor.close();
   editor.querySelector("#layoutReset").onclick = () => { draft = readLayout(ids); draw(); };
   save.onclick = () => {
-    try { localStorage.setItem(key, JSON.stringify(draft)); }
+    try { localStorage.setItem(key, JSON.stringify({ tiles: draft })); }
     catch {
       error.hidden = false;
       error.textContent = "瀏覽器無法儲存版面，請確認允許本機儲存。";

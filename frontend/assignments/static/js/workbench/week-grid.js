@@ -1,4 +1,5 @@
-export const weekDays = [1, 2, 3, 4, 5, 6, 0];
+export const weekDays = [1, 2, 3, 4, 5];
+export const schoolDay = day => weekDays.includes(day) ? day : weekDays[0];
 const overlaps = (a, b) => a.start < b.end && a.end > b.start;
 
 export function weekRows(periods, meetings) {

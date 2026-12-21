@@ -8,7 +8,7 @@
 .insight-home :focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
 .insight-semester, .insight-mobile-scope { display: flex; align-items: center; gap: 8px; }
 .insight-mobile-scope label { color: var(--muted); white-space: nowrap; font-size: .85rem; }
-.insight-page .insight-semester select { width: var(--course-semester-width); border-radius: 6px; }
+.insight-page .insight-semester select { width: var(--course-semester-width); border-radius: 10px; }
 .insight-semester-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .insight-semester-bar .btn { min-height: 44px; }
 .insight-page .insight-semester-notice { margin: -5px 0 16px; font-size: .86rem; color: var(--muted); }
@@ -92,6 +92,8 @@
 .insight-panel-head, .insight-section-head, .insight-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; }
 .insight-content, #overviewCards { display: grid; min-width: 0; gap: 12px; align-items: start; }
 .insight-panel-head, .insight-section { min-width: 0; margin: 0; padding: 15px 18px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); overflow-wrap: anywhere; }
+.insight-page :is(.insight-utility-ready, .insight-section, .insight-panel-head) { border-radius: 16px; box-shadow: var(--surface-shadow); }
+.insight-panel-head { background: linear-gradient(110deg, color-mix(in srgb,var(--primary) 9%,var(--card)), var(--card)); }
 .insight-panel-head h2 { flex: 1 1 240px; font-size: clamp(1.15rem, 2.15vw, 1.5rem); line-height: 1.35; }
 .insight-panel-head .btn { min-height: 34px; padding: 5px 9px; font-size: .79rem; }
 .insight-section-head { min-height: 35px; margin-bottom: 8px; }

@@ -51,10 +51,10 @@ export function register(ctx) {
     const rows = (counts.preview?.[kind] || []).map(item => {
       url.searchParams.set("item", item.key);
       const entry = link("", url);
-      const meta = node("small");
       const updated = taipeiDeadline(item.updated_ts);
-      meta.append(node("span", courseName(item.course_title || "")), node("time", updated ? shortDate(updated.day) : ""));
-      entry.append(meta, node("strong", item.title || "無主旨"));
+      const course = node("small", courseName(item.course_title || ""));
+      course.title = item.course_title || "";
+      entry.append(node("strong", item.title || "無主旨"), course, node("time", updated ? shortDate(updated.day) : ""));
       if (!item.read_at) entry.dataset.unread = "";
       return entry;
     });
@@ -74,10 +74,23 @@ export function initialize(ctx) {
   const live = initStudentDesk(ctx, root);
   ctx.getDeskQuizzes = live.quizzes;
   const detail = byId("deskDetail");
-  let items = [], shown = [], today, now, group = "next", day = "", offset = 0, limit = 10, term, active;
+  const pageSize = 5;
+  let items = [], shown = [], today, now, group = "next", day = "", offset = 0, limit = pageSize, term, active;
   const search = byId("deskSearch");
   const week = byId("deskWeek");
   const reset = byId("deskReset");
+  const calendar = byId("agendaCalendar");
+  const dates = byId("agendaDates");
+  calendar.addEventListener("click", () => {
+    dates.hidden = !dates.hidden;
+    calendar.setAttribute("aria-expanded", String(!dates.hidden));
+    updateReset();
+  });
+
+  function updateReset() {
+    reset.hidden = !day && (!offset || dates.hidden);
+    reset.textContent = day ? shortDate(day) + " ×" : "回今天";
+  }
 
   function deadlineDay(item) {
     const when = item.deadline;
@@ -279,7 +292,7 @@ export function initialize(ctx) {
       const events = eligible.filter(item => deadlineDay(item) === value);
       const cell = button("", () => {
         day = day === value ? "" : value;
-        limit = 10;
+        limit = pageSize;
         renderAgenda();
       });
       cell.dataset.day = value;
@@ -299,12 +312,17 @@ export function initialize(ctx) {
     }
     if (activeDay) week.querySelector('[data-day="' + activeDay + '"]')?.focus({ preventScroll: true });
     shown = eligible.filter(item => !day || deadlineDay(item) === day);
-    reset.hidden = !day && !offset;
-    reset.textContent = day ? shortDate(day) + " ×" : "回今天";
+    updateReset();
     const list = byId("deskItems");
     list.replaceChildren(...shown.slice(0, limit).map(rowFor));
-    if (!shown.length) list.append(node("p", day ? "這天沒有符合條件的項目。" : query ? "找不到符合的項目。" : "目前沒有這類項目。"));
-    byId("deskMore").hidden = shown.length <= limit;
+    if (!shown.length) {
+      const empty = { next: "目前沒有待處理的作業或考試", late: "沒有逾期作業", done: "尚無已完成的作業" };
+      list.append(node("p", query ? "找不到符合的項目" : day ? "這天沒有符合條件的項目" : empty[group]));
+    }
+    const more = byId("deskMore");
+    more.hidden = shown.length <= pageSize;
+    more.textContent = limit < shown.length ? "查看其餘 " + (shown.length - limit) + " 件 ↓" : "收合 ↑";
+    more.setAttribute("aria-expanded", String(limit > pageSize));
   }
 
   const renderCourses = courseShortcuts(ctx, root, live);
@@ -313,18 +331,23 @@ export function initialize(ctx) {
     group = value;
     day = "";
     offset = value === "next" ? 0 : -6;
-    limit = 10;
+    limit = pageSize;
     renderAgenda();
   }
   for (const tab of root.querySelectorAll("[data-agenda]")) tab.addEventListener("click", () => chooseGroup(tab.dataset.agenda));
   for (const arrow of root.querySelectorAll("[data-week]")) arrow.addEventListener("click", () => {
     offset += Number(arrow.dataset.week);
+    limit = pageSize;
     day = "";
     renderAgenda();
   });
   reset.addEventListener("click", () => { day = ""; offset = 0; renderAgenda(); });
-  search.addEventListener("input", () => { limit = 10; renderAgenda(); });
-  byId("deskMore").addEventListener("click", () => { limit += 20; renderAgenda(); });
+  search.addEventListener("input", () => { limit = pageSize; renderAgenda(); });
+  byId("deskMore").addEventListener("click", () => {
+    limit = limit < shown.length ? shown.length : pageSize;
+    renderAgenda();
+    if (limit === pageSize) byId("agendaHeading").scrollIntoView({ block: "nearest" });
+  });
   document.addEventListener("keydown", event => {
     if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey ||
       event.target.closest("input,textarea,select,[contenteditable]") ||
@@ -339,7 +362,7 @@ export function initialize(ctx) {
     if (ctx.currentViewMode !== "overview") return;
     if (term !== ctx.currentSemesterFilters[0]) {
       term = ctx.currentSemesterFilters[0];
-      group = "next"; offset = 0; day = ""; limit = 10; search.value = "";
+      group = "next"; offset = 0; day = ""; limit = pageSize; search.value = "";
     }
     now = Math.floor(Date.now() / 1000);
     today = taipeiDeadline(now).day;

@@ -4,8 +4,8 @@ import { courseName, deskItems, dateLabel } from "../assignments/static/js/workb
 import { createUnreadUpdater } from "../assignments/static/js/course-message-unread.js";
 
 import { validSlot, courseOrder, mergeMeetings } from "../assignments/static/js/workbench/course-shortcuts.js";
-import { weekDays, weekRows, dayCells, shortTitle } from "../assignments/static/js/workbench/week-grid.js";
-import { readLayout } from "../assignments/static/js/workbench/home-layout.js";
+import { schoolDay, weekDays, weekRows, dayCells, shortTitle } from "../assignments/static/js/workbench/week-grid.js";
+import { isStandardLayout, readLayout } from "../assignments/static/js/workbench/home-layout.js";
 import { compareNames, zipDirectory } from "../assignments/static/js/workbench/zip-check.js";
 
 test("layout restores the chosen order and width, adding new sections and rejecting invalid entries", () => {
@@ -13,16 +13,29 @@ test("layout restores the chosen order and width, adding new sections and reject
   const result = readLayout(ids, [{id:"today", span:3}, {id:"agenda", span:8, off:true}, null,
     {id:"today", span:6}, {id:"unknown"}, {id:"banner", span:4, off:"false"}]);
   assert.deepEqual(result.map(t => t.id), ["today", "agenda", "banner", "courses", "messages"]);
-  assert.deepEqual(result.map(t => t.span), [3,4,4,2,2]);
+  assert.deepEqual(result.map(t => t.span), [3,4,4,2,4]);
   assert.deepEqual(result.map(t => t.off), [false,true,false,false,false]);
   assert.deepEqual(readLayout(ids, {}), readLayout(ids, ids.map(id => ({ id, off:true }))));
   assert.deepEqual(readLayout(["agenda"], result), [{id:"agenda", span:4, off:false}]);
 });
 
-test("full week keeps empty periods, merged classes, nonstandard meetings and collisions", () => {
+test("default home places announcements at task width and preserves customized layouts", () => {
+  const layout = readLayout(["banner", "agenda", "today", "courses", "messages"]);
+  assert.equal(isStandardLayout(layout), true);
+  assert.equal(layout.at(-1).span, layout[1].span);
+  layout.at(-1).span = 2;
+  assert.equal(isStandardLayout(layout, 2), true);
+  layout[1].off = true;
+  assert.equal(isStandardLayout(layout, 2), false);
+  layout[1].off = false;
+  assert.equal(isStandardLayout(layout.reverse(), 2), false);
+});
+
+test("weekday grid keeps empty periods, merged classes, nonstandard meetings and collisions", () => {
   const periods = [["1","08:00","08:50"], ["2","09:00","09:50"], ["3","10:10","11:00"]];
   const meetings = [{start:"08:00",end:"09:50"}, {start:"09:00",end:"09:30"}, {start:"09:50",end:"10:10"}];
-  assert.deepEqual(weekDays, [1,2,3,4,5,6,0]);
+  assert.deepEqual(weekDays, [1,2,3,4,5]);
+  assert.deepEqual([0,1,2,3,4,5,6].map(schoolDay), [1,1,2,3,4,5,1]);
   assert.equal(weekRows(periods, []).length, 3);
   const cells = dayCells(weekRows(periods, meetings), meetings);
   assert.equal(cells.length, 4);
@@ -94,6 +107,8 @@ test("timetable updates preserve local overrides, deletions and missing courses"
 test("weekly classes keep current and upcoming lessons before pins using Taipei boundaries", () => {
   const slot = { course: "12", day: 1, start: "12:00", end: "13:00", room: "A" };
   assert.ok(validSlot(slot));
+  const saturday = Date.parse("2026-12-26T12:15:00+08:00") / 1000;
+  assert.equal(courseOrder(["12"], [], [{ ...slot, day: 6 }], saturday)[0].slot, undefined);
   for (const invalid of [null, { day: 7 }, { start: "1:00" }, { end: "24:00" }, { end: "12:00" }, { room: 1 }])
     assert.equal(validSlot(invalid && { ...slot, ...invalid }), false);
   const slots = [slot, { ...slot, course: "11", start: "14:00", end: "15:00" },

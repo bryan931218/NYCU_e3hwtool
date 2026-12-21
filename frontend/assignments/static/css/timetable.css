@@ -3,13 +3,12 @@
   --hair:color-mix(in srgb,var(--border) 72%,var(--card));
   --wash:color-mix(in srgb,var(--card-2) 55%,var(--card));
   --slot-height:53px;
-  --time-width:117px;
+  --time-width:126px;
   container-type:inline-size;
 }
 #weeklyPage * { box-sizing:border-box; }
 #weeklyPage svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
 #weeklyPage.compact-week { --slot-height:35px; }
-.course-workspace-shell:has(#weeklyPage) { padding-top:10px; }
 .timetable-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 16px; }
 .timetable-tools select, #weeklyPage :is(#syncWeek,#openWeekly) {
   display:inline-flex; align-items:center; justify-content:center; gap:7px; height:38px;
@@ -28,21 +27,20 @@
   table-layout:fixed; width:100%; border-collapse:separate; border-spacing:0; font-variant-numeric:tabular-nums;
 }
 #weekGrid :is(th,td) { padding:0; border-right:1px solid var(--hair); border-bottom:1px solid var(--hair); }
-#weekGrid [data-day="0"],#weekGrid thead th:last-child { border-right:0; }
+#weekGrid [data-day="5"],#weekGrid thead th:last-child { border-right:0; }
 #weekGrid tbody tr:last-child > * { border-bottom:0; }
 #weekGrid thead th {
-  position:sticky; top:0; z-index:3; background:var(--wash); height:46px; font-size:14px; font-weight:650;
+  position:sticky; top:0; z-index:3; background:var(--wash); height:48px; font-size:14px; font-weight:650;
 }
 #weekGrid .period-heading { width:var(--time-width); color:var(--muted); font-size:13px; z-index:4; }
 #weekGrid .day-heading { display:inline-flex; align-items:center; justify-content:center; padding:4px 14px; border-radius:8px; }
-#weekGrid th:nth-child(n+7) .day-heading { color:var(--muted); }
 #weekGrid .day-heading[aria-current] { background:var(--primary); color:var(--card); }
+#weekGrid th:has(.day-heading[aria-current]) { box-shadow:inset 0 -2px var(--primary); }
 #weekGrid .time-label { background:var(--wash); height:var(--slot-height); text-align:center; font-size:12px; font-weight:500; }
 .time-label b { display:inline-block; min-width:24px; font-size:14px; }
 .time-label time { color:var(--muted); }
 .time-label time + time::before { content:"–"; padding-inline:1px; }
 #weekGrid td { position:relative; background:var(--card); height:var(--slot-height); }
-#weekGrid :is(td[data-day="0"],td[data-day="6"]) { background:var(--wash); }
 #weekGrid td.today { background:color-mix(in srgb,var(--primary) 4%,var(--card)); }
 #weekGrid tr[data-period=N] > :is(td,th) { background:color-mix(in srgb,#e9a932 8%,var(--card)); }
 #weekGrid [data-period=N] b { color:color-mix(in srgb,#e9a932 64%,var(--fg)); }
@@ -53,9 +51,9 @@
 #weekGrid .timetable-entry {
   --tint:color-mix(in srgb,var(--accent) 14%,var(--card));
   display:flex; position:relative; flex-direction:column; align-items:start; justify-content:center;
-  min-height:100%; width:100%; gap:3px; padding:5px 9px; font-size:14px; line-height:1.32; text-align:left;
-  background:var(--tint); border-radius:8px; color:var(--fg); overflow-wrap:anywhere;
-  border-left:3px solid var(--accent);
+  min-height:100%; width:100%; gap:3px; padding:7px 10px; font-size:14px; line-height:1.32; text-align:left;
+  background:var(--tint); border-radius:10px; color:var(--fg); overflow-wrap:anywhere;
+  border-left:4px solid var(--accent);
 }
 #weekGrid .timetable-entry:hover { background:color-mix(in srgb,var(--accent) 22%,var(--card)); color:var(--fg); }
 #weekGrid .timetable-entry:focus-visible { outline-offset:-2px; }
@@ -80,7 +78,7 @@
 @media (max-width:860px) {
   #weekGrid thead th { top:61px; }
 }
-@container (max-width:940px) {
+@container (max-width:840px) {
   .timetable-tools { gap:7px; }
   .timetable-tools select { padding:0 6px; margin-right:auto; font-size:14px; }
   #weekStatus { order:1; width:100%; }
@@ -92,7 +90,7 @@
   .time-label time { font-size:10px; }
   #weekGrid .timetable-entry { padding-inline:6px; font-size:13px; }
   #weeklyPage:not(.compact-week) .week-sheet { overflow:auto; max-height:calc(100dvh - 80px); }
-  #weeklyPage:not(.compact-week) #weekGrid { min-width:880px; }
+  #weeklyPage:not(.compact-week) #weekGrid { min-width:640px; }
   #weeklyPage:not(.compact-week) #weekGrid thead th { top:0; }
   #weeklyPage:not(.compact-week) #weekGrid tr > th:first-child { position:sticky; left:0; }
   #weeklyPage:not(.compact-week) #weekGrid .time-label { z-index:1; }
@@ -103,10 +101,12 @@
   .compact-week #weekGrid .time-label { height:38px; }
   .compact-week .time-label time + time { display:none; }
   .compact-week #weekGrid .day-heading { padding:4px 2px; font-size:12px; }
-  .compact-week #weekGrid .timetable-entry { font-size:11px; padding:3px 1px; border-left:0; border-top:3px solid var(--accent); border-radius:5px; text-align:center; align-items:center; }
+  .compact-week #weekGrid .timetable-entry { font-size:12px; padding:4px 2px; border-left:0; border-top:3px solid var(--accent); border-radius:5px; text-align:center; align-items:center; }
   .compact-week #weekGrid td.occupied { padding:1px; }
   .compact-week #weekGrid .timetable-entry strong { text-wrap:balance; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
-  .compact-week #weekGrid .lesson-room,.compact-week #weekGrid .timetable-entry time { display:none; }
+  .compact-week #weekGrid .timetable-entry time { display:none; }
+  .compact-week #weekGrid .lesson-room { display:block; font-size:10px; }
+  .compact-week #weekGrid .lesson-room svg { display:none; }
   .compact-week .timetable-entry small { font-size:10px; }
 }
 @container (max-width:380px) {
