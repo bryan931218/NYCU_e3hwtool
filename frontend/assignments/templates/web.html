@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-picker.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/deadline-calendar.css') }}">
 {% if user and not is_admin_view %}<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/onboarding.css') }}">{% endif %}
-{% for module in ['workbench/feedback', 'workbench/cache', 'workbench/filter-state', 'workbench/course-filter', 'workbench/course-colors', 'workbench/search', 'workbench/local-assignments', 'workbench/custom-todo-notifications', 'workbench/student-desk', 'workbench/course-shortcuts', 'workbench/overview', 'workbench/filters', 'workbench/calendar', 'workbench/deadline-calendar', 'workbench/interactions', 'workbench/cache-events', 'workbench/calendar-events', 'workbench/startup', 'workbench/announcements', 'workbench/profile', 'workbench/usage-events', 'workbench/course-messages', 'content-motion', 'course-message-unread', 'desk-find'] %}
+{% for module in ['workbench/feedback', 'workbench/cache', 'workbench/filter-state', 'workbench/course-filter', 'workbench/course-colors', 'workbench/search', 'workbench/local-assignments', 'workbench/custom-todo-notifications', 'workbench/student-desk', 'workbench/course-shortcuts', 'workbench/overview', 'workbench/filters', 'workbench/calendar', 'workbench/deadline-calendar', 'workbench/interactions', 'workbench/cache-events', 'workbench/calendar-events', 'workbench/startup', 'workbench/announcements', 'workbench/profile', 'workbench/usage-events', 'workbench/course-messages', 'content-motion', 'course-message-unread', 'desk-find', 'course-resources'] %}
 <link rel="modulepreload" nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" href="{{ url_for('frontend_asset', filename='assignments/js/' ~ module ~ '.js') }}">
 {% endfor %}
 <script id="workbench-script" nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" type="module" src="{{ url_for('frontend_asset', filename='assignments/js/workbench/index.js') }}"></script>
@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/overview.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/home-layout.css') }}">
 {% include 'assignments/components/nav-assets.html' %}
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-resources.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/assignment-views.css') }}">
 </head>
 <body class="desk" data-work-mode="{{ preferences.view_mode|default('due') }}" data-traffic-stats-url="{{ url_for('traffic_stats') }}" data-has-cache="{{ 1 if result else 0 }}" data-cache-ts="{{ cache_ts or 0 }}" data-readonly-view="{{ 1 if is_admin_view else 0 }}" data-view-user="{{ viewed_username or '' }}">

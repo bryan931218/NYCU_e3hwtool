@@ -6,6 +6,7 @@
 {% block document_title %}{{ course_page_title }}{% endblock %}
 {% block title_count %}<span class="course-workspace-count" id="newsCount" aria-label="{{ message_noun }}數量">0</span>{% endblock %}
 {% block page_assets %}
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-resources.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-announcements.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-picker.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/assignment-actions.css') }}">

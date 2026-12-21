@@ -58,15 +58,24 @@ const fixture = flag => execFileSync(process.argv[2] || 'python', [path.join(__d
       assert.equal(await page.locator('.files-mobile-course').isVisible(), width <= 740);
       assert.equal(await page.locator('#filesType').isVisible(), false, 'Advanced filters start collapsed');
       assert.equal(await page.locator('.file-title').filter({hasText: 'HW2_specification.pdf'}).count(), 1);
+      if (width > 1024) {
+        await page.waitForFunction(() => document.querySelector('.course-workspace-shell').getBoundingClientRect().left >=
+          document.querySelector('.workspace-rail').getBoundingClientRect().right, undefined, {timeout: 3000});
+      }
       await page.screenshot({path: path.join(root, `output/playwright/course-files-${width}-${theme}.png`), fullPage: true});
+      const group = page.locator('.files-group').first();
+      await group.locator('.files-group-heading').click();
+      assert.equal(await group.locator('.files-group-list').isVisible(), false);
+      await group.locator('.files-group-heading').click();
+      assert.equal(await group.locator('.resource-mark').first().isVisible(), true);
       await page.locator('#filesSearch').fill('報告 DOCX');
       await page.waitForTimeout(180);
       assert.equal(await page.locator('.file-row').count(), 1);
       await page.locator('#filesSearch').fill('');
-      await page.locator('[data-source="mail"]').click();
+      await page.locator('.files-source-tabs [data-source="mail"]').click();
       await page.waitForTimeout(180);
       assert.equal(await page.locator('.file-row').count(), 1);
-      await page.locator('[data-source=""]').click();
+      await page.locator('.files-source-tabs [data-source=""]').click();
       await page.locator('#filesFilters summary').click();
       await page.locator('#filesType').selectOption('pdf');
       assert.equal(await page.locator('.file-row').count(), 2);
@@ -74,7 +83,7 @@ const fixture = flag => execFileSync(process.argv[2] || 'python', [path.join(__d
       assert.equal(await page.locator('#filesType').isVisible(), false);
       await page.locator('#filesFilters summary').click();
       await page.locator('#filesType').selectOption('');
-      await page.locator('#filesTitle').click();
+      await page.locator('#filesCount').click();
       assert.equal(await page.locator('#filesType').isVisible(), false, 'Outside click closes filter panel');
       const chooseCourse = async id => {
         if (width > 740) await page.locator(`#filesCourses [data-course="${id}"]`).click();
@@ -102,7 +111,7 @@ const fixture = flag => execFileSync(process.argv[2] || 'python', [path.join(__d
       assert.equal(await page.locator('.file-row').count(), 6, 'Cached files remain interactive during scan');
       await page.locator('#filesFilters summary').click();
       await page.locator('#filesType').selectOption('document');
-      await page.locator('#filesTitle').click();
+      await page.locator('#filesCount').click();
       assert.equal(await page.locator('.file-row').count(), 1);
       data.running = false; data.remaining = 2; data.error = '部分來源尚未完成，已保留先前附件，可繼續整理。';
       await page.waitForFunction(() => document.getElementById('filesRefreshLabel').textContent === '繼續整理');
@@ -110,7 +119,7 @@ const fixture = flag => execFileSync(process.argv[2] || 'python', [path.join(__d
       await page.locator('#filesSemester').selectOption('114-2');
       await page.waitForFunction(() => document.getElementById('filesCount').textContent === '0');
       assert.equal(await page.locator('.file-row').count(), 0, 'Previous semester files are removed immediately');
-      assert.ok((await page.locator('[data-semester-link]').first().getAttribute('href')).includes('semester=114-2'));
+      assert.ok((await page.locator('[data-course-semester-link]').first().getAttribute('href')).includes('semester=114-2'));
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'No horizontal overflow');
       assert.deepEqual(errors, []);
       assert.deepEqual(await page.evaluate(() => window.cspErrors), []);

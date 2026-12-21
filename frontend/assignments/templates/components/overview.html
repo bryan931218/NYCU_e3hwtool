@@ -117,27 +117,22 @@
             <section id="detailRelated" aria-label="相關更新" hidden></section>
             <div id="detailLive" aria-live="polite" hidden></div>
             <div id="detailZip"></div>
+            <div id="detailReferences"></div>
             <div id="detailSync" hidden>
                 <span id="detailChecked"></span>
                 <button id="detailRecheck" type="button" aria-label="重新核對繳交狀態"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10A8 8 0 0 0 6 6L3 10m0-6v6h6m-5 4a8 8 0 0 0 14 4l3-4m0 6v-6h-6"/></svg>重新核對</button>
             </div>
         </div>
         <div class="detail-footer">
-            <details id="detailMore">
-                <summary>更多操作 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></summary>
-                <div class="detail-menu">
-                    <div id="detailShortcuts"></div>
-                    {% if not is_admin_view %}
-                    <button type="button" id="detailDueEdit">修改期限</button>
-                    <button type="button" id="detailIgnore">忽略</button>
-                    {% endif %}
-                </div>
-            </details>
-            <div id="detailLinks"></div>
+            <nav id="detailShortcuts" aria-label="課程連結"></nav>
+            <div class="detail-actions">
+                {% if not is_admin_view %}
+                <button type="button" id="detailDueEdit">修改期限</button>
+                <button type="button" id="detailIgnore">忽略</button>
+                {% endif %}
+                <div id="detailLinks"></div>
+            </div>
         </div>
-        <template id="detailFileIcon">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9zM13 3v6h6M9 13h6m-6 4h4"/></svg>
-        </template>
         <template id="zipTemplate">
             <details class="zip-check">
                 <summary><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8h16v12H4zM3 4h18v4H3zm7 8h4"/></svg>交件前檢查 ZIP</summary>
@@ -151,8 +146,11 @@
         </template>
     </dialog>
     <dialog id="deskCourse" aria-labelledby="courseDeskName">
-        <div class="desk-heading"><h2 id="courseDeskName"></h2><button type="button" aria-label="關閉">×</button></div>
-        <div id="deskShortcuts"></div>
+        <div class="desk-heading">
+            <div class="course-emblem" aria-hidden="true"></div>
+            <h2 id="courseDeskName"></h2>
+            <button type="button" aria-label="關閉">×</button>
+        </div>
         <div class="desk-tabs" role="group" aria-label="課程資訊">
             <button type="button" data-panel="tasks">作業</button>
             <button type="button" data-panel="grades">我的成績</button>
@@ -162,5 +160,6 @@
             {% endif %}
         </div>
         <div id="courseDeskData" aria-live="polite"></div>
+        <nav id="deskShortcuts" aria-label="課程連結"></nav>
     </dialog>
 </div>

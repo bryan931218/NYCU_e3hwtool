@@ -5,6 +5,7 @@
 {% set show_course_center = not files_config.guest %}
 {% block title_count %}<span class="course-workspace-count" id="filesCount" aria-label="附件數量">0</span>{% endblock %}
 {% block page_assets %}
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-resources.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-announcements.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-picker.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-files.css') }}">
@@ -36,6 +37,6 @@
             <button class="btn files-more" type="button" id="filesMore" hidden>顯示更多</button>
         </section>
     </div>
-    <footer class="files-note">E3 附件需在瀏覽器登入 E3。信件附件於讀取信件後加入。</footer>
+    <footer class="files-note">信件附件會在讀取信件後加入。</footer>
     <noscript><p class="news-message">請啟用 JavaScript 以整理附件。</p></noscript>
 {% endblock %}

@@ -1,3 +1,4 @@
+import { decorateResource } from "./course-resources.js";
 import { localAssignment } from "./desk-find.js";
 import { initialize as initializeCoursePicker } from './workbench/course-filter.js';
 import { createCourseColorRegistry } from './workbench/course-colors.js';
@@ -249,12 +250,10 @@ function initialize(config) {
           link.href = '#preview';
           link.dataset.filePreview = entry.preview;
           link.setAttribute('aria-haspopup', 'dialog');
-          link.append(element('span', 'file-eye'));
         } else {
           link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-          link.append(icon('news-external'));
         }
-        links.append(link);
+        links.append(decorateResource(link, assignment ? { ...entry, type: "作業" } : entry));
       }
       reader.append(links);
     }

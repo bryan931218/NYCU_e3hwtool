@@ -1,3 +1,4 @@
+import { fileKind, materialGroups } from "../assignments/static/js/course-resources.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { courseName, deskItems, dateLabel } from "../assignments/static/js/workbench/overview.js";
@@ -172,4 +173,19 @@ test("submission selection checks file and text before upload", () => {
   assert.ok(selectionError(rules, [file, { ...file, name: "other.zip" }], ""));
   assert.ok(selectionError(rules, [{ ...file, name: "file.exe" }], ""));
   assert.ok(selectionError({ ...rules, existing_files: true }, [], "需補檔案"));
+});
+
+test("Course materials retain source order and search across folder, title and filename", () => {
+  const slides = { section: "教材", section_index: 1, title: "導論", filename: "Week1.PPTX" };
+  const guide = { section: "教材", section_index: 2, folder: "Lab", title: "Guide.pdf" };
+  const items = [slides, guide];
+  assert.deepEqual(materialGroups(items).map(g => g.items), [[slides], [guide]]);
+  assert.deepEqual(materialGroups(items, "導論 week１")[0].items, [slides]);
+  assert.deepEqual(materialGroups(items, "LAB pdf")[0].items, [guide]);
+  assert.deepEqual(materialGroups(items, "Lab pptx"), []);
+  assert.deepEqual(fileKind(slides), { kind: "slides", label: "PPTX" });
+  assert.equal(fileKind({ title: "test.zip" }).kind, "archive");
+  assert.equal(fileKind({ type: "公告", title: "test.zip" }).kind, "news");
+  assert.equal(fileKind({ url: "https://example.com/" }).kind, "link");
+  assert.equal(fileKind({ type: "link", title: "video.pdf" }).kind, "link");
 });

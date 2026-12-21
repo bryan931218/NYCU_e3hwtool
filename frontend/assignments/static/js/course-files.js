@@ -1,9 +1,10 @@
+import { resourceMark, icon as resourceIcon } from "./course-resources.js";
 import { localAssignment } from "./desk-find.js";
 import { initialize as initializeCoursePicker } from './workbench/course-filter.js';
 import { createCourseColorRegistry } from './workbench/course-colors.js';
 
 const SOURCE_LABELS = {course: '課程教材', assignment: '作業附件', announcements: '公告附件', mail: '信件附件'};
-const TYPE_LABELS = {pdf: 'PDF', slides: 'PPT', document: 'DOC', spreadsheet: 'XLS', archive: 'ZIP', image: 'IMG', link: 'LINK', other: 'FILE'};
+const fileDate = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" });
 
 export const fileSearchText = value => String(value || '').normalize('NFKC').toLocaleLowerCase('zh-Hant').replace(/[^\p{L}\p{N}]+/gu, '');
 
@@ -121,16 +122,17 @@ function initialize(config) {
     if (signature !== rendered) {
       const fragment = document.createDocumentFragment();
       for (const group of groupFiles(visible.slice(0, state.limit), state.courses)) {
-        const section = el('section', 'files-group');
+        const section = el('details', 'files-group');
+        section.open = true;
         section.style.setProperty('--course-accent', colors.colorFor(`e3:${group.id}`));
-        const heading = el('h2', 'files-group-heading');
+        const heading = el('summary', 'files-group-heading');
         const count = visible.filter(item => String(item.course_id) === String(group.id)).length;
-        heading.append(el('span', '', group.name || group.title), el('small', '', `${count} 項`));
+        heading.append(resourceIcon("folder"), el("span", "", group.name || group.title),
+          el("small", "", count + " 項"), resourceIcon("right"));
         const rows = el('ul', 'files-group-list');
         for (const item of group.items) {
           const row = el('li', 'file-row');
-          const badge = el('span', 'file-badge', item.extension || TYPE_LABELS[item.type] || 'FILE');
-          badge.dataset.type = item.type; badge.setAttribute('aria-hidden', 'true');
+          const badge = resourceMark(item);
           const main = el('div', 'file-main');
           const title = item.type !== 'link' && item.filename ? item.filename : item.title;
           const link = anchor('file-title', title, item.url); link.title = item.title === title ? title : `${item.title}\n${title}`;
@@ -156,15 +158,22 @@ function initialize(config) {
             open.title = '預覽 ' + title;
             open.setAttribute('aria-label', open.title);
           }
-          const icon = el('span', item.preview ? 'file-eye' : 'news-icon news-external'); icon.setAttribute('aria-hidden', 'true'); open.append(icon);
-          row.append(badge, main, open); rows.append(row);
+          open.append(resourceIcon(item.preview ? "preview" : open.target === "_blank" ? "external" : "right"));
+          const updated = el("time", "file-updated");
+          const date = new Date(item.updated_ts * 1000);
+          if (item.updated_ts > 0 && Number.isFinite(date.getTime())) {
+            updated.dateTime = date.toISOString();
+            updated.textContent = fileDate.format(date);
+            updated.title = "來源更新日期";
+          }
+          row.append(badge, main, updated, open); rows.append(row);
         }
         section.append(heading, rows); fragment.append(section);
       }
       list.replaceChildren(fragment); rendered = signature;
     }
     syncNavigation();
-    for (const button of document.querySelectorAll('[data-source]')) button.setAttribute('aria-pressed', String(button.dataset.source === source.value));
+    for (const button of document.querySelectorAll('.files-source-tabs [data-source]')) button.setAttribute('aria-pressed', String(button.dataset.source === source.value));
     byId('filesCount').textContent = state.items.length;
     byId('filesResult').textContent = state.ready ? `${visible.length} 項附件` : '讀取中…';
     byId('filesMore').hidden = visible.length <= state.limit;
@@ -249,7 +258,7 @@ function initialize(config) {
   let searchTimer;
   search.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(applyFilters, 120); });
   byId('filesSearchForm').addEventListener('submit', event => { event.preventDefault(); clearTimeout(searchTimer); applyFilters(); });
-  for (const button of document.querySelectorAll('[data-source]')) button.addEventListener('click', () => { source.value = button.dataset.source; applyFilters(); });
+  for (const button of document.querySelectorAll('.files-source-tabs [data-source]')) button.addEventListener('click', () => { source.value = button.dataset.source; applyFilters(); });
   byId('filesClear').addEventListener('click', () => { source.value = ''; type.value = ''; search.value = ''; sort.value = 'name'; applyFilters(); search.focus(); });
   byId('filesMore').addEventListener('click', () => { state.limit += 50; render(); });
   refreshButton.addEventListener('click', refresh);

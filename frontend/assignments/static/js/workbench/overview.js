@@ -1,5 +1,6 @@
 import { adjacentCalendarDay, calendarAssignments, courseName, quizDeadlines, taipeiDeadline, withCourseSchedule } from "./deadline-calendar.js";
 import { initStudentDesk, node, button, link } from "./student-desk.js";
+import { icon } from "../course-resources.js";
 import { initLayout } from "./home-layout.js";
 import { courseShortcuts } from "./course-shortcuts.js";
 const byId = id => document.getElementById(id);
@@ -146,36 +147,24 @@ export function initialize(ctx) {
     if (item.quiz) live.shortcuts(shortcuts, item.quiz.course_id);
     if (item.url) {
       const native = root.dataset.studentApi && row && new URL(item.url, location.href).pathname === "/mod/assign/view.php";
-      const e3 = link(native ? "E3 原始頁面 ↗" : item.quiz ? "到 E3 作答 ↗" : "前往 E3", item.url, true);
+      const e3 = link(native ? "E3 原始頁面" : item.quiz ? "到 E3 作答 ↗" : "前往 E3", item.url, true);
       if (row) e3.dataset.e3Assignment = "";
-      if (native) shortcuts.append(e3);
+      if (native) { e3.prepend(icon("external")); shortcuts.append(e3); }
       else { e3.className = "detail-primary"; bar.append(e3); }
     }
     live.assignment(item);
     if (!ctx.IS_READONLY_VIEW) {
       byId("detailDueEdit").hidden = !available;
       byId("detailIgnore").hidden = !available;
-      byId("detailIgnore").textContent = todo ? "刪除代辦" : "忽略作業";
+      byId("detailIgnore").replaceChildren(icon(todo ? "delete" : "ignore"), todo ? "刪除代辦" : "忽略作業");
     }
-    more.open = false;
-    more.hidden = !shortcuts.childElementCount && (ctx.IS_READONLY_VIEW || !available);
-    bar.parentElement.hidden = more.hidden && !bar.childElementCount;
+    bar.closest(".detail-footer").hidden = !shortcuts.childElementCount &&
+      (ctx.IS_READONLY_VIEW || !available) && !bar.childElementCount;
     detail.showModal();
     detail.querySelector(".detail-body").scrollTop = 0;
   }
 
-  const more = byId("detailMore");
-  detail.addEventListener("click", event => {
-    if (!event.target.closest("#detailMore summary")) more.open = false;
-  });
-  detail.addEventListener("cancel", event => {
-    if (more.open) {
-      event.preventDefault();
-      more.open = false;
-      more.querySelector("summary").focus();
-    }
-  });
-
+  byId("detailDueEdit")?.prepend(icon("edit"));
   document.addEventListener("click", event => {
     const course = event.target.closest("[data-open-course]");
     if (course) return live.openCourse(course.closest(".course-card"), "tasks");
@@ -193,7 +182,7 @@ export function initialize(ctx) {
     today = taipeiDeadline(Date.now() / 1000).day;
     inspect(calendarAssignments([source], { includeHidden: true })[0]);
   });
-  function openSearchHit(hash = location.hash) {
+  function openLinkedAssignment(hash = location.hash) {
     const match = hash.match(/^#assignment-([1-9]\d{0,9})$/);
     if (!match || !root.dataset.studentApi) return;
     const task = calendarAssignments(document.querySelectorAll("#flatTable tbody tr[data-uid]"), { includeHidden: true })
@@ -207,17 +196,8 @@ export function initialize(ctx) {
     today = taipeiDeadline(Date.now() / 1000).day;
     inspect(task);
   }
-  window.addEventListener("hashchange", () => openSearchHit());
-  byId("findResults")?.addEventListener("click", event => {
-    const hit = event.target.closest("a");
-    if (!hit || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button ||
-        !hit.hash.startsWith("#assignment-") || hit.origin !== location.origin || hit.pathname !== "/" ||
-        new URL(hit.href).searchParams.get("semester") !== ctx.currentSemesterFilters[0]) return;
-    event.preventDefault();
-    byId("deskFindDialog").close();
-    openSearchHit(hit.hash);
-  });
-  queueMicrotask(openSearchHit);
+  window.addEventListener("hashchange", () => openLinkedAssignment());
+  queueMicrotask(openLinkedAssignment);
   byId("detailClose").addEventListener("click", () => detail.close());
   byId("detailDueEdit")?.addEventListener("click", () => { detail.close(); ctx.openDueEditModal(active.uid); });
   byId("detailIgnore")?.addEventListener("click", () => {

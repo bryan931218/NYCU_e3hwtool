@@ -73,7 +73,7 @@
         {% endif %}
         <div
             class="submission-pill {{ ratio_class }}"
-            style="--progress: {{ (submission_ratio * 100)|round(1) }}%; --submission-count-size: {{ submission_count_size }}; --submission-divider-size: {{ submission_divider_size }}; --submission-total-size: {{ submission_total_size }};"
+            style="--submission-count-size: {{ submission_count_size }}; --submission-divider-size: {{ submission_divider_size }}; --submission-total-size: {{ submission_total_size }};"
             title="已繳交 {{ submitted_count }} 人，共 {{ participant_count }} 人"
         >
             <span class="submission-pill-count">{{ submitted_count }}</span>

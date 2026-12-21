@@ -88,14 +88,15 @@
 .assignment-table .remaining-text { font-size:13px; }
 .assignment-table .due-edit-btn { background:none; border-color:transparent; width:26px; height:26px; }
 .assignment-table .due-edit-btn:hover { background:var(--soft); }
-.assignment-table .submission-pill { border:0; padding:0; position:relative; color:var(--fg); background:none; min-width:0; min-height:0; }
-.assignment-table div.submission-pill { padding-bottom:11px; width:90px; max-width:100%; }
-.assignment-table div.submission-pill::after {
-  content:""; position:absolute; inset:auto 0 0; height:5px; border-radius:4px;
-  background:linear-gradient(90deg,var(--course-accent,var(--primary)) clamp(0%,var(--progress),100%),var(--border) 0);
+.assignment-table div.submission-pill {
+  min-width:82px; min-height:32px; gap:5px; padding:5px 10px; border-radius:9px;
+  border-color:color-mix(in srgb,var(--submission-fg) 20%,transparent);
+  background:color-mix(in srgb,var(--submission-fg) 10%,var(--card));
 }
-.assignment-table .submission-pill-count { font-size:15px; }
-.assignment-table .submission-pill-total { color:var(--muted); font-size:13px; font-weight:500; }
+.assignment-table .submission-pill-count { font-size:calc(var(--submission-count-size) + 2px); }
+.assignment-table .submission-pill-divider { color:inherit; opacity:.55; font-weight:500; }
+.assignment-table .submission-pill-total { font-size:calc(var(--submission-total-size) + 1px); font-weight:550; }
+.assignment-table span.submission-pill { background:none; border:0; color:var(--muted); min-width:0; }
 .assignment-table .row-status-stack { gap:5px; }
 .assignment-table .badge { font-size:12px; font-weight:650; padding:5px 10px; }
 .assignment-table .assignment-row-actions { display:flex; align-items:center; justify-content:center; gap:6px; }

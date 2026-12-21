@@ -375,6 +375,20 @@ class StudentDeskTests(unittest.TestCase):
             read.assert_called_once_with(BASE + "/mod/assign/view.php?id=100")
         self.api.assert_not_called()
 
+    def test_materials_keep_original_sections_folders_and_filenames(self):
+        self.api.return_value = [{"name": "Week 2", "modules": [
+            {"id": 33, "modname": "folder", "name": "Lab", "contents": [
+                {"type": "file", "filename": "Guide.pdf", "fileurl": BASE + "/pluginfile.php/21/mod_folder/content/0/Guide.pdf"}]},
+            {"id": 34, "modname": "resource", "name": "Slides", "contents": [
+                {"type": "file", "filename": "Part2.pptx", "fileurl": "secret"}]},
+        ]}]
+        rows = self.read("materials", course=10).json["materials"]
+        self.assertEqual([row["section"] for row in rows], ["Week 2", "Week 2"])
+        self.assertEqual(rows[0]["section_index"], rows[1]["section_index"])
+        self.assertEqual((rows[0]["folder"], rows[0]["title"]), ("Lab", "Guide.pdf"))
+        self.assertEqual(rows[1]["filename"], "Part2.pptx")
+        self.assertNotIn("secret", str(rows))
+
     def test_overview_and_navigation(self):
         with patch.object(self.storage, "load_user_cache", wraps=self.storage.load_user_cache) as load:
             home = self.client.get("/")
@@ -382,6 +396,8 @@ class StudentDeskTests(unittest.TestCase):
         self.assertNotIn("synthetic-test-token", home.get_data(as_text=True))
         page = BeautifulSoup(home.data, "html.parser")
         self.assertEqual(page.body["data-work-mode"], "overview")
+        self.assertIsNone(page.select_one("#deskFind, #deskFindDialog, #detailMore"))
+        self.assertIsNotNone(page.select_one("#detailShortcuts"))
         self.assertEqual(page.select_one("#viewOverview")["data-mobile-api"], "1")
         self.assertEqual(len(page.select("#workspaceNav [aria-current]")), 1)
         self.assertEqual(page.select_one(".rail-toggle")["aria-controls"], "workspaceNav")

@@ -31,26 +31,26 @@
 .files-clear { color: var(--primary); background: transparent; border: 0; padding: 8px 0 8px 12px; cursor: pointer; font-size: 12px; }
 .files-clear:hover { text-decoration: underline; }
 .files-group { margin-bottom: 18px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--surface-shadow); overflow: clip; }
-.files-group-heading { display: flex; align-items: baseline; gap: 14px; padding: 13px 17px; background: color-mix(in srgb,var(--course-accent,var(--primary)) 6%,var(--card)); margin: 0; color: var(--fg); font-size: 15px; line-height: 1.5; font-weight: 600; }
-.files-group-heading > span { min-width: 0; overflow-wrap: anywhere; }
-.files-group-heading::before { content: ""; width: 7px; height: 7px; align-self: center; flex: none; background: var(--course-accent); border-radius: 2px; }
-.files-group-heading small { color: var(--muted); flex: none; font-size: 11px; font-weight: 400; }
+.files-group-heading { display:flex; align-items:center; gap:12px; padding:15px 18px; cursor:pointer; list-style:none; color:var(--fg); background:color-mix(in srgb,var(--course-accent) 7%,var(--card)); font-size:15px; font-weight:650; line-height:1.5; }
+.files-group-heading::-webkit-details-marker { display:none; }
+.files-group-heading > span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.files-group-heading svg:first-child { color:var(--course-accent); fill:color-mix(in srgb,currentColor 14%,transparent); }
+.files-group-heading small { color:var(--muted); font-size:12px; font-weight:500; }
+.files-group-heading svg:last-child { color:var(--muted); }
+.files-group[open] .files-group-heading svg:last-child { transform:rotate(90deg); }
 .files-group-list { padding: 0; margin: 0; list-style: none; border-top: 1px solid var(--border); }
-.file-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; gap: 16px; align-items: start; min-height: 76px; padding: 15px 17px; border-bottom: 1px solid var(--border); transition: background-color .15s; }
+.file-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto 36px; gap: 16px; align-items: center; min-height: 76px; padding: 15px 17px; border-bottom: 1px solid var(--border); transition: background-color .15s; }
 .file-row:last-child { border-bottom: none; }
 .file-row:hover { background: var(--card-2); }
 .file-main, .file-origins { min-width: 0; }
-.file-badge { display: grid; place-items: center; width: 36px; height: 42px; border: 1px solid var(--border); border-radius: 9px; color: var(--muted); background: color-mix(in srgb,currentColor 8%,var(--card)); font-size: 10px; font-weight: 650; overflow: hidden; }
-.file-badge[data-type="pdf"] { color: var(--err-fg); }
-.file-badge[data-type="slides"], .file-badge[data-type="archive"] { color: var(--warn-fg); }
-.file-badge[data-type="spreadsheet"] { color: var(--ok-fg); }
-.file-badge[data-type="document"], .file-badge[data-type="image"] { color: var(--info-fg); }
+.file-updated { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.file-open { display:grid; place-items:center; }
 .file-title { display: block; color: var(--fg); font-size: 15px; font-weight: 630; line-height: 1.6; text-decoration: none; overflow-wrap: anywhere; }
 .file-title:hover { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
 .file-origins { margin-top: 5px; font-size: 12px; color: var(--muted); }
 .file-origin { display: flex; align-items: baseline; gap: 8px; color: var(--muted); text-decoration: none; min-width: 0; }
 .file-origin:hover { color: var(--primary); text-decoration: underline; }
-.file-origin-kind { flex: none; }
+.file-origin-kind { flex:none; padding:2px 6px; color:var(--muted); background:var(--card-2); border-radius:5px; font-size:11px; }
 .file-origin-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-origins summary { cursor: pointer; width: fit-content; max-width: 100%; }
 .file-origins details a { margin-top: 8px; }
@@ -74,7 +74,7 @@
   .files-source-tabs { gap: 0; justify-content: space-between; }
   .files-source-tabs button { min-width: 40px; font-size: 13px; }
   .file-row { gap: 12px; grid-template-columns: 32px minmax(0, 1fr) 32px; padding: 14px 12px; }
-  .file-badge { width: 32px; height: 38px; font-size: 8px; }
+  .file-updated { display:none; }
   .file-open { width: 32px; height: 32px; }
   .files-group-heading { font-size: 14px; gap: 10px; }
 }

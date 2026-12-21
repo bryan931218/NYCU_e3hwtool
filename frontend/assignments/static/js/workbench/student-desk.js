@@ -1,5 +1,6 @@
+import { decorateResource, icon, materialGroups } from "../course-resources.js";
 import { lookup, resultLink, localAssignment } from "../desk-find.js";
-import { safeCalendarUrl, taipeiDeadline } from "./deadline-calendar.js";
+import { courseName, safeCalendarUrl, taipeiDeadline } from "./deadline-calendar.js";
 
 export function node(tag, text = "", cls = "") {
   const el = document.createElement(tag);
@@ -51,7 +52,7 @@ export function initStudentDesk(ctx, root) {
   const api = root.dataset.studentApi;
   const mobileApi = root.dataset.mobileApi === "1";
   const term = () => ctx.currentSemesterFilters[0];
-  const requests = new Map();
+  const requests = new WeakMap();
   let selected;
   let quizData = null;
   let quizPending;
@@ -110,7 +111,9 @@ export function initStudentDesk(ctx, root) {
       target.searchParams.set("semester", term());
       target.searchParams.set("course", id);
       if (text === "信件") target.searchParams.set("tab", "mail");
-      container.append(link(text, target));
+      const shortcut = link(text, target);
+      shortcut.prepend(icon({ 附件:"clip", 公告:"news", 信件:"mail", 課綱:"book" }[text]));
+      container.append(shortcut);
     }
   }
 
@@ -146,36 +149,64 @@ export function initStudentDesk(ctx, root) {
     const when = taipeiDeadline(value);
     return when ? when.day + " " + when.time : "";
   };
+  const references = byId("detailReferences");
+  let relatedItems = {}, attached = new Set();
+  function renderReferences() {
+    const rows = [];
+    for (const [kind, label, glyph] of [["files", "相關附件", "clip"], ["announcements", "相關公告", "news"], ["mail", "相關信件", "mail"]]) {
+      const items = (relatedItems[kind] || []).filter(entry => kind !== "files" || !attached.has(entry.url));
+      if (!items.length) continue;
+      const group = node("details", "", "detail-references");
+      const summary = node("summary");
+      summary.append(icon(glyph), label, node("span", items.length, "reference-count"));
+      group.open = references.querySelector('[data-kind="' + kind + '"]')?.open || false;
+      group.dataset.kind = kind;
+      group.append(summary);
+      for (const item of items) {
+        const entry = resultLink(kind, item, true);
+        entry.className = "";
+        const info = [!item.direct && "可能相關", stamp(item.updated), item.snippet].filter(Boolean).join(" · ");
+        group.append(decorateResource(entry, kind === "files" ? item : { ...item, type: label.slice(2) }, info));
+      }
+      rows.push(group);
+    }
+    references.replaceChildren(...rows);
+  }
+
   async function evidence(payload) {
     const controller = new AbortController();
     relatedRequest = controller;
     try {
       const data = await lookup(root.dataset.taskContext, { ...payload, semester: term() }, controller.signal);
       if (controller.signal.aborted || !detail.open) return;
-      const alerts = [], references = [];
+      const alerts = [];
+      relatedItems = {};
       for (const kind of ["announcements", "mail", "files"]) {
         for (const entry of data.groups[kind]) {
-          const row = resultLink(kind, entry, true);
           if (entry.evidence) {
+            const row = resultLink(kind, entry, true);
             row.classList.add("deadline-note");
             const warning = entry.conditional ? "請核對適用班別或組別" :
               entry.mentioned ? "提及 " + detailTime(entry.mentioned) + "，請核對適用對象" : "期限可能異動，請核對原文";
             row.prepend(node("b", warning));
             alerts.push({ row, updated: entry.updated || 0 });
-          } else references.push(row);
+          } else (relatedItems[kind] ||= []).push(entry);
         }
       }
       const [latest, ...others] = alerts.sort((a, b) => b.updated - a.updated).map(item => item.row);
       related.replaceChildren();
       if (latest) related.append(latest);
-      for (const time of data.reminders) related.append(node("strong", "已排提醒　" + detailTime(time)));
-      if (others.length || references.length) {
+      for (const time of data.reminders) {
+        const reminder = node("strong");
+        reminder.append(icon("bell"), "已設定提醒", node("span", detailTime(time)));
+        related.append(reminder);
+      }
+      if (others.length) {
         const group = node("details", "", "detail-references");
-        const label = [others.length && "其他期限提醒 " + others.length, references.length && "相關訊息與附件 " + references.length];
-        group.open = !others.length && references.length <= 2;
-        group.append(node("summary", label.filter(Boolean).join(" · ")), ...others, ...references);
+        group.append(node("summary", "其他期限提醒 " + others.length), ...others);
         related.append(group);
       }
+      renderReferences();
       related.hidden = !related.childElementCount;
     } catch {
       if (!controller.signal.aborted) {
@@ -200,9 +231,23 @@ export function initStudentDesk(ctx, root) {
     });
   }
 
+  function instructionText(content) {
+    const paragraph = node("p");
+    // Retain the original wording and line breaks. Never insert teacher-supplied HTML.
+    const pattern = /(?:[a-z0-9_.-]+\/)*[a-z0-9_-]+\.(?:py|zip|rar|pdf|docx?|pptx?|xlsx?|md|txt|ipynb|cpp|java|csv)\b|(?:[01]?\d|2[0-3]):[0-5]\d(?:\s?[AP]M)?|\d{1,3}(?:\.\d+)?%/gi;
+    let cursor = 0;
+    for (const hit of content.matchAll(pattern)) {
+      paragraph.append(content.slice(cursor, hit.index), node(/[:%]/.test(hit[0]) ? "mark" : "code", hit[0]));
+      cursor = hit.index + hit[0].length;
+    }
+    paragraph.append(content.slice(cursor));
+    return paragraph;
+  }
+
   function resourceLink(entry) {
     const task = localAssignment(entry.url, term());
-    return task ? link(entry.title, task) : link(entry.title + " ↗", entry.url, true, entry.preview);
+    const row = task ? link(entry.title, task) : link(entry.title, entry.url, true, entry.preview);
+    return decorateResource(row, task ? { ...entry, type: "作業" } : entry);
   }
 
   function renderActivity(box, data) {
@@ -219,11 +264,12 @@ export function initStudentDesk(ctx, root) {
     }
   }
 
-  function activity(item, course, panel, title) {
+  function activity(item, course, panel, meta) {
     const details = node("details", "", "desk-activity");
     const box = node("div");
     const open = link(panel === "quiz" ? "到 E3 作答 ↗" : "E3 原始頁面 ↗", item.url, true);
-    details.append(node("summary", title), box, open);
+    const summary = decorateResource(node("summary"), panel === "quiz" ? { ...item, type: "測驗" } : item, meta);
+    details.append(summary, box, open);
     details.ontoggle = () => {
       if (details.open && !box.childElementCount)
         fill(box, { panel, course, module: item.module || item.id }, data => renderActivity(box, data));
@@ -237,6 +283,9 @@ export function initStudentDesk(ctx, root) {
       checker.replaceChildren();
       relatedRequest?.abort();
       related.replaceChildren();
+      references.replaceChildren();
+      relatedItems = {};
+      attached.clear();
       related.hidden = sync.hidden = true;
     }
     const box = byId("detailLive");
@@ -298,33 +347,63 @@ export function initStudentDesk(ctx, root) {
       if (data.state === "reopened" && !data.submission) box.append(node("p", "請到 E3 確認是否需要重新繳交。", "review-needed"));
 
       const grade = data.grade && data.grade !== "-" ? data.grade : "";
-      if (grade) box.append(node("h3", "成績　" + grade));
-      else {
-        const cached = item.row.querySelector(".assignment-grade-inline:not(.empty)")?.title;
-        if (cached) box.append(node("p", "上次同步" + cached));
+      const cachedGrade = item.row.querySelector(".assignment-grade-inline:not(.empty) .assignment-grade-inline-text")?.textContent;
+      const score = grade || cachedGrade;
+      const feedback = data.feedback || item.row.dataset.feedback;
+      if (score || feedback) {
+        const report = node("section", "", "detail-result");
+        if (score) {
+          const mark = node("div", "", "result-grade");
+          const label = node("small", grade ? "作業成績" : "上次同步成績");
+          const value = node("strong");
+          const match = score.trim().match(/^(\d+(?:\.\d+)?)\s*[/／]\s*(\d+(?:\.\d+)?)$/);
+          if (match) {
+            value.append(match[1], node("span", " / " + match[2]));
+            if (+match[1] === +match[2] && +match[2] > 0) {
+              report.classList.add("full-marks");
+              label.replaceChildren(icon("award"), "滿分");
+            }
+          } else value.textContent = score;
+          mark.append(label, value);
+          report.append(mark);
+        }
+        if (feedback) {
+          const note = node("div", "", "result-note");
+          note.append(node("small", data.feedback ? "老師評語" : "上次同步評語"), node("p", feedback));
+          report.append(note);
+        }
+        box.append(report);
       }
-      if (data.feedback) box.append(node("p", "評語　" + data.feedback));
-      else if (item.row.dataset.feedback) box.append(node("p", "上次同步評語　" + item.row.dataset.feedback));
       if (data.submission?.due && data.submission.due !== item.dueTs) {
         box.append(node("p", "E3 繳交期限　" + detailTime(data.submission.due), "review-needed"));
       }
-      if (data.content || data.links.length) {
+      if (data.content) {
         const intro = node("details", "", "detail-intro");
         intro.open = true;
-        intro.append(node("summary", "作業說明"));
-        if (data.content) intro.append(node("p", data.content));
-        for (const entry of data.links) intro.append(resourceLink(entry));
+        const heading = node("summary");
+        heading.append(icon("book"), "作業說明");
+        intro.append(heading, instructionText(data.content));
         box.append(intro);
+      }
+      attached = new Set(data.links.map(entry => entry.url));
+      renderReferences();
+      if (data.links.length) {
+        const files = node("section", "", "detail-files");
+        const heading = node("h3");
+        heading.append(icon("clip"), "作業附件與連結", node("span", data.links.length, "reference-count"));
+        files.append(heading, ...data.links.map(resourceLink));
+        box.append(files);
       }
       if (data.files.length) {
         const block = node("section", "", "detail-files");
-        const heading = node("h3", data.state === "draft" ? "草稿檔案" : "繳交檔案");
+        const heading = node("h3");
+        heading.append(icon("folder"), data.state === "draft" ? "草稿檔案" : team ? "小組繳交檔案" : "我的繳交檔案");
         if (data.modified) heading.append(node("small", "最後修改 " + stamp(data.modified)));
         block.append(heading);
         for (const [index, name] of data.files.entries()) {
           const ticket = data.submission_previews?.[index];
           const file = ticket ? link(name, "", false, ticket) : node("span", name);
-          file.prepend(byId("detailFileIcon").content.cloneNode(true));
+          decorateResource(file, { title: name, preview: ticket });
           block.append(file);
         }
         box.append(block);
@@ -359,9 +438,9 @@ export function initStudentDesk(ctx, root) {
         };
         if (options.edit) add(options.replace ? (options.draft ? "修改草稿" : "重新繳交") : "繳交作業", "save", !options.finalize);
         if (options.finalize) add("正式繳交", "submit", true);
-        actions.parentElement.hidden = false;
+        actions.closest(".detail-footer").hidden = false;
       } else if (["pending", "overdue"].includes(item.status) && data.state !== "submitted") {
-        box.append(node("small", mobileApi ? "目前無法在本站繳交，可從「更多操作」開啟 E3 原始頁面。"
+        box.append(node("small", mobileApi ? "目前無法在本站繳交，可從下方開啟 E3 原始頁面。"
           : "Session 登入僅供查看。使用帳號密碼登入後，可繳交支援的作業。"));
       }
       box.hidden = !box.childElementCount;
@@ -424,20 +503,79 @@ export function initStudentDesk(ctx, root) {
 
   const courseData = byId("courseDeskData");
   const tabs = dialog.querySelectorAll("[data-panel]");
+  function showMaterials(items, course) {
+    const tools = node("section", "", "materials-tools");
+    const input = node("input");
+    input.type = "search";
+    input.placeholder = "搜尋週次、檔名或活動";
+    input.setAttribute("aria-label", input.placeholder);
+    input.autocomplete = "off";
+    const search = node("label");
+    search.append(icon("search"), input);
+    const list = node("section", "", "material-groups");
+    const collapsed = new Set();
+    const toggle = button("", () => {
+      const open = !list.querySelector(".material-section[open]");
+      for (const section of list.children) section.open = open;
+      syncToggle();
+    });
+    function syncToggle() {
+      toggle.textContent = list.querySelector(".material-section[open]") ? "全部收合" : "全部展開";
+    }
+    function update() {
+      const groups = materialGroups(items, input.value);
+      const filtered = !!input.value.trim();
+      list.replaceChildren();
+      toggle.hidden = groups.length < 2;
+      for (const group of groups) {
+        const section = node("details", "", "material-section");
+        const heading = node("summary");
+        heading.append(icon("folder"), node("strong", group.title), node("span", group.items.length + " 項"), icon("right"));
+        section.append(heading);
+        section.open = filtered || !collapsed.has(group.key);
+        section.ontoggle = () => {
+          if (!section.isConnected) return;
+          if (!filtered) section.open ? collapsed.delete(group.key) : collapsed.add(group.key);
+          syncToggle();
+        };
+        for (const item of group.items) {
+          const meta = [item.folder, item.filename !== item.title && item.filename,
+            item.type !== "檔案" && item.type, item.modified && stamp(item.modified) + " 更新"].filter(Boolean).join(" · ");
+          if (item.type === "網頁" && item.module) section.append(activity(item, course, "page", meta));
+          else section.append(decorateResource(link(item.title, item.url, true, item.preview), item, meta));
+        }
+        list.append(section);
+      }
+      if (!groups.length) list.append(node("p", "沒有符合條件的教材。"));
+      syncToggle();
+    }
+    input.addEventListener("input", update);
+    tools.append(search, toggle);
+    if (items.length > 3 || materialGroups(items).length > 1) courseData.append(tools);
+    courseData.append(list);
+    update();
+  }
+
   function showPanel(panel) {
+    courseData.scrollTop = 0;
     for (const entry of tabs) entry.setAttribute("aria-pressed", String(entry.dataset.panel === panel));
     if (panel === "tasks") {
       requests.get(courseData)?.abort();
       courseData.replaceChildren();
       for (const row of document.querySelectorAll("#flatTable tbody tr[data-uid]")) {
         if (row.dataset.courseId !== selected.dataset.courseId || row.dataset.semester !== term()) continue;
-        const line = node("div");
-        const open = button(row.dataset.title, () => {
+        const open = button("", () => {
           dialog.close();
           row.querySelector("[data-open-task]")?.click();
         }, "course-task");
-        line.append(open, node("small", [row.dataset.submission, row.dataset.due].filter(Boolean).join(" · ")));
-        courseData.append(line);
+        const state = row.dataset.primaryStatus;
+        const meta = row.dataset.due === "無截止" ? "無截止" : row.dataset.due + " 截止";
+        decorateResource(open, { title: row.dataset.title, type: "作業" }, meta);
+        const label = { pending:"未完成", overdue:"已逾期", graded:"已評分", completed:"已繳交" }[state];
+        const badge = node("span", label || row.dataset.submission, "task-state");
+        badge.dataset.state = state;
+        if (badge.textContent) open.lastElementChild.before(badge);
+        courseData.append(open);
       }
       if (!courseData.childElementCount) courseData.append(node("p", "目前沒有已同步的作業。"));
       return;
@@ -453,7 +591,7 @@ export function initStudentDesk(ctx, root) {
         courseData.append(line);
       }
       if (courseData.children.length === 1) courseData.append(node("p", "目前沒有已同步的成績。"));
-      courseData.append(node("small", "Session 登入可從上方「前往 E3」查看完整成績、測驗及教材。"));
+      courseData.append(node("small", "Session 登入可從下方「E3 課程」查看完整成績、測驗及教材。"));
       return;
     }
     const course = Number(selected.dataset.courseId);
@@ -469,64 +607,31 @@ export function initStudentDesk(ctx, root) {
       }
       if (data.quizzes) {
         for (const quiz of data.quizzes.filter(q => q.course_id === course)) {
-          const line = node("div");
-          line.append(activity(quiz, course, "quiz", quiz.title));
           const notes = [quiz.timeopen && stamp(quiz.timeopen) + " 開放", quiz.timeclose && stamp(quiz.timeclose) + " 關閉",
             quiz.timelimit && "限時 " + Math.ceil(quiz.timelimit / 60) + " 分", quiz.attempts && "可作答 " + quiz.attempts + " 次"];
-          line.append(node("small", notes.filter(Boolean).join(" · ") || "未提供時間限制"));
-          courseData.append(line);
+          courseData.append(activity(quiz, course, "quiz", notes.filter(Boolean).join(" · ") || "未提供時間限制"));
         }
         if (data.partial) courseData.append(node("p", "部分測驗可能未列出，請至 E3 確認。"));
       }
-      if (data.materials) {
-        if (!data.materials.length) return;
-        const recent = data.materials.filter(item => item.modified).sort((a, b) => b.modified - a.modified);
-        const list = node("section");
-        const input = node("input");
-        function material(item, prefix = "") {
-          const title = prefix + item.title;
-          return item.type === "網頁" && item.module ? activity(item, course, "page", title)
-            : link(title + " ↗", item.url, true, item.preview);
-        }
-        function update() {
-          const query = input.value.normalize("NFKC").trim().toLowerCase();
-          const match = item => [item.title, item.section, item.type].join(" ").normalize("NFKC").toLowerCase().includes(query);
-          list.replaceChildren();
-          let heading;
-          for (const item of data.materials.filter(match)) {
-            if (item.section && item.section !== heading) list.append(node("h3", item.section));
-            heading = item.section;
-            const row = material(item);
-            row.append(node("small", [item.type, stamp(item.modified)].filter(Boolean).join(" · ")));
-            list.append(row);
-          }
-          if (!list.children.length) list.append(node("p", "沒有符合條件的教材。"));
-        }
-        input.type = "search";
-        input.placeholder = "找週次、講義或活動";
-        input.setAttribute("aria-label", input.placeholder);
-        input.autocomplete = "off";
-        input.addEventListener("input", update);
-        if (recent.length && data.materials.length > 3) {
-          const latest = material(recent[0], "最近更新　");
-          latest.classList.add("latest-material");
-          courseData.append(latest);
-        }
-        if (data.materials.length > 3) courseData.append(input);
-        courseData.append(list);
-        update();
-      }
+      if (data.materials?.length) showMaterials(data.materials, course);
     });
   }
 
   function openCourse(card, panel = "grades") {
     selected = card;
-    byId("courseDeskName").textContent = card.dataset.courseTitle;
+    byId("courseDeskName").textContent = courseName(card.dataset.courseTitle);
+    byId("courseDeskName").title = card.dataset.courseTitle;
+    dialog.style.setProperty("--accent", ctx.courseAccent("e3:" + card.dataset.courseId));
+    dialog.querySelector(".course-emblem").replaceChildren(icon("book"));
     const bar = byId("deskShortcuts");
     bar.replaceChildren();
     shortcuts(bar, card.dataset.courseId);
     const url = card.querySelector("a")?.href;
-    if (url) bar.append(link("前往 E3 ↗", url, true));
+    if (url) {
+      const original = link("E3 課程", url, true);
+      original.prepend(icon("external"));
+      bar.append(original);
+    }
     dialog.showModal();
     showPanel(panel);
   }

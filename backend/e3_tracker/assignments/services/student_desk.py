@@ -75,9 +75,10 @@ def _materials(client, course):
     kinds = {"resource": "檔案", "folder": "資料夾", "page": "網頁", "url": "連結",
              "book": "書籍", "lesson": "課程", "feedback": "回饋", "choice": "投票",
              "forum": "討論區", "workshop": "工作坊", "wiki": "共筆", "attendance": "點名"}
-    for section in client.read_api("core_course_get_contents", courseid=course):
+    for index, section in enumerate(client.read_api("core_course_get_contents", courseid=course)):
         if not section.get("uservisible", True) or not section.get("visible", True):
             continue
+        grouping = {"section": _text(section.get("name"))[:150], "section_index": index}
         for module in section.get("modules", []):
             kind, mid = module.get("modname"), module.get("id")
             if (kind not in kinds or not _positive(mid) or not module.get("uservisible", True)
@@ -91,13 +92,16 @@ def _materials(client, course):
                     for entry in files:
                         rows.append({"title": _text(entry.get("filename"))[:250] or "附件", "type": "檔案",
                                      "modified": entry.get("timemodified"),
-                                     "section": _text(module.get("name"))[:150],
+                                     **grouping, "folder": _text(module.get("name"))[:150],
                                      "url": preview_url(entry.get("fileurl"), client.base_url)})
                     continue
             dates = [entry["timemodified"] for entry in module.get("contents") or []
                      if isinstance(entry, dict) and _positive(entry.get("timemodified"))]
-            rows.append({"modified": max(dates, default=None), "title": _text(module.get("name"))[:250] or kinds[kind],
-                         "section": _text(section.get("name"))[:150], "type": kinds[kind], "module": mid,
+            filename = next((_text(entry.get("filename"))[:250] for entry in module.get("contents") or []
+                             if isinstance(entry, dict) and entry.get("type") == "file" and entry.get("filename")), "")
+            rows.append({**grouping, "filename": filename if kind == "resource" else "",
+                         "modified": max(dates, default=None), "title": _text(module.get("name"))[:250] or kinds[kind],
+                         "type": kinds[kind], "module": mid,
                          "url": f"{client.base_url}/mod/{kind}/view.php?id={mid}"})
     return {"materials": rows}
 
