@@ -45,6 +45,8 @@ def safe_url(value):
         if (url.scheme == 'https' and url.netloc and not url.username and not url.password
                 and len(value) <= 2000 and not re.search(r'\s', value)
                 and not tokens.intersection(key.casefold() for key in parse_qs(url.query, keep_blank_values=True))):
+            if url.path == "/" and re.fullmatch(r"assignment-[1-9][0-9]{0,9}", url.fragment):
+                return url.geturl()
             return url._replace(fragment='').geturl()
     except ValueError:
         pass
@@ -77,6 +79,7 @@ def line_detail_messages(payload, quick_reply=None, *, _page_size=1000):
                    if detail.get('unavailable') else '本則內容沒有文字說明，請查看下方附件或原文。')
     pages = [[part] for part in chunks(content, _page_size)]
     original = safe_url(detail.get('url'))
+    destination = safe_url(payload.get("task_destination")) or original
     links, seen = [], set()
     for entry in detail.get('links') or []:
         url = safe_file_link(entry.get('url'), original or 'https://e3p.nycu.edu.tw/')
@@ -106,10 +109,10 @@ def line_detail_messages(payload, quick_reply=None, *, _page_size=1000):
         cards.append(_card('附件與連結', short(title, 160), body, accent))
     for index, card in enumerate(cards):
         card['header']['contents'][0]['text'] += f'  ·  {index + 1}/{len(cards)}' if len(cards) > 1 else ''
-    if original:
+    if destination:
         cards[-1]['footer'] = {'type': 'box', 'layout': 'vertical', 'paddingAll': '16px', 'contents': [
             {'type': 'button', 'style': 'link', 'height': 'sm', 'color': accent,
-             'action': {'type': 'uri', 'label': '查看評分' if kind == 'graded' else ('開啟作業' if kind in {'new', 'due', 'scheduled'} else '開啟 E3 原文'), 'uri': original}}]}
+             'action': {'type': 'uri', 'label': '查看評分' if kind == 'graded' else ('開啟作業' if kind in {'new', 'due', 'scheduled'} else '開啟 E3 原文'), 'uri': destination}}]}
     if len(cards) > 1:
         cards[0]['header']['contents'].append(text('左滑續讀內文與附件', size='xs', color='#637780'))
     if quick_reply:

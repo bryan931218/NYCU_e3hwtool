@@ -326,7 +326,13 @@ export function register(ctx) {
         }
       }
       const url = safeCalendarUrl(item.url, window.location.href);
-      if (url) {
+      if (url && (item.quiz || (item.row?.querySelector(".task-open") && new URL(url).pathname === "/mod/assign/view.php"))) {
+        const open = element("button", "calendar-task-open", item.quiz ? "查看測驗" : "開啟作業");
+        open.type = "button";
+        open.dataset.openTask = "";
+        open.setAttribute("aria-haspopup", "dialog");
+        actions.append(open);
+      } else if (url) {
         const link = element("a", "calendar-task-open", "前往 E3");
         link.href = url;
         link.target = "_blank";

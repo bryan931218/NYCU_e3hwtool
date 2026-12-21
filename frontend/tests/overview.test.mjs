@@ -6,6 +6,8 @@ import { createUnreadUpdater } from "../assignments/static/js/course-message-unr
 import { validSlot, courseOrder, mergeMeetings } from "../assignments/static/js/workbench/course-shortcuts.js";
 import { schoolDay, weekDays, weekRows, dayCells, shortTitle } from "../assignments/static/js/workbench/week-grid.js";
 import { isStandardLayout, readLayout } from "../assignments/static/js/workbench/home-layout.js";
+import { localAssignment } from "../assignments/static/js/desk-find.js";
+import { selectionError } from "../assignments/static/js/workbench/submission.js";
 import { compareNames, zipDirectory } from "../assignments/static/js/workbench/zip-check.js";
 
 test("layout restores the chosen order and width, adding new sections and rejecting invalid entries", () => {
@@ -150,4 +152,24 @@ test("reads the ZIP directory without unpacking any contents, rejects invalid or
   entry.writeUInt16LE(0, 8);
   entry.writeUInt16LE(1500, 28);
   await assert.rejects(zipDirectory(archive()), /ZIP/);
+});
+
+test("announcement links and file origins keep the assignment on site", () => {
+  const url = "https://e3p.nycu.edu.tw/mod/assign/view.php?id=259048";
+  assert.equal(localAssignment(url + "&sesskey=private", "115-1"), "/?semester=115-1#assignment-259048");
+  assert.equal(localAssignment(url + "&id=2", "115-1"), "");
+  assert.equal(localAssignment(url.replace("e3p.nycu.edu.tw", "example.org"), "115-1"), "");
+  assert.equal(localAssignment(url.replace("assign", "quiz"), "115-1"), "");
+});
+
+test("submission selection checks file and text before upload", () => {
+  const rules = { count: 2, size: 10, total: 15, types: ".pdf, .zip" };
+  const file = { name: "Report.PDF", size: 9 };
+  assert.equal(selectionError(rules, [file], ""), "");
+  assert.equal(selectionError(rules, [], "心得"), "");
+  assert.ok(selectionError(rules, [], " "));
+  assert.ok(selectionError(rules, [file, { ...file, name: "report.pdf", size: 1 }], ""));
+  assert.ok(selectionError(rules, [file, { ...file, name: "other.zip" }], ""));
+  assert.ok(selectionError(rules, [{ ...file, name: "file.exe" }], ""));
+  assert.ok(selectionError({ ...rules, existing_files: true }, [], "需補檔案"));
 });

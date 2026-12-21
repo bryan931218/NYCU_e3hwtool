@@ -8,6 +8,7 @@ from ..domain.parsing import assignment_description, find_due_and_status_from_as
 from .course_announcements import news_client, AnnouncementSessionExpired
 from .moodle_api import _text, _positive
 from .file_preview import preview_url
+from .assignment_submission import online_answer, submission_options
 
 
 def _grades(client, course, owner):
@@ -50,6 +51,25 @@ def _quizzes(client, courses):
     return {"quizzes": rows, "partial": bool(result.get("warnings"))}
 
 
+def _quiz_record(client, course, mid, owner):
+    # Resolve the module in this account's course. Never start or resume an attempt.
+    listing = client.read_api("mod_quiz_get_quizzes_by_courses", **{"courseids[0]": course})
+    quiz, = [q for q in listing["quizzes"] if q["course"] == course and q["coursemodule"] == mid
+             and q.get("visible", True) and q.get("uservisible", True) and _positive(q["id"])]
+    url = f"{client.base_url}/mod/quiz/view.php?id={mid}"
+    intro = assignment_description('<div id="intro">' + (quiz.get("intro") or "") + '</div>', url)
+    result = client.read_api("mod_quiz_get_user_attempts", quizid=quiz["id"], userid=owner,
+                             status="all", includepreviews=0)
+    if result.get("warnings"):
+        raise ValueError("Unable to verify attempts")
+    attempts = []
+    for row in result["attempts"]:
+        if row["userid"] != owner or row["quiz"] != quiz["id"] or row.get("preview"):
+            raise ValueError("Unexpected quiz owner")
+        attempts.append({k: row.get(k) for k in ("attempt", "state", "timestart", "timefinish")})
+    return {"attempts": attempts, "content": intro["content"], "links": intro["links"]}
+
+
 def _materials(client, course):
     rows = []
     kinds = {"resource": "檔案", "folder": "資料夾", "page": "網頁", "url": "連結",
@@ -77,7 +97,7 @@ def _materials(client, course):
             dates = [entry["timemodified"] for entry in module.get("contents") or []
                      if isinstance(entry, dict) and _positive(entry.get("timemodified"))]
             rows.append({"modified": max(dates, default=None), "title": _text(module.get("name"))[:250] or kinds[kind],
-                         "section": _text(section.get("name"))[:150], "type": kinds[kind],
+                         "section": _text(section.get("name"))[:150], "type": kinds[kind], "module": mid,
                          "url": f"{client.base_url}/mod/{kind}/view.php?id={mid}"})
     return {"materials": rows}
 
@@ -90,7 +110,7 @@ def cached_module(course, mid):
     return False
 
 
-def _assignment(client, course, mid, owner):
+def assignment_snapshot(client, course, mid, owner):
     url = f"{client.base_url}/mod/assign/view.php?id={mid}"
     html = client.get(url)
     intro = assignment_description(html, url)
@@ -110,9 +130,22 @@ def _assignment(client, course, mid, owner):
                 "modified": int(modified.timestamp()) if modified else None}
     # client.get resolved and checked this module against the course's assignment list.
     assignment = client.assignments[course][mid]
-    if not _positive(assignment["id"]) or assignment.get("course", course) != course:
+    if not _positive(assignment["id"]) or assignment["cmid"] != mid or assignment.get("course", course) != course:
         raise ValueError("Unexpected assignment")
     data = client.read_api("mod_assign_get_submission_status", assignid=assignment["id"], userid=owner)
+    extra = data.get("assignmentdata") or {}
+    attachments = extra.get("attachments") or {}
+    if extra.get("activity") or attachments:
+        html = (client._html(extra.get("activity")) + client._files(attachments.get("intro"))
+                + client._files(attachments.get("activity")))
+        instructions = assignment_description('<div id="intro">' + html + '</div>', url)
+        if instructions["content"] and instructions["content"] != detail["content"]:
+            detail["content"] = "\n\n".join(filter(None, [detail["content"], instructions["content"]]))
+        seen = {entry["url"] for entry in detail["links"]}
+        for entry in instructions["links"]:
+            if entry["url"] not in seen:
+                detail["links"].append(entry)
+                seen.add(entry["url"])
     attempt = data["lastattempt"]
     personal = attempt.get("submission") or {}
     team = attempt.get("teamsubmission") or {}
@@ -131,6 +164,12 @@ def _assignment(client, course, mid, owner):
     feedback = data.get("feedback") or {}
     comments = [_text(field["text"]) for p in feedback.get("plugins", [])
                 for field in p.get("editorfields", []) if field.get("text")]
+    detail["answer"] = online_answer(current)[:50000]
+    detail["_manifest"] = {f["filename"]: f.get("filesize") for f in uploads}
+    detail["_group"] = attempt.get("submissiongroup")
+    detail["_warnings"] = bool(data.get("warnings"))
+    detail["submission"] = None if data.get("warnings") else submission_options(
+        client, {**assignment, "activity": extra}, attempt)
     return {**detail, "files": files[:50], "status": ("小組 · " if team else "") + labels.get(state, "無法確認繳交狀態"),
             "personal": labels.get(personal.get("status"), "待確認") if team else "",
             "modified": current.get("timemodified"), "state": state,
@@ -153,10 +192,16 @@ def read_student_desk(base, user, courses, panel, mid=None):
             return _grades(client, course, owner)
         if panel == "quizzes":
             return _quizzes(client, courses)
+        if panel == "quiz":
+            return _quiz_record(client, course, mid, owner)
+        if panel == "page":
+            url = f"{client.base_url}/mod/page/view.php?id={mid}"
+            intro = assignment_description('<div id="intro">' + client.get(url) + '</div>', url)
+            return {"content": intro["content"], "links": intro["links"]}
         if panel == "materials":
             return _materials(client, course)
         if panel == "assignment":
-            return _assignment(client, course, mid, owner)
+            return assignment_snapshot(client, course, mid, owner)
         raise ValueError("Unknown panel")
     finally:
         client.close()

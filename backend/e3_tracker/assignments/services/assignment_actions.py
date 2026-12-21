@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 from e3_tracker.platform.constants import TAIPEI_TZ
 
 from e3_tracker.assignments.domain.assignment_actions import (
-    assignment_hash, deadline_dates, effective_result, match_assignment, source_version, tonight_time, safe_assignment_url,
+    assignment_hash, deadline_dates, effective_result, match_assignment, source_version, tonight_time, assignment_link,
 )
 from e3_tracker.assignments.domain.notifications import active_assignments, digest
 from e3_tracker.assignments.services.collector import annotate_result_semesters, current_semester_key
@@ -161,7 +161,7 @@ class AssignmentActions:
         semester = delivery[2].get('semester')
         item = self.item(username, key, semester=semester)
         from e3_tracker.assignments.domain.notifications import notification_time, notification_text
-        link = safe_assignment_url(item.get('url'))
+        link = assignment_link(self.notifications.home_url, item)
         suffix = f'\n\n開啟作業\n{link}' if link else '\n\n作業列表\n' + self.notifications.home_url
         if match[1] == 'schedule':
             value = params.get('datetime') if isinstance(params, dict) else None

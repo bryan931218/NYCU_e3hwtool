@@ -1,3 +1,4 @@
+import { localAssignment } from "./desk-find.js";
 import { initialize as initializeCoursePicker } from './workbench/course-filter.js';
 import { createCourseColorRegistry } from './workbench/course-colors.js';
 import { createUnreadUpdater, updateUnreadIndicator } from './course-message-unread.js';
@@ -241,7 +242,10 @@ function initialize(config) {
         const url = safeNewsLink(entry.url);
         if (!url) continue;
         const link = element('a', '', entry.title);
-        if (entry.preview) {
+        const assignment = localAssignment(url, semester.value);
+        if (assignment) {
+          link.href = assignment;
+        } else if (entry.preview) {
           link.href = '#preview';
           link.dataset.filePreview = entry.preview;
           link.setAttribute('aria-haspopup', 'dialog');

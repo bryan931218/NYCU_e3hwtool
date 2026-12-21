@@ -1,16 +1,20 @@
-"""Private, same-account student reads. E3 credentials never go into a response."""
+"""Private, same-account student actions. E3 credentials never go into a response."""
+from contextlib import closing
 import hashlib
 import hmac
 import threading
+import re
+import time
 
 import requests
 from flask import abort, render_template, request
 
-from ..services.course_announcements import AnnouncementSessionExpired
+from ..services.course_announcements import AnnouncementSessionExpired, news_client
+from ..services.assignment_submission import SubmissionError, perform_submission
 from ..services.desk_context import desk_context
 from ..services.file_preview import preview_ticket, with_preview
 from ..services.weekly_schedule import END, PERIODS, START, WeeklySchedule
-from ..services.student_desk import cached_module, read_student_desk
+from ..services.student_desk import cached_module, read_student_desk, assignment_snapshot
 
 
 def desk_storage_key(app, username):
@@ -20,6 +24,7 @@ def desk_storage_key(app, username):
 def register_student_desk(app, storage, current_user, login_required, catalog):
     slots = threading.BoundedSemaphore(4)
     weekly = WeeklySchedule()
+    write_slots = threading.BoundedSemaphore(2)
 
     def reply(http_code, **body):
         return {"ok": http_code == 200, **body}, http_code, {"Cache-Control": "private, no-store"}
@@ -80,6 +85,58 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
         finally:
             slots.release()
 
+    @app.post("/api/student-desk/submission")
+    @login_required
+    def student_submission():
+        user = current_user()
+        if (user.get("is_guest") or not user.get("moodle_token") or type(user.get("moodle_user_id")) is not int
+                or user["moodle_user_id"] <= 0 or request.args or not catalog.base_url.startswith("https://")):
+            return reply(403, error="請用帳號密碼登入自己的帳號後再繳交。")
+        allowed = {"semester", "course", "module", "revision", "action", "text", "confirm", "replace", "team", "accept"}
+        fields = request.form
+        if (set(fields) - allowed or any(len(fields.getlist(k)) != 1 for k in fields)
+                or set(request.files) - {"files"} or fields.get("action") not in ("save", "submit")
+                or not re.fullmatch(r"[a-f0-9]{64}", fields.get("revision", ""))
+                or not all(re.fullmatch(r"[1-9][0-9]{0,9}", fields.get(k, "")) for k in ("course", "module"))
+                or not 0 < len(fields.get("semester", "")) <= 16):
+            return reply(400, error="請重新開啟作業。")
+        course, mid = int(fields["course"]), int(fields["module"])
+        username = user["username"]
+        if not storage.consume_security_limit(f"submit:{username}", 12, 60):
+            return reply(429, error="操作過於頻繁，請稍後再試。")
+        try:
+            term, courses, _ = catalog.scope(username, fields["semester"])
+        except ValueError:
+            return reply(404, error="請重新同步這學期的課程。")
+        scoped = [c for c in courses if int(c["id"]) == course and cached_module(c, mid)]
+        if term != fields["semester"] or len(scoped) != 1:
+            return reply(404, error="找不到這份作業。")
+
+        def claim(aid, group):
+            # Shared across workers. Different revisions allow a newly saved draft to be finalized.
+            if group and not storage.consume_security_limit(f"team-edit:{aid}:{group}", 1, 10):
+                return False
+            return storage.consume_security_limit(f"submit-once:{aid}:{fields['revision']}", 1, 45)
+
+        if not write_slots.acquire(blocking=False):
+            return reply(503, error="目前繳交人數較多，請稍後再試。")
+        try:
+            with closing(news_client(catalog.base_url, user, courses=scoped, timeout=8,
+                                     deadline=time.monotonic() + 25)) as client:
+                result = perform_submission(client, course, mid, fields, request.files.getlist("files"),
+                                            assignment_snapshot, claim)
+            return reply(200, state=result["state"], status=result["status"], personal=result.get("personal"),
+                         modified=result.get("modified"))
+        except SubmissionError as error:
+            return reply(409, error=str(error))
+        except AnnouncementSessionExpired:
+            return reply(409, error="E3 登入已失效，請重新登入並核對作業。")
+        except (requests.RequestException, RuntimeError, TimeoutError, ValueError, KeyError, TypeError,
+                AttributeError, IndexError, OSError):
+            return reply(502, error="無法確認結果，請先重新核對繳交狀態，避免重複送出。")
+        finally:
+            write_slots.release()
+
     @app.post("/api/student-desk")
     @login_required
     def student_desk():
@@ -91,7 +148,7 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
             return reply(400, error="請重新選擇課程。")
         panel, semester = payload.get("panel"), payload.get("semester")
         course, mid = payload.get("course"), payload.get("module")
-        if panel not in ("grades", "quizzes", "materials", "assignment", "weekly") or not isinstance(semester, str):
+        if panel not in ("grades", "quizzes", "materials", "assignment", "weekly", "page", "quiz") or not isinstance(semester, str):
             return reply(400, error="請重新選擇學期。")
         if not storage.consume_security_limit(f"desk:{user['username']}", 60, 300):
             return reply(429, error="查詢過於頻繁，請稍後再試。")
@@ -105,6 +162,8 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
             return reply(200, **weekly.snapshot(catalog.base_url, courses))
         if panel != "quizzes":
             courses = [c for c in courses if type(course) is int and int(c["id"]) == course]
+            if panel in ("page", "quiz") and (type(mid) is not int or mid <= 0):
+                return reply(404, error="請重新選擇活動。")
             if not courses or (panel == "assignment" and (
                     type(mid) is not int or mid <= 0 or not cached_module(courses[0], mid))):
                 return reply(404, error="請先更新作業，再重新選擇。")
@@ -115,6 +174,9 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
             for field in ("materials", "links"):
                 if field in result:
                     result[field] = [with_preview(user, catalog.base_url, row, course) for row in result[field]]
+            result.pop("_warnings", None)
+            result.pop("_manifest", None)
+            result.pop("_group", None)
             if "_submissions" in result:
                 result["submission_previews"] = [
                     preview_ticket(user, catalog.base_url, course, url, submission=True)

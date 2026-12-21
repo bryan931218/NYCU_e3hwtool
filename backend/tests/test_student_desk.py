@@ -1,4 +1,5 @@
 """Student desk reads use only the caller's courses and Moodle identity."""
+import io
 import json
 import os
 import tempfile
@@ -50,6 +51,177 @@ class StudentDeskTests(unittest.TestCase):
 
     def context(self, **values):
         return self.client.post("/api/student-desk/context", json={"semester": "115-1", **values})
+
+    def submission_fixture(self, draft=1):
+        self.verify.return_value = {"functions": [{"name": "mod_assign_save_submission"},
+                                                  {"name": "mod_assign_submit_for_grading"}], "uploadfiles": True}
+        self.assignment = dict(id=55, cmid=100, course=10, submissiondrafts=draft, teamsubmission=0, configs=[
+            dict(subtype="assignsubmission", plugin=plugin, name=name, value=value)
+            for plugin, name, value in [("file", "enabled", "1"), ("file", "filetypeslist", ".pdf, .zip"),
+                                         ("onlinetext", "enabled", "1")]])
+        self.attempt = dict(canedit=True, caneditowner=True, cansubmit=True, submissionsenabled=True, locked=False,
+                            submission=dict(userid=15, assignment=55, status="new", plugins=[]))
+
+        def read(session, base, token, function, **params):
+            return {"core_course_get_contents": [{"modules": [{"id": 100, "modname": "assign"}]}],
+                    "mod_assign_get_assignments": {"courses": [{"id": 10, "assignments": [self.assignment]}]},
+                    "mod_assign_get_submission_status": {"lastattempt": self.attempt, "assignmentdata": {
+                        "activity": "<p>繳交規範</p>", "attachments": {"activity": [
+                            {"fileurl": BASE + "/pluginfile.php/1/mod_assign/activity/1/spec.pdf", "filename": "spec.pdf"}
+                        ]}}}}[function]
+
+        self.api.side_effect = read
+        self.write = self.enterContext(patch("e3_tracker.assignments.services.assignment_submission.api_call"))
+        self.post = self.enterContext(patch("requests.Session.post"))
+        self.upload = self.post.return_value.__enter__.return_value
+        self.upload.status_code = 200
+        self.upload.json.return_value = [dict(filename="hw.pdf", filesize=3, itemid=222, userid=15, filearea="draft")]
+        return self.options()["revision"]
+
+    def options(self):
+        result = self.read("assignment", course=10, module=100)
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertIn("繳交規範", result.json["content"])
+        self.assertIn("spec.pdf", str(result.json["links"]))
+        self.assertNotIn("_manifest", result.json)
+        return result.json["submission"]
+
+    def send(self, version, **changes):
+        return self.client.post("/api/student-desk/submission", data={
+            "course": "10", "module": "100", "semester": "115-1", "revision": version,
+            "confirm": "1", "action": "save", **changes})
+
+    def test_save_and_confirm_separately(self):
+        version = self.submission_fixture()
+        sub = self.attempt["submission"]
+
+        def write(session, base, token, function, **params):
+            self.assertEqual(params["assignmentid"], 55)
+            if function == "mod_assign_save_submission":
+                self.assertEqual(params["plugindata[files_filemanager]"], 222)
+                self.assertEqual(params["plugindata[onlinetext_editor][text]"], "A < B")
+                sub.update(status="draft", timemodified=123, plugins=[
+                    {"type": "file", "fileareas": [{"files": [{"filename": "hw.pdf", "filesize": 3}]}]},
+                    {"type": "onlinetext", "editorfields": [{"text": "A < B", "format": 2}]}])
+            else:
+                self.assertEqual(function, "mod_assign_submit_for_grading")
+                self.assertNotIn("plugindata[files_filemanager]", params)
+                sub.update(status="submitted")
+            return []
+
+        self.write.side_effect = write
+        result = self.send(version, files=(io.BytesIO(b"abc"), "hw.pdf"), text="A < B")
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(result.json["state"], "draft")
+        self.assertEqual(self.write.call_count, 1)
+        self.assertFalse(self.post.call_args.kwargs["allow_redirects"])
+        self.assertEqual(self.send(version, action="submit").status_code, 409)
+        opts = self.options()
+        self.assertTrue(opts["replace"] and opts["finalize"])
+        self.assertEqual(self.send(opts["revision"], text="changed").status_code, 409)
+        self.assertEqual(self.send(opts["revision"], action="submit").json["state"], "submitted")
+        self.assertEqual(self.write.call_count, 2)
+        self.assertEqual(self.post.call_count, 1)
+        self.assertIsNone(self.options())
+
+    def test_submission_authority_and_scope(self):
+        version = self.submission_fixture()
+        self.assertEqual(self.send(version, module="101").status_code, 404)
+        self.assertEqual(self.send(version, course="11").status_code, 404)
+        self.assertEqual(self.send(version, draftid="22").status_code, 400)
+        self.assertEqual(self.send(version, confirm="0", text="answer").status_code, 409)
+        self.assertEqual(self.send(version, files=(io.BytesIO(b"abc"), "hw.exe")).status_code, 409)
+        self.assertEqual(self.send(version, action="submit").status_code, 409)
+        self.attempt["locked"] = True
+        self.assertIsNone(self.options())
+        self.assertEqual(self.send(version, text="answer").status_code, 409)
+        self.storage.save_web_session("desk", "student", moodle_session="test-only")
+        self.assertEqual(self.send(version, text="answer").status_code, 403)
+        self.write.assert_not_called()
+        self.post.assert_not_called()
+
+    def test_upload_rechecks_owner_and_revision(self):
+        version = self.submission_fixture()
+        row = self.upload.json.return_value[0]
+        row["userid"] = 18
+        self.assertEqual(self.send(version, files=(io.BytesIO(b"abc"), "hw.pdf")).status_code, 409)
+        row["userid"] = 15
+
+        def changed():
+            self.assignment["intro"] = "Changed while uploading"
+            return [row]
+
+        self.upload.json.side_effect = changed
+        self.assertEqual(self.send(version, files=(io.BytesIO(b"abc"), "hw.pdf")).status_code, 409)
+        self.write.assert_not_called()
+
+    def test_same_filename_stale_result_and_duplicate_blocked(self):
+        self.submission_fixture(draft=0)
+        self.attempt["submission"].update(status="submitted", timemodified=15, plugins=[
+            {"type": "file", "fileareas": [{"files": [{"filename": "hw.pdf", "filesize": 3}]}]}])
+        version = self.options()["revision"]
+        self.write.return_value = []
+        for _ in range(2):
+            result = self.send(version, files=(io.BytesIO(b"abc"), "hw.pdf"), replace="1")
+            self.assertEqual(result.status_code, 409)
+        self.write.assert_called_once()
+
+    def test_direct_text_and_no_retries_after_timeout(self):
+        version = self.submission_fixture(draft=0)
+
+        def write(*args, **params):
+            self.attempt["submission"].update(status="submitted", plugins=[
+                {"type": "onlinetext", "editorfields": [{"text": "測試", "format": 2}]}])
+            return []
+
+        self.write.side_effect = write
+        self.assertEqual(self.send(version, text="測試").json["state"], "submitted")
+        self.write.side_effect = TimeoutError("private error")
+        version = self.options()["revision"]
+        result = self.send(version, text="新內容", replace="1")
+        self.assertEqual(result.status_code, 502)
+        self.assertNotIn("private", str(result.json))
+        self.assertEqual(self.send(version, text="新內容", replace="1").status_code, 409)
+        self.assertEqual(self.write.call_count, 2)
+
+    def test_formatted_draft_is_never_flattened_or_submitted_with_unseen_media(self):
+        self.submission_fixture()
+        field = {"text": "<p>Hello</p>", "format": 1}
+        self.attempt["submission"].update(status="draft", plugins=[{"type": "onlinetext", "editorfields": [field]}])
+        opts = self.options()
+        self.assertTrue(opts["finalize"])
+        self.assertFalse(opts["edit"])
+        field["text"] += '<img src="example">'
+        self.assertIsNone(self.options())
+        self.write.assert_not_called()
+
+    def test_team_and_statement_consent_and_warnings(self):
+        self.submission_fixture()
+        self.assignment.update(teamsubmission=1, requiresubmissionstatement=1, submissionstatement="<b>同意</b>")
+        self.assertIsNone(self.options())
+        self.attempt.update(submissiongroup=2, teamsubmission={"status": "draft", "groupid": 2})
+        version = self.options()["revision"]
+        self.assertEqual(self.send(version, text="test", accept="1").status_code, 409)
+        self.assertEqual(self.send(version, text="test", team="1").status_code, 409)
+        self.write.assert_not_called()
+        self.write.return_value = [{"message": "private"}]
+        result = self.send(version, text="test", team="1", accept="1")
+        self.assertEqual(result.status_code, 409)
+        self.assertNotIn("private", str(result.json))
+        self.write.assert_called_once()
+
+    def test_activity_details_are_read_only_and_scoped(self):
+        self.api.side_effect = [[{"modules": [{"id": 40, "modname": "page"}]}],
+                                {"pages": [{"course": 10, "coursemodule": 40, "content": "<p>教材說明</p>"}]}]
+        result = self.read("page", course=10, module=40)
+        self.assertIn("教材說明", result.json["content"])
+        quiz = {"quizzes": [{"course": 10, "coursemodule": 30, "id": 4}]}
+        record = dict(userid=15, quiz=4, state="finished", attempt=1, sumgrades=8)
+        self.api.side_effect = [quiz, {"attempts": [record]}, quiz, {"attempts": [dict(record, userid=12)]}]
+        result = self.read("quiz", course=10, module=30)
+        self.assertEqual(result.json["attempts"][0]["state"], "finished")
+        self.assertNotIn("sumgrades", str(result.json))
+        self.assertEqual(self.read("quiz", course=10, module=30).status_code, 502)
 
     def test_context_requires_current_course_and_never_uses_foreign_accounts(self):
         self.assertEqual(self.context(course=10, module=111).status_code, 404)

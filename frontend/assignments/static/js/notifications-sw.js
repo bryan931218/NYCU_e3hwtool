@@ -1,7 +1,10 @@
 function notificationPath(value) {
   try {
     const url = new URL(value || '/', self.location.origin);
-    if (url.origin === self.location.origin && ['/', '/courses/messages'].includes(url.pathname)) return url.pathname + url.search;
+    if (url.origin === self.location.origin && ['/', '/courses/messages'].includes(url.pathname)) {
+      const task = url.pathname === '/' && /^#assignment-[1-9]\d{0,9}$/.test(url.hash) ? url.hash : '';
+      return url.pathname + url.search + task;
+    }
   } catch {}
   return '/';
 }

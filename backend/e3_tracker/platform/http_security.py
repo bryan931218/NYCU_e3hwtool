@@ -71,7 +71,7 @@ def configure_http_security(app, storage):
                 {"Retry-After": "60"},
             )
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
-            if not request.path.startswith("/admin/study-recall/upload"):
+            if request.endpoint != "student_submission" and not request.path.startswith("/admin/study-recall/upload"):
                 request.max_content_length = min(
                     app.config["MAX_CONTENT_LENGTH"], 4 * 1024 * 1024
                 )

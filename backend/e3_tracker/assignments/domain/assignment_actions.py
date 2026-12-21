@@ -4,7 +4,7 @@ import copy
 import re
 import unicodedata
 from datetime import datetime, timedelta
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 from e3_tracker.platform.constants import TAIPEI_TZ
 from .notifications import digest
@@ -78,6 +78,21 @@ def tonight_time(now, due):
     if due and target >= due:
         raise ValueError('作業即將截止，請直接開啟作業。')
     return target
+
+
+def assignment_path(url, semester):
+    parsed = urlsplit(safe_assignment_url(url))
+    ids = parse_qs(parsed.query, keep_blank_values=True).get("id", [])
+    if (parsed.path != "/mod/assign/view.php" or len(ids) != 1
+            or not re.fullmatch(r"[1-9][0-9]{0,9}", ids[0])):
+        return ""
+    term = "?semester=" + semester if re.fullmatch(r"[0-9]{2,3}-[1-3X]", str(semester)) else ""
+    return "/" + term + "#assignment-" + ids[0]
+
+
+def assignment_link(home, item):
+    path = assignment_path(item.get("url"), item.get("semester_key"))
+    return urljoin(home, path) if path else safe_assignment_url(item.get("url"))
 
 
 def safe_assignment_url(url):

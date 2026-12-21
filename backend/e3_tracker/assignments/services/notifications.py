@@ -7,7 +7,7 @@ import threading
 import time
 import uuid
 from urllib.parse import quote, urljoin
-from e3_tracker.assignments.domain.assignment_actions import safe_assignment_url, tonight_time
+from e3_tracker.assignments.domain.assignment_actions import assignment_path, safe_assignment_url, tonight_time
 from e3_tracker.assignments.domain.line_daily import message as daily_message, window as daily_window
 from e3_tracker.assignments.services.line_daily import build_report
 
@@ -116,12 +116,15 @@ class NotificationService:
             return
         public = {key: payload[key] for key in ("title", "body", "url")}
         public["tag"] = job["event_key"]
+        task = assignment_path(payload.get("assignment_url"), payload.get("semester_key"))
+        if task:
+            public["url"] = task
         if job["channel"] == "line":
-            destination = urljoin(self.home_url.rstrip('/') + '/', payload['url'].lstrip('/'))
+            destination = urljoin(self.home_url.rstrip('/') + '/', public['url'].lstrip('/'))
             text = f"{payload['title']}\n\n{payload['body']}\n\n查看詳情\n{destination}"
             message = {'type': 'text', 'text': text}
             if payload.get('kind') == 'graded':
-                url = safe_assignment_url(payload.get('assignment_url'))
+                url = destination if task else safe_assignment_url(payload.get('assignment_url'))
                 if url:
                     message['text'] = f"{payload['title']}\n\n{payload['body']}\n\n查看評分\n{url}"
                     message['quickReply'] = {'items': [{'type': 'action', 'action': {
@@ -144,7 +147,7 @@ class NotificationService:
                 picker = self.actions.line_picker(job, payload.get('due_ts'))
                 if picker:
                     actions.append(picker)
-                url = safe_assignment_url(payload.get('assignment_url'))
+                url = destination if task else safe_assignment_url(payload.get('assignment_url'))
                 if url:
                     actions.append({'type': 'uri', 'label': '開啟作業', 'uri': url})
                     message['text'] += '\n\n開啟作業\n' + url
@@ -153,6 +156,8 @@ class NotificationService:
                 message['text'] += '\n\n網頁安排／管理提醒\n' + urljoin(self.home_url, f'/assignments/plan?uid={key}') + '\nLINE 選擇的時間以台灣時間為準。'
             if payload.get('line_detail'):
                 from e3_tracker.assignments.domain.line_notifications import line_detail_messages
+                if task:
+                    payload = {**payload, 'task_destination': destination}
                 messages = line_detail_messages(payload, message.get('quickReply'))
             else:
                 messages = [message]
@@ -315,6 +320,7 @@ class NotificationService:
                         payload = {**payload, **notification_payload(item, payload['kind'],
                                    include_grading_details=job['channel'] == 'line')}
                     payload['assignment_url'] = safe_assignment_url(item.get('url'))
+                    payload['semester_key'] = item.get('semester_key')
                     if job['channel'] == 'line':
                         detail = item.get('description')
                         if not isinstance(detail, dict):

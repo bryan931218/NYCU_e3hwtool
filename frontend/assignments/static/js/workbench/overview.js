@@ -140,16 +140,17 @@ export function initialize(ctx) {
       bar.append(reminder);
     }
     if (item.sourceUrl) bar.append(link("查看來源 ↗", item.sourceUrl, true, item.sourcePreview));
-    if (item.url) {
-      const e3 = link("前往 E3", item.url, true);
-      if (row) e3.dataset.e3Assignment = "";
-      e3.className = "detail-primary";
-      bar.append(e3);
-    }
     const shortcuts = byId("detailShortcuts");
     shortcuts.replaceChildren();
     if (data.courseId && !todo) live.shortcuts(shortcuts, data.courseId);
     if (item.quiz) live.shortcuts(shortcuts, item.quiz.course_id);
+    if (item.url) {
+      const native = root.dataset.studentApi && row && new URL(item.url, location.href).pathname === "/mod/assign/view.php";
+      const e3 = link(native ? "E3 原始頁面 ↗" : item.quiz ? "到 E3 作答 ↗" : "前往 E3", item.url, true);
+      if (row) e3.dataset.e3Assignment = "";
+      if (native) shortcuts.append(e3);
+      else { e3.className = "detail-primary"; bar.append(e3); }
+    }
     live.assignment(item);
     if (!ctx.IS_READONLY_VIEW) {
       byId("detailDueEdit").hidden = !available;
@@ -176,10 +177,18 @@ export function initialize(ctx) {
   });
 
   document.addEventListener("click", event => {
+    const course = event.target.closest("[data-open-course]");
+    if (course) return live.openCourse(course.closest(".course-card"), "tasks");
     const target = event.target.closest("[data-open-task]");
     if (!target) return;
-    const row = target.closest("tr");
-    const source = [...document.querySelectorAll("#flatTable tbody tr[data-uid]")].find(r => r.dataset.uid === row.dataset.uid);
+    const row = target.closest("tr") || target.closest("[data-calendar-uid]");
+    if (!row) return;
+    if (row.dataset.calendarUid?.startsWith("quiz:")) {
+      const quiz = quizDeadlines(live.quizzes()).find(q => q.uid === row.dataset.calendarUid);
+      if (quiz) inspect(quiz);
+      return;
+    }
+    const source = [...document.querySelectorAll("#flatTable tbody tr[data-uid]")].find(r => r.dataset.uid === (row.dataset.uid || row.dataset.calendarUid));
     if (!source) return;
     today = taipeiDeadline(Date.now() / 1000).day;
     inspect(calendarAssignments([source], { includeHidden: true })[0]);
@@ -250,7 +259,11 @@ export function initialize(ctx) {
       reminder.setAttribute("aria-label", item.title + " 設定 LINE 提醒");
       row.append(reminder);
     }
-    if (item.url) {
+    if (item.quiz || (root.dataset.studentApi && item.row && item.url && new URL(item.url, location.href).pathname === "/mod/assign/view.php")) {
+      const openDetail = button("›", () => inspect(item), "agenda-detail");
+      openDetail.setAttribute("aria-label", (item.quiz ? "查看測驗 · " : "開啟作業 · ") + item.title);
+      row.append(openDetail);
+    } else if (item.url) {
       const go = link("↗", item.url, true);
       go.title = "前往 E3";
       go.setAttribute("aria-label", "前往 E3 · " + item.title);

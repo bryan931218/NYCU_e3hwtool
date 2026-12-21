@@ -1,5 +1,16 @@
 const sources = { tasks: "作業", announcements: "公告", mail: "信件", files: "附件" };
 
+export function localAssignment(value, semester) {
+  let url;
+  try { url = new URL(value); } catch { return ""; }
+  const ids = url.searchParams.getAll("id");
+  if (!["https://e3p.nycu.edu.tw", "https://e3.nycu.edu.tw"].includes(url.origin)
+      || url.username || url.password || url.pathname !== "/mod/assign/view.php"
+      || ids.length !== 1 || !/^[1-9]\d{0,9}$/.test(ids[0])) return "";
+  const term = /^\d{2,3}-[1-3X]$/.test(semester) ? "?semester=" + semester : "";
+  return "/" + term + "#assignment-" + ids[0];
+}
+
 export async function lookup(endpoint, payload, signal) {
   const response = await fetch(endpoint, { method: "POST", signal, cache: "no-store",
     headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });

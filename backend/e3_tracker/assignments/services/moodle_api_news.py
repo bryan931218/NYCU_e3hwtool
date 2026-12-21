@@ -24,6 +24,7 @@ class MoodleApiNewsClient:
         self.deadline = deadline or time.monotonic() + 60
         self.courses = {int(c['id']): c for c in courses or []}
         self.verified = False
+        self.site_info = None
         self.sections = {}
         self.forums = None
         self.assignments = {}
@@ -42,7 +43,7 @@ class MoodleApiNewsClient:
         from .course_announcements import AnnouncementSessionExpired
         try:
             if not self.verified:
-                verified_site_info(self.session, self.base_url, self.user['moodle_token'],
+                self.site_info = verified_site_info(self.session, self.base_url, self.user['moodle_token'],
                     username=self.user['username'], user_id=self.user['moodle_user_id'], timeout=self._timeout())
                 self.verified = True
             return api_call(self.session, self.base_url, self.user['moodle_token'], function,

@@ -7,7 +7,7 @@ from urllib.parse import urljoin
 
 from e3_tracker.assignments.domain import line_assistant as language
 from e3_tracker.assignments.domain import line_conversation as conversation
-from e3_tracker.assignments.domain.assignment_actions import safe_assignment_url
+from e3_tracker.assignments.domain.assignment_actions import assignment_link
 from e3_tracker.assignments.domain.course_announcements import announcement_url
 from e3_tracker.assignments.domain.line_announcement_search import search as search_announcements
 from e3_tracker.assignments.domain.notifications import (
@@ -383,7 +383,7 @@ class LineAssistant:
                 rows.append(f'已繳交 {count}／{total} 人（{count/total:.0%}），還有 {total-count} 人未交。')
             else:
                 rows.append('目前沒有繳交人數資料。')
-            url = safe_assignment_url(item.get('url'))
+            url = assignment_link(self.service.home_url, item)
             if url and len(url) <= 1000:
                 choices.append(link('開啟作業', url))
             if not done(item) and (not item.get('due_ts') or item['due_ts'] > now):

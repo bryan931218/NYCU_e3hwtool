@@ -6,7 +6,7 @@ import re
 import time
 from datetime import datetime
 
-from e3_tracker.assignments.domain.assignment_actions import safe_assignment_url
+from e3_tracker.assignments.domain.assignment_actions import assignment_link
 from e3_tracker.assignments.domain.notifications import digest, notification_text, notification_time
 from e3_tracker.assignments.persistence.assignment_actions import work_plans
 from e3_tracker.platform.constants import TAIPEI_TZ
@@ -137,7 +137,7 @@ class LineReminderMenu:
         elif old['state'] == 'cancelled':
             raise ValueError('這筆提醒已取消，請選擇其他時間。')
         choices = []
-        link = safe_assignment_url(item.get('url'))
+        link = assignment_link(self.service.home_url, item)
         if link:
             choices.append({'type': 'uri', 'label': '開啟作業', 'uri': link})
         choices.extend([{'type': 'postback', 'label': '取消提醒', 'displayText': '取消這筆提醒',

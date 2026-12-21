@@ -52,7 +52,7 @@
 #viewCourse .panel:first-child h2::before {
   content:""; flex:none; width:10px; height:10px; border-radius:3px; background:var(--course-accent,var(--primary));
 }
-#viewCourse .panel:first-child a { flex:none; color:var(--primary); font-size:13px; background:transparent; border:0; box-shadow:none; padding:6px; }
+#viewCourse .panel:first-child :is(a,[data-open-course]) { flex:none; color:var(--primary); font-size:13px; background:transparent; border:0; box-shadow:none; padding:6px; }
 #viewCourse .panel:first-child a::after { content:" ↗"; }
 #viewCourse .panel + .panel { padding:0; border:none; }
 #viewCourse .table-shell { margin:0; }
@@ -61,6 +61,8 @@
   --columns:minmax(0,1fr) minmax(185px,20%) minmax(112px,13%) minmax(94px,11%) minmax(132px,14%);
   display:block; width:100%; margin:0; font-variant-numeric:tabular-nums;
 }
+.assignment-table [hidden][data-e3-assignment], #viewCourse .panel:first-child a[hidden] { display:none; }
+.desk .assignment-table .assignment-link .task-open { color:var(--primary); background:var(--soft); border-color:transparent; white-space:nowrap; }
 .assignment-table colgroup,.assignment-table .submission-label,.assignment-meta:has(.assignment-grade-inline.empty),
 .assignment-due .remaining-text:is(.done,.neutral),[data-personal-due="0"] .assignment-due .assignment-due-sub { display:none; }
 .assignment-table thead,.assignment-table tbody { display:block; }

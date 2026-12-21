@@ -1,5 +1,5 @@
 <section id="viewOverview" class="overview{% if initial_view != 'overview' %} hidden{% endif %}" aria-label="作業總覽"
-    {% if user and not guest_mode and not is_admin_view %}data-student-api="{{ url_for('student_desk') }}" data-task-context="{{ url_for('student_context') }}" data-mobile-api="{{ 1 if user.moodle_token else 0 }}"{% endif %}>
+    {% if user and not guest_mode and not is_admin_view %}data-student-api="{{ url_for('student_desk') }}" data-submit-api="{{ url_for('student_submission') }}" data-task-context="{{ url_for('student_context') }}" data-mobile-api="{{ 1 if user.moodle_token else 0 }}"{% endif %}>
     <nav class="desk-mobile-nav" aria-label="總覽捷徑">
         <a href="#agendaHeading">作業與考試</a>
         {% if not is_admin_view and not guest_mode %}<a href="#deskInbox">公告與信件</a>{% endif %}
@@ -75,6 +75,31 @@
     {% endif %}
 </section>
 <div class="overview desk-dialogs">
+    <template id="submissionTemplate">
+        <dialog class="send-dialog" aria-labelledby="submissionTitle">
+            <header><h2 id="submissionTitle"></h2><button type="button" class="send-close" aria-label="關閉">×</button></header>
+            <div class="send-scroll">
+                <small class="send-course"></small><strong class="send-task"></strong>
+                <div class="send-edit">
+                    <label class="send-drop">
+                        <input type="file">
+                        <b>＋ 選擇檔案</b><small class="send-limit"></small>
+                    </label>
+                    <label class="send-text">線上文字 <small class="send-words"></small>
+                        <textarea maxlength="50000" placeholder="輸入作業內容" rows="5" autocomplete="off"></textarea>
+                    </label>
+                </div>
+                <ul class="send-files"></ul>
+                <div class="send-review">
+                    <div class="send-answer"></div>
+                    <p class="send-notice"></p>
+                    <div class="send-checks"></div>
+                </div>
+                <p role="status" aria-live="polite"></p>
+            </div>
+            <footer><button type="button" class="send-back">返回修改</button><button type="button" class="send-next"></button></footer>
+        </dialog>
+    </template>
     <dialog id="deskDetail" aria-labelledby="detailTitle">
         <div class="detail-top">
             <span id="detailCourse"></span>
@@ -128,10 +153,13 @@
     <dialog id="deskCourse" aria-labelledby="courseDeskName">
         <div class="desk-heading"><h2 id="courseDeskName"></h2><button type="button" aria-label="關閉">×</button></div>
         <div id="deskShortcuts"></div>
-        <div class="desk-tabs" role="group" aria-label="課程資訊"{% if not user.moodle_token %} hidden{% endif %}>
+        <div class="desk-tabs" role="group" aria-label="課程資訊">
+            <button type="button" data-panel="tasks">作業</button>
             <button type="button" data-panel="grades">我的成績</button>
+            {% if user.moodle_token %}
             <button type="button" data-panel="quizzes">線上測驗</button>
             <button type="button" data-panel="materials">教材與活動</button>
+            {% endif %}
         </div>
         <div id="courseDeskData" aria-live="polite"></div>
     </dialog>

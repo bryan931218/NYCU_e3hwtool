@@ -1,4 +1,4 @@
-import { lookup, resultLink } from "../desk-find.js";
+import { lookup, resultLink, localAssignment } from "../desk-find.js";
 import { safeCalendarUrl, taipeiDeadline } from "./deadline-calendar.js";
 
 export function node(tag, text = "", cls = "") {
@@ -60,7 +60,7 @@ export function initStudentDesk(ctx, root) {
   let semester;
   const quizStatus = byId("deskQuizStatus");
 
-  const request = (payload, signal) => readDesk(api, term(), payload, signal);
+  const request = (payload, signal, semester = term()) => readDesk(api, semester, payload, signal);
 
   function loadQuizzes(force = false) {
     if (quizPending) return quizPending;
@@ -200,6 +200,37 @@ export function initStudentDesk(ctx, root) {
     });
   }
 
+  function resourceLink(entry) {
+    const task = localAssignment(entry.url, term());
+    return task ? link(entry.title, task) : link(entry.title + " ↗", entry.url, true, entry.preview);
+  }
+
+  function renderActivity(box, data) {
+    if (data.content) box.append(node("p", data.content));
+    for (const entry of data.links) box.append(resourceLink(entry));
+    if (data.attempts) {
+      const states = { finished: "已交卷", inprogress: "作答中", overdue: "逾時", abandoned: "已結束，未交卷" };
+      box.append(node("h3", "作答紀錄"));
+      if (!data.attempts.length) box.append(node("p", "尚未作答"));
+      for (const row of data.attempts) {
+        const time = row.timefinish ? "交卷 " + stamp(row.timefinish) : "開始 " + stamp(row.timestart);
+        box.append(node("p", ["第 " + row.attempt + " 次", states[row.state] || "待確認", time].join(" · ")));
+      }
+    }
+  }
+
+  function activity(item, course, panel, title) {
+    const details = node("details", "", "desk-activity");
+    const box = node("div");
+    const open = link(panel === "quiz" ? "到 E3 作答 ↗" : "E3 原始頁面 ↗", item.url, true);
+    details.append(node("summary", title), box, open);
+    details.ontoggle = () => {
+      if (details.open && !box.childElementCount)
+        fill(box, { panel, course, module: item.module || item.id }, data => renderActivity(box, data));
+    };
+    return details;
+  }
+
   async function assignment(item, refresh = false) {
     if (!refresh) {
       inspection = null;
@@ -209,10 +240,15 @@ export function initStudentDesk(ctx, root) {
       related.hidden = sync.hidden = true;
     }
     const box = byId("detailLive");
+    byId("detailLinks").querySelectorAll(".submit-task").forEach(el => el.remove());
     box.hidden = true;
     box.replaceChildren();
     const url = safeCalendarUrl(item.url, location.href);
-    if (!api || !url || !item.row || item.status === "quiz") return;
+    requests.get(box)?.abort();
+    if (api && item.quiz) {
+      return fill(box, { panel: "quiz", course: item.quiz.course_id, module: item.quiz.id }, data => renderActivity(box, data));
+    }
+    if (!api || !url || !item.row) return;
     const parsed = new URL(url);
     const module = Number(parsed.searchParams.get("id"));
     if (parsed.pathname !== "/mod/assign/view.php" || !Number.isInteger(module) || module < 1) return;
@@ -234,7 +270,7 @@ export function initStudentDesk(ctx, root) {
     status.textContent = "查詢中…";
     status.className = "";
     try {
-      const data = await request({ panel: "assignment", course, module }, controller.signal);
+      const data = await request({ panel: "assignment", course, module }, controller.signal, item.row.dataset.semester);
       if (controller.signal.aborted) return;
       if (checkable && data.state !== "submitted") {
         if (!checker.querySelector("[data-ready]")) offerCheck(data.content);
@@ -249,7 +285,7 @@ export function initStudentDesk(ctx, root) {
         if (data.requires_confirmation) status.className = "review-needed";
         const report = node("section", "", "detail-team");
         report.append(node("p", "小組　" + groupStatus), node("p", "個人　" + data.personal));
-        if (data.requires_confirmation) report.append(node("b", "請到 E3 確認送出這份小組作業。", "review-needed"));
+        if (data.requires_confirmation && !data.submission?.finalize) report.append(node("b", "請到 E3 確認送出這份小組作業。", "review-needed"));
         box.append(report);
       } else {
         status.textContent = labels[data.state] || groupStatus;
@@ -259,7 +295,7 @@ export function initStudentDesk(ctx, root) {
       const reminder = detail.querySelector(".detail-reminder");
       if (reminder) reminder.hidden = data.state === "submitted" && !team;
       checked.textContent = "E3 核對時間 " + stamp(Date.now() / 1000);
-      if (data.state === "reopened") box.append(node("p", "請到 E3 確認是否需要重新繳交。", "review-needed"));
+      if (data.state === "reopened" && !data.submission) box.append(node("p", "請到 E3 確認是否需要重新繳交。", "review-needed"));
 
       const grade = data.grade && data.grade !== "-" ? data.grade : "";
       if (grade) box.append(node("h3", "成績　" + grade));
@@ -269,12 +305,15 @@ export function initStudentDesk(ctx, root) {
       }
       if (data.feedback) box.append(node("p", "評語　" + data.feedback));
       else if (item.row.dataset.feedback) box.append(node("p", "上次同步評語　" + item.row.dataset.feedback));
+      if (data.submission?.due && data.submission.due !== item.dueTs) {
+        box.append(node("p", "E3 繳交期限　" + detailTime(data.submission.due), "review-needed"));
+      }
       if (data.content || data.links.length) {
         const intro = node("details", "", "detail-intro");
         intro.open = true;
         intro.append(node("summary", "作業說明"));
         if (data.content) intro.append(node("p", data.content));
-        for (const entry of data.links) intro.append(link(entry.title + " ↗", entry.url, true, entry.preview));
+        for (const entry of data.links) intro.append(resourceLink(entry));
         box.append(intro);
       }
       if (data.files.length) {
@@ -290,6 +329,41 @@ export function initStudentDesk(ctx, root) {
         }
         box.append(block);
       } else if (data.modified) box.append(node("small", "最後修改 " + stamp(data.modified)));
+      if (data.answer) {
+        const answer = node("details", "", "detail-intro");
+        answer.append(node("summary", "已儲存的線上文字"), node("p", data.answer));
+        box.append(answer);
+      }
+      const options = data.submission;
+      if (options && root.dataset.submitApi) {
+        const actions = byId("detailLinks");
+        const add = (label, action, primary) => {
+          const trigger = button(label, async () => {
+            const semester = item.row.dataset.semester;
+            try {
+              const { composeSubmission } = await import("./submission.js");
+              if (controller.signal.aborted || !detail.open || inspection !== item || document.querySelector(".send-dialog")) return;
+              composeSubmission({ api: root.dataset.submitApi, semester, course, module, item, data, action,
+                done: result => {
+                  const message = action === "submit" && options.team ? "已核對小組作業 · " + result.status :
+                    result.state === "draft" ? "草稿已儲存，尚未正式繳交。" : "已核對繳交結果 · " + result.status;
+                  ctx.showToast(message, "success", 6000);
+                  if (inspection === item && detail.open) verify();
+                  void ctx.refreshAssignments(true, [semester]);
+                },
+              });
+            } catch { ctx.showToast("無法開啟繳交視窗，請重新載入。", "warning"); }
+          }, "submit-task" + (primary ? " detail-primary" : ""));
+          trigger.setAttribute("aria-haspopup", "dialog");
+          actions.append(trigger);
+        };
+        if (options.edit) add(options.replace ? (options.draft ? "修改草稿" : "重新繳交") : "繳交作業", "save", !options.finalize);
+        if (options.finalize) add("正式繳交", "submit", true);
+        actions.parentElement.hidden = false;
+      } else if (["pending", "overdue"].includes(item.status) && data.state !== "submitted") {
+        box.append(node("small", mobileApi ? "目前無法在本站繳交，可從「更多操作」開啟 E3 原始頁面。"
+          : "Session 登入僅供查看。使用帳號密碼登入後，可繳交支援的作業。"));
+      }
       box.hidden = !box.childElementCount;
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -352,6 +426,22 @@ export function initStudentDesk(ctx, root) {
   const tabs = dialog.querySelectorAll("[data-panel]");
   function showPanel(panel) {
     for (const entry of tabs) entry.setAttribute("aria-pressed", String(entry.dataset.panel === panel));
+    if (panel === "tasks") {
+      requests.get(courseData)?.abort();
+      courseData.replaceChildren();
+      for (const row of document.querySelectorAll("#flatTable tbody tr[data-uid]")) {
+        if (row.dataset.courseId !== selected.dataset.courseId || row.dataset.semester !== term()) continue;
+        const line = node("div");
+        const open = button(row.dataset.title, () => {
+          dialog.close();
+          row.querySelector("[data-open-task]")?.click();
+        }, "course-task");
+        line.append(open, node("small", [row.dataset.submission, row.dataset.due].filter(Boolean).join(" · ")));
+        courseData.append(line);
+      }
+      if (!courseData.childElementCount) courseData.append(node("p", "目前沒有已同步的作業。"));
+      return;
+    }
     if (!mobileApi) {
       courseData.replaceChildren(node("h3", "已同步的作業成績"));
       for (const row of document.querySelectorAll("#flatTable tbody tr[data-uid]")) {
@@ -380,7 +470,7 @@ export function initStudentDesk(ctx, root) {
       if (data.quizzes) {
         for (const quiz of data.quizzes.filter(q => q.course_id === course)) {
           const line = node("div");
-          line.append(link(quiz.title + " ↗", quiz.url, true));
+          line.append(activity(quiz, course, "quiz", quiz.title));
           const notes = [quiz.timeopen && stamp(quiz.timeopen) + " 開放", quiz.timeclose && stamp(quiz.timeclose) + " 關閉",
             quiz.timelimit && "限時 " + Math.ceil(quiz.timelimit / 60) + " 分", quiz.attempts && "可作答 " + quiz.attempts + " 次"];
           line.append(node("small", notes.filter(Boolean).join(" · ") || "未提供時間限制"));
@@ -393,6 +483,11 @@ export function initStudentDesk(ctx, root) {
         const recent = data.materials.filter(item => item.modified).sort((a, b) => b.modified - a.modified);
         const list = node("section");
         const input = node("input");
+        function material(item, prefix = "") {
+          const title = prefix + item.title;
+          return item.type === "網頁" && item.module ? activity(item, course, "page", title)
+            : link(title + " ↗", item.url, true, item.preview);
+        }
         function update() {
           const query = input.value.normalize("NFKC").trim().toLowerCase();
           const match = item => [item.title, item.section, item.type].join(" ").normalize("NFKC").toLowerCase().includes(query);
@@ -401,7 +496,7 @@ export function initStudentDesk(ctx, root) {
           for (const item of data.materials.filter(match)) {
             if (item.section && item.section !== heading) list.append(node("h3", item.section));
             heading = item.section;
-            const row = link(item.title + " ↗", item.url, true, item.preview);
+            const row = material(item);
             row.append(node("small", [item.type, stamp(item.modified)].filter(Boolean).join(" · ")));
             list.append(row);
           }
@@ -413,8 +508,8 @@ export function initStudentDesk(ctx, root) {
         input.autocomplete = "off";
         input.addEventListener("input", update);
         if (recent.length && data.materials.length > 3) {
-          const latest = link("最近更新　" + recent[0].title + " ↗", recent[0].url, true, recent[0].preview);
-          latest.className = "latest-material";
+          const latest = material(recent[0], "最近更新　");
+          latest.classList.add("latest-material");
           courseData.append(latest);
         }
         if (data.materials.length > 3) courseData.append(input);

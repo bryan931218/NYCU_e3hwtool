@@ -1,3 +1,4 @@
+import { localAssignment } from "./desk-find.js";
 import { initialize as initializeCoursePicker } from './workbench/course-filter.js';
 import { createCourseColorRegistry } from './workbench/course-colors.js';
 
@@ -78,8 +79,9 @@ function initialize(config) {
     const url = safeLibraryLink(value, {origin});
     if (!url) return el('span', className, title);
     const node = el('a', className, title);
-    node.href = url;
-    if (!url.startsWith('/')) { node.target = '_blank'; node.rel = 'noopener noreferrer'; }
+    const task = !config.guest && localAssignment(url, semester.value);
+    node.href = task || url;
+    if (!task && !url.startsWith('/')) { node.target = '_blank'; node.rel = 'noopener noreferrer'; }
     return node;
   };
   const originLink = origin => {

@@ -370,6 +370,18 @@ class NotificationTests(unittest.TestCase):
         self.assertTrue(note.has_attr("hidden"))
         self.assertEqual(note["role"], "status")
 
+    def test_line_opens_the_scoped_local_assignment_without_sending_e3_parameters(self):
+        self.service.home_url = "https://example.test/"
+        item = self.item("HW", url="https://e3p.nycu.edu.tw/mod/assign/view.php?id=259048&sesskey=secret")
+        payload = {**notification_payload(item, "graded"), "kind": "graded", "assignment_url": item["url"],
+                   "semester_key": "115-1", "line_detail": item}
+        with patch.object(self.service, "line_request") as send:
+            self.service.deliver({"id": "a" * 64, "channel": "line", "event_key": "graded:test"},
+                                 payload, "U" + "a" * 32)
+        messages = send.call_args.args[1]["messages"]
+        self.assertIn("https://example.test/?semester=115-1#assignment-259048", str(messages))
+        self.assertNotIn("sesskey", str(messages))
+
     def test_grading_line_message_links_to_feedback_without_work_reminder_actions(self):
         item = self.item("line grade", grade_text="80")
         payload = {**notification_payload(item, "graded"), "kind": "graded", "assignment_url": item["url"]}

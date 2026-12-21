@@ -140,6 +140,15 @@ function notificationWorker(showNotification, matchAll, openWindow = async () =>
   return push;
 }
 
+test('assignment push opens the local assignment and drops unrelated fragments', async () => {
+  const opened = [];
+  const push = notificationWorker(async () => {}, async () => [], async url => opened.push(url));
+  await push.click('/?semester=115-1#assignment-259048');
+  assert.equal(opened.pop(), 'https://example.test/?semester=115-1#assignment-259048');
+  await push.click('/#arbitrary');
+  assert.equal(opened.pop(), 'https://example.test/');
+});
+
 test('course-message push retains its own-site deep link and focuses the matching tab', async () => {
   const path = '/courses/messages?tab=mail&semester=115-1&item=1%3A7';
   let shown, focused = false;

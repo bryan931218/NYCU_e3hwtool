@@ -384,7 +384,12 @@
                 <div>
                 <h2 title="{{ course.title }} · #{{ course.id }}">{{ course.title }}</h2>
                 </div>
-                {% if course.url %}<a class="btn" href="{{ course.url|safe_link }}" target="_blank" rel="noopener">前往課程</a>{% endif %}
+                {% if course.url %}
+                    {% if user and not guest_mode and not is_admin_view %}
+                    <button type="button" class="btn" data-open-course aria-haspopup="dialog">課程內容</button>
+                    {% endif %}
+                    <a class="btn" {% if user and not guest_mode and not is_admin_view %}hidden{% endif %} href="{{ course.url|safe_link }}" target="_blank" rel="noopener">前往課程</a>
+                {% endif %}
             </div>
             <div class="panel">
                 <div class="table-shell">
