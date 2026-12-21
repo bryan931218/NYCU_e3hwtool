@@ -1,6 +1,5 @@
 export function register(ctx) {
   ctx.fetchAndSwapContent = async function fetchAndSwapContent() {
-    const initialTerm = ctx.currentSemesterFilters?.[0];
     const contentResponse = await fetch(window.location.href);
     if (!contentResponse.ok) {
       throw new Error("無法獲取更新後的內容");
@@ -44,16 +43,29 @@ export function register(ctx) {
     const currentSemesterSelector = document.getElementById("semesterSelector");
     const newSemesterSelector = doc.getElementById("semesterSelector");
     if (currentSemesterSelector && newSemesterSelector) {
-      currentSemesterSelector.replaceWith(newSemesterSelector.cloneNode(true));
+      // Don't close the menu or detach a pending click during background sync.
+      newSemesterSelector.open = currentSemesterSelector.open;
+      if (!currentSemesterSelector.isEqualNode(newSemesterSelector)) {
+        const focused = document.activeElement;
+        const restoreFocus = currentSemesterSelector.contains(focused);
+        const replacement = newSemesterSelector.cloneNode(true);
+        currentSemesterSelector.replaceWith(replacement);
+        if (restoreFocus) {
+          const option = [...replacement.querySelectorAll("[data-semester-filter]")]
+            .find(input => input.value === focused.value);
+          (option || replacement.querySelector("summary"))?.focus({ preventScroll: true });
+        }
+      }
     } else if (!currentSemesterSelector && newSemesterSelector) {
       const actions = document.querySelector(".workspace-actions");
       if (actions) actions.prepend(newSemesterSelector.cloneNode(true));
     } else if (currentSemesterSelector && !newSemesterSelector) {
       currentSemesterSelector.remove();
     }
-    // A slow background refresh may have rendered the previously selected term.
+    // A background response can still contain the previous term after a save
+    // finishes. Preserve the visible selection if it is still available.
     const activeTerm = ctx.currentSemesterFilters?.[0];
-    if (activeTerm && (activeTerm !== initialTerm || ctx.isSavingPreferences?.())) {
+    if (activeTerm) {
       const active = Array.from(document.querySelectorAll("[data-semester-filter]")).find(input => input.value === activeTerm);
       if (active) {
         active.checked = true;

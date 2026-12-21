@@ -34,6 +34,69 @@ export function readLayout(ids, saved) {
   return result.some(t => !t.off) ? result : result.map(t => ({ ...t, off: !!tiles[t.id][2] }));
 }
 
+// Decide the columns once per edit. Semester data only affects vertical offsets.
+export function planLayout(items, fill = true) {
+  const rows = [];
+  for (const { id, span, off } of items) {
+    if (off) continue;
+    let row = rows.at(-1);
+    if (!row || row.remaining < span) {
+      row = { remaining: 6, cells: [] };
+      rows.push(row);
+    }
+    row.cells.push({ id, span, row: rows.length });
+    row.remaining -= span;
+  }
+  return rows.flatMap(({ cells, remaining }, index) => {
+    if (fill && remaining) {
+      // At most two cards can share an incomplete row (2+2 or 2+3).
+      for (const cell of cells) cell.span = 6 / cells.length;
+    }
+    const previous = rows[index - 1]?.cells;
+    let col = 1;
+    for (const cell of cells) {
+      // Keep complementary widths in the same lanes, even if entered in reverse.
+      const match = fill && cells.length === 2 && cell.span !== 3 &&
+        previous?.find(other => other.span === cell.span);
+      cell.col = match ? match.col : col;
+      col += cell.span;
+    }
+    return cells;
+  });
+}
+
+// One cursor per grid column. A wide tile must clear every column it covers.
+export function stackLayout(plan, heights, gap) {
+  const ends = Array(6).fill(0);
+  return plan.map(({ col, span }, i) => {
+    const start = Math.max(...ends.slice(col - 1, col - 1 + span));
+    const height = Math.ceil(heights[i]);
+    if (height) ends.fill(start + height + gap, col - 1, col - 1 + span);
+    return { start, height };
+  });
+}
+
+// Extra courses may consume slack, but must never push another card down.
+export function fitCourses(plan, heights, gap, index, extras) {
+  if (!extras.length) return 0;
+  const stack = stackLayout(plan, heights, gap);
+  const { col, span } = plan[index];
+  const next = plan.findIndex((cell, i) => i > index && cell.col < col + span && col < cell.col + cell.span);
+  const end = next < 0 ? Math.max(...stack.map(t => t.start + t.height)) : stack[next].start - gap;
+  let space = end - stack[index].start - heights[index];
+  for (let i = 0; i < extras.length; i++) {
+    space -= extras[i];
+    if (space < 0) return i;
+  }
+  return extras.length;
+}
+
+function position(el, cell) {
+  el.style.setProperty("--col", cell.col);
+  el.style.setProperty("--width", cell.span);
+  el.style.setProperty("--row", cell.row);
+}
+
 export function initLayout(ctx, root) {
   const grid = root.querySelector(".desk-grid");
   const elements = new Map(Array.from(grid.children, el => [el.dataset.tile, el]));
@@ -48,12 +111,38 @@ export function initLayout(ctx, root) {
   }
   let current = readLayout(ids, saved?.tiles ?? saved);
   if (Array.isArray(saved) && isStandardLayout(current, 2)) current = readLayout(ids);
+  let fill = saved?.fill !== false;
+  let plan;
+  function pack() {
+    if (!grid.clientWidth || getComputedStyle(grid).getPropertyValue("--desktop").trim() !== "1") return;
+    const cards = plan.map(cell => elements.get(cell.id));
+    const heights = cards.map(el => el.getBoundingClientRect().height);
+    const gap = parseFloat(getComputedStyle(grid).columnGap);
+    const index = plan.findIndex(cell => cell.id === "courses");
+    if (index >= 0) {
+      const extra = [...cards[index].querySelectorAll(".course-spare")];
+      const sizes = extra.map(row => row.getBoundingClientRect().height);
+      extra.forEach((row, i) => {
+        if (row.classList.contains("fits")) heights[index] -= sizes[i];
+      });
+      const count = fill ? fitCourses(plan, heights, gap, index, sizes) : 0;
+      extra.forEach((row, i) => {
+        row.classList.toggle("fits", i < count);
+        if (i < count) heights[index] += sizes[i];
+      });
+    }
+    stackLayout(plan, heights, gap).forEach(({ start, height }, i) => {
+      cards[i].style.setProperty("--start", start + 1);
+      cards[i].style.setProperty("--rows", Math.max(1, height));
+    });
+    grid.classList.add("packed");
+  }
   function apply() {
-    grid.classList.toggle("standard", isStandardLayout(current));
-    for (const { id, span, off } of current) {
+    plan = planLayout(current, fill);
+    grid.classList.remove("packed");
+    for (const { id, off } of current) {
       const el = elements.get(id);
       el.classList.toggle("tile-off", off);
-      el.style.setProperty("--width", span);
       grid.append(el);
       if (anchors.has(id)) {
         const link = anchors.get(id);
@@ -61,18 +150,17 @@ export function initLayout(ctx, root) {
         nav.append(link);
       }
     }
+    for (const cell of plan) position(elements.get(cell.id), cell);
+    if ("ResizeObserver" in window) pack();
   }
   apply();
-  // Pack variable-height cards without stretching short widgets to match the longest list.
   if ("ResizeObserver" in window) {
-    const resize = new ResizeObserver(entries => {
-      for (const { target, borderBoxSize } of entries) {
-        const height = borderBoxSize?.[0]?.blockSize || target.offsetHeight;
-        if (height) target.style.setProperty("--rows", Math.ceil((height + 18) / 4));
-      }
+    let frame;
+    const resize = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(pack);
     });
-    for (const element of elements.values()) resize.observe(element);
-    grid.classList.add("packed");
+    for (const element of elements.values()) resize.observe(element, { box: "border-box" });
   }
   if (!editor) return;
 
@@ -80,21 +168,26 @@ export function initLayout(ctx, root) {
   const preview = editor.querySelector("#layoutPreview");
   const error = editor.querySelector("[role=alert]");
   const save = editor.querySelector("#layoutSave");
+  const autoFill = editor.querySelector("#layoutFill");
+  const hint = editor.querySelector("#layoutHint");
   let draft, drag;
   function showPreview() {
-    const visible = draft.filter(t => !t.off);
-    preview.classList.toggle("standard", isStandardLayout(draft));
-    preview.replaceChildren(...visible.map(({ id, span }) => {
-      const block = node("span", tiles[id][0]);
-      block.style.setProperty("--width", span);
-      block.dataset.item = id;
-      if (id === "agenda" || id === "courses") block.style.gridRow = "span 2";
+    const visible = planLayout(draft, autoFill.checked);
+    preview.replaceChildren(...visible.map(cell => {
+      const block = node("span", tiles[cell.id][0]);
+      position(block, cell);
+      block.dataset.item = cell.id;
       return block;
     }));
+    const adjusted = visible.filter(cell => draft.find(t => t.id === cell.id).span !== cell.span);
+    hint.textContent = !autoFill.checked ? "依指定寬度從左到右排列，未滿一列時保留空位。" :
+      adjusted.length ? "已自動加寬「" + adjusted.map(cell => tiles[cell.id][0]).join("」、「") + "」。關閉可保留原寬。" :
+        "相同寬度的卡片上下對齊，未滿一列時自動加寬。";
     save.disabled = !visible.length;
     error.hidden = !save.disabled;
     error.textContent = "請至少保留一個區塊。";
   }
+  autoFill.onchange = showPreview;
   function move(from, to, focus) {
     if (from === to || to < 0 || to >= draft.length) return;
     draft.splice(to, 0, ...draft.splice(from, 1));
@@ -121,11 +214,17 @@ export function initLayout(ctx, root) {
       for (const [value, title] of widths) width.add(new Option(title, value, false, value === tile.span));
       width.disabled = tile.off;
       width.onchange = () => { tile.span = Number(width.value); showPreview(); };
-      visible.onchange = () => { width.disabled = tile.off = !visible.checked; showPreview(); };
+      visible.onchange = () => {
+        tile.off = !visible.checked;
+        draw();
+        list.children[i].querySelector("input").focus({ preventScroll: true });
+      };
       row.append(grip, label, width);
       for (const [delta, icon, dir, cls] of [[-1, "↑", "上移", "up"], [1, "↓", "下移", "down"]]) {
-        const arrow = button(icon, () => move(i, i + delta, "." + cls), cls);
-        arrow.disabled = !draft[i + delta];
+        let target = i + delta;
+        while (!tile.off && draft[target]?.off) target += delta;
+        const arrow = button(icon, () => move(i, target, "." + cls), cls);
+        arrow.disabled = !draft[target];
         arrow.setAttribute("aria-label", dir + name);
         row.append(arrow);
       }
@@ -160,25 +259,34 @@ export function initLayout(ctx, root) {
     area.addEventListener("pointerup", event => {
       if (drag?.pointer !== event.pointerId || !drag.target) return;
       const index = el => draft.findIndex(t => t.id === el.dataset.item);
-      move(index(drag.origin), index(drag.target), "input");
+      const from = index(drag.origin), to = index(drag.target);
+      if (area === preview) {
+        // Move content between the two exact slots shown in the preview.
+        [draft[from].id, draft[to].id] = [draft[to].id, draft[from].id];
+        draw();
+      } else {
+        move(from, to, "input");
+      }
     });
   }
   document.getElementById("arrangeHome").onclick = () => {
+    autoFill.checked = fill;
     draft = current.map(item => ({ ...item }));
     draw();
     editor.showModal();
     editor.scrollTop = 0;
   };
   for (const close of editor.querySelectorAll("[data-layout-close]")) close.onclick = () => editor.close();
-  editor.querySelector("#layoutReset").onclick = () => { draft = readLayout(ids); draw(); };
+  editor.querySelector("#layoutReset").onclick = () => { draft = readLayout(ids); autoFill.checked = true; draw(); };
   save.onclick = () => {
-    try { localStorage.setItem(key, JSON.stringify({ tiles: draft })); }
+    try { localStorage.setItem(key, JSON.stringify({ tiles: draft, fill: autoFill.checked })); }
     catch {
       error.hidden = false;
       error.textContent = "瀏覽器無法儲存版面，請確認允許本機儲存。";
       return;
     }
     current = draft;
+    fill = autoFill.checked;
     apply();
     ctx.syncOverview?.();
     editor.close();

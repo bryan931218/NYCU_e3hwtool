@@ -225,7 +225,15 @@ export function courseShortcuts(ctx, root, live) {
   function renderCourses(ts) {
     const rows = courseOrder([...cards.keys()], pins, slots, ts);
     const count = Math.max(3, rows.filter(row => row.slot || row.pinned).length);
-    list.replaceChildren(...(expanded ? rows : rows.slice(0, count)).map(courseRow));
+    // Measure up to four more courses for spare desktop space. Keep at least
+    // one behind the expand action so it always has something to reveal.
+    const limit = expanded ? rows.length : Math.max(count, Math.min(count + 4, rows.length - 1));
+    list.replaceChildren(...rows.slice(0, limit).map((item, i) => {
+      const row = courseRow(item);
+      if (!expanded && i >= count) row.classList.add("course-spare");
+      return row;
+    }));
+    if (!rows.length) list.append(node("p", "這學期尚未同步到課程。"));
     if (rows.length > count) {
       const more = button(expanded ? "收合課程 ↑" : "查看全部 " + rows.length + " 門課程 ↓", () => {
         expanded = !expanded;
@@ -346,7 +354,7 @@ export function courseShortcuts(ctx, root, live) {
       if (card.dataset.semester === term && card.dataset.courseId !== "custom") cards.set(card.dataset.courseId, card);
     }
     if (list) {
-      byId("deskResources").hidden = byId("courseJump").hidden = !cards.size;
+      byId("deskResources").hidden = byId("courseJump").hidden = false;
       byId("courseJump").textContent = "我的課程";
       byId("deskCourseCount").textContent = cards.size + " 門";
     }

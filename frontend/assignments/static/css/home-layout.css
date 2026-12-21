@@ -3,16 +3,15 @@
 .desk-mobile-nav:not(:has(a:not([hidden],.tile-off))) { display:none; }
 .desk-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; align-items:start; }
 .desk-grid > * { min-width:0; scroll-margin-top:110px; container-type:inline-size; }
+#deskCourses { position:relative; }
+#deskCourses .course-spare { display:none; }
 @container home (min-width:900px) {
-  .desk-grid { grid-template-columns:repeat(6,minmax(0,1fr)); gap:18px; }
-  .desk-grid > * { grid-column:span var(--width,6); }
-  .desk-grid.packed { grid-auto-rows:4px; row-gap:0; }
-  .desk-grid.packed > * { grid-row-end:span var(--rows,50); }
-  /* Independent stacks keep messages below tasks even when either list is empty. */
-  .desk-grid.standard { grid-auto-flow:row dense; }
-  .desk-grid.standard :is(.agenda,#deskInbox) { grid-column:1 / 5; }
-  .desk-grid.standard :is(#deskToday,#deskResources) { grid-column:5 / -1; }
-  .desk-grid.standard:not(:has(#deskToday,#deskResources:not([hidden]))) .agenda { grid-column:1 / -1; }
+  #deskCourses .course-spare { display:grid; }
+  #deskCourses .course-spare:not(.fits) { position:absolute; inset:0 0 auto; visibility:hidden; }
+  .desk-grid { --desktop:1; grid-template-columns:repeat(6,minmax(0,1fr)); gap:18px; }
+  .desk-grid > * { grid-column:var(--col,1) / span var(--width,6); grid-row:var(--row,auto); }
+  .desk-grid.packed { grid-auto-rows:1px; row-gap:0; }
+  .desk-grid.packed > * { grid-row:var(--start) / span var(--rows); }
 }
 #deskToday a { font-size:13px; color:var(--primary); }
 #dailySlots { margin-top:12px; display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr)); }
@@ -34,10 +33,10 @@
 #layoutEditor p { font-size:13px; }
 #layoutEditor [role=alert] { color:var(--danger,#bc5140); }
 #layoutPreview { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:5px; padding:10px; margin:16px 0; background:var(--bg); border:1px solid var(--hair); border-radius:14px; }
-#layoutPreview.standard { grid-auto-flow:row dense; }
-#layoutPreview.standard :is([data-item=agenda],[data-item=messages]) { grid-column:1 / 5; }
-#layoutPreview.standard :is([data-item=today],[data-item=courses]) { grid-column:5 / -1; }
-#layoutPreview span { grid-column:span var(--width); display:grid; place-items:center; padding:7px 2px; font-size:12px; color:var(--primary); background:var(--soft); font-weight:650; border-radius:7px; cursor:grab; touch-action:none; user-select:none; }
+#layoutEditor .layout-fill { display:flex; gap:8px; align-items:center; cursor:pointer; font-size:14px; font-weight:650; }
+.layout-fill input { width:17px; height:17px; margin:0; accent-color:var(--primary); }
+#layoutEditor #layoutHint { margin:5px 0; color:var(--muted); }
+#layoutPreview span { grid-column:var(--col) / span var(--width); grid-row:var(--row); display:grid; place-items:center; padding:7px 2px; font-size:12px; color:var(--primary); background:var(--soft); font-weight:650; border-radius:7px; cursor:grab; touch-action:none; user-select:none; }
 #layoutList > div { display:flex; gap:5px; align-items:center; min-width:0; padding:8px 0; border-bottom:1px solid var(--hair); }
 #layoutList .layout-grip { display:grid; place-items:center; color:var(--muted); font-size:22px; cursor:grab; padding:0 6px; touch-action:none; user-select:none; }
 #layoutEditor .moving { opacity:.45; }
@@ -139,6 +138,13 @@
 #deskBookmarks footer button { padding:10px 18px; border-radius:11px; background:var(--card-2); }
 #deskBookmarks footer button[type=submit] { background:var(--primary); color:var(--card); }
 #deskBookmarks [role=alert] { color:var(--err-fg); }
+@container (min-width:720px) {
+  :is([data-tile=progress],[data-tile=scores]) .extra-content {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:28px;
+  }
+  .extra-content > :is(.progress-total,.widget-more,p,:only-child) { grid-column:1/-1; }
+  [data-tile=scores] .extra-content > button:nth-child(2) { border-top:0; }
+}
 @container (max-width:410px) {
   .extra-panel .extra-content > button { grid-template-columns:minmax(0,1fr) auto; gap:5px; }
   .extra-content button b { grid-column:1; text-align:left; max-width:none; padding-left:13px; white-space:normal; }
