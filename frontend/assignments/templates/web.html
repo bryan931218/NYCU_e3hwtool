@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/overview.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/home-layout.css') }}">
 {% include 'assignments/components/nav-assets.html' %}
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/delivery-review.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-resources.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/assignment-views.css') }}">
 </head>
@@ -235,7 +236,7 @@
             </button>
             {% endif %}
             {% if not is_admin_view %}
-            <button class="btn accent workspace-add" type="button" id="addCustomAssignmentBtn">
+            <button class="btn accent workspace-add" type="button" id="addCustomAssignmentBtn" aria-label="新增代辦" title="新增代辦">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
                 新增代辦
             </button>
@@ -423,10 +424,11 @@
 {% if google_ready and google_linked %}
 <div id="googleModal" class="modal-root hidden" style="display:none">
     <div class="modal-backdrop"></div>
-    <div class="modal-panel">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+    <div class="modal-panel" role="dialog" aria-labelledby="googleHeading">
+        <div class="modal-heading">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 5 3 3 5-5"/></svg>
             <div>
-                <h3 style="margin:0;font-size:20px">選擇要導入的作業</h3>
+                <h3 id="googleHeading">選擇要導入的作業</h3>
                 <p class="muted" style="margin:4px 0 0">僅顯示目前篩選條件下的作業。</p>
             </div>
             <button class="btn ghost" type="button" id="googleModalClose" aria-label="關閉">×</button>
@@ -444,10 +446,11 @@
 {% if not is_admin_view %}
 <div id="dueEditModal" class="modal-root hidden" style="display:none">
     <div class="modal-backdrop"></div>
-    <div class="modal-panel">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+    <div class="modal-panel" role="dialog" aria-labelledby="dueEditHeading">
+        <div class="modal-heading">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7v5l3 2"/></svg>
             <div>
-                <h3 style="margin:0;font-size:20px">修改繳交期限</h3>
+                <h3 id="dueEditHeading">修改個人期限</h3>
                 <p class="muted" id="dueEditTitle" style="margin:4px 0 0"></p>
             </div>
             <button class="btn ghost" type="button" data-close-due-edit aria-label="關閉">×</button>
@@ -455,11 +458,12 @@
         <form id="dueEditForm" class="form-grid">
             <input type="hidden" id="dueEditUid">
             <div class="form-field">
-                <label for="dueEditInput">繳交期限</label>
-                <input id="dueEditInput" type="datetime-local" required>
+                <label for="dueEditInput">個人期限</label>
+                <input id="dueEditInput" type="datetime-local" required aria-describedby="dueEditHelp">
+                <small id="dueEditHelp">僅調整本站顯示與提醒，E3 的繳交期限維持不變。</small>
             </div>
             <div class="modal-actions">
-                <button class="btn ghost" type="button" id="dueResetBtn">還原原期限</button>
+                <button class="btn ghost" type="button" id="dueResetBtn">還原期限</button>
                 <button class="btn ghost" type="button" data-close-due-edit>取消</button>
                 <button class="btn primary" type="submit">儲存</button>
             </div>
@@ -469,11 +473,12 @@
 
 <div id="customAssignmentModal" class="modal-root hidden" style="display:none">
     <div class="modal-backdrop"></div>
-    <div class="modal-panel">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+    <div class="modal-panel" role="dialog" aria-labelledby="customAssignmentHeading">
+        <div class="modal-heading">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4H4v17h16V4h-3M8 2h8v5H8zM12 11v6m-3-3h6"/></svg>
             <div>
-                <h3 style="margin:0;font-size:20px">新增代辦作業</h3>
-                <p class="muted" style="margin:4px 0 0">自訂項目會保存在這台瀏覽器。</p>
+                <h3 id="customAssignmentHeading">新增代辦作業</h3>
+                <p class="muted" style="margin:4px 0 0">只會儲存在這台裝置的瀏覽器。</p>
             </div>
             <button class="btn ghost" type="button" data-close-custom-assignment aria-label="關閉">×</button>
         </div>
@@ -501,10 +506,11 @@
 
 <div id="announcementModal" class="modal-root hidden" style="display:none">
     <div class="modal-backdrop"></div>
-    <div class="modal-panel">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+    <div class="modal-panel" role="dialog" aria-labelledby="announcementHeading">
+        <div class="modal-heading">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 15V8l16-5v17L3 15Zm0 0 4 6h4l-3-4m14-7v3"/></svg>
             <div>
-                <h3 style="margin:0;font-size:20px">系統公告</h3>
+                <h3 id="announcementHeading">系統公告</h3>
                 <p class="muted" style="margin:4px 0 0">最新公告會顯示在這裡，請留意最新資訊。</p>
             </div>
             <button class="btn ghost" type="button" id="announcementClose" aria-label="關閉公告">關閉</button>

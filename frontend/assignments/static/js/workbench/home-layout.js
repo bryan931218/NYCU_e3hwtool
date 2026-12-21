@@ -6,13 +6,19 @@ const tiles = {
   today: ["今日課表", 2],
   courses: ["我的課程", 2],
   messages: ["公告與信件", 4],
+  exams: ["近期考試", 3, "考試日期與測驗截止"],
+  progress: ["學期進度", 3, "各課作業完成比例"],
+  scores: ["作業成績", 3, "已評分作業與評語"],
+  links: ["常用連結", 3, "自訂共筆或課程網址"],
 };
 const widths = new Map([[2, "1/3 寬"], [3, "半寬"], [4, "2/3 寬"], [6, "全寬"]]);
 
 // Upgrade only the original unmodified template. Keep custom sizes and order.
 export function isStandardLayout(items, messageSpan = tiles.messages[1]) {
   const order = Object.keys(tiles);
-  return items.every(({ id, span, off }, i) => !off && (i === 0 || order.indexOf(items[i - 1].id) < order.indexOf(id))
+  if (items.some(t => tiles[t.id][2] && !t.off)) return false;
+  const basic = items.filter(t => !tiles[t.id][2]);
+  return basic.every(({ id, span, off }, i) => !off && (i === 0 || order.indexOf(basic[i - 1].id) < order.indexOf(id))
     && span === (id === "messages" ? messageSpan : tiles[id][1]));
 }
 
@@ -24,8 +30,8 @@ export function readLayout(ids, saved) {
     if (!available.delete(item?.id)) continue;
     result.push({ id: item.id, span: widths.has(item.span) ? item.span : tiles[item.id][1], off: item.off === true });
   }
-  for (const id of available) result.push({ id, span: tiles[id][1], off: false });
-  return result.some(t => !t.off) ? result : result.map(t => ({ ...t, off: false }));
+  for (const id of available) result.push({ id, span: tiles[id][1], off: !!tiles[id][2] });
+  return result.some(t => !t.off) ? result : result.map(t => ({ ...t, off: !!tiles[t.id][2] }));
 }
 
 export function initLayout(ctx, root) {
@@ -107,7 +113,9 @@ export function initLayout(ctx, root) {
       visible.type = "checkbox";
       visible.checked = !tile.off;
       const label = node("label");
-      label.append(visible, name);
+      const caption = node("span", name);
+      if (tiles[tile.id][2]) caption.append(node("small", tiles[tile.id][2]));
+      label.append(visible, caption);
       const width = node("select");
       width.setAttribute("aria-label", name + "寬度");
       for (const [value, title] of widths) width.add(new Option(title, value, false, value === tile.span));
@@ -159,6 +167,7 @@ export function initLayout(ctx, root) {
     draft = current.map(item => ({ ...item }));
     draw();
     editor.showModal();
+    editor.scrollTop = 0;
   };
   for (const close of editor.querySelectorAll("[data-layout-close]")) close.onclick = () => editor.close();
   editor.querySelector("#layoutReset").onclick = () => { draft = readLayout(ids); draw(); };
@@ -171,6 +180,7 @@ export function initLayout(ctx, root) {
     }
     current = draft;
     apply();
+    ctx.syncOverview?.();
     editor.close();
   };
 }

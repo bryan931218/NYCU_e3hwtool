@@ -1,6 +1,8 @@
 import { adjacentCalendarDay, calendarAssignments, courseName, quizDeadlines, taipeiDeadline, withCourseSchedule } from "./deadline-calendar.js";
 import { initStudentDesk, node, button, link } from "./student-desk.js";
 import { icon } from "../course-resources.js";
+import { initWidgets } from "./home-widgets.js";
+import { initReview } from "./delivery-review.js";
 import { initLayout } from "./home-layout.js";
 import { courseShortcuts } from "./course-shortcuts.js";
 const byId = id => document.getElementById(id);
@@ -77,6 +79,8 @@ export function initialize(ctx) {
   const detail = byId("deskDetail");
   const pageSize = 5;
   let items = [], shown = [], today, now, group = "next", day = "", offset = 0, limit = pageSize, term, active;
+  const renderWidgets = initWidgets(ctx, root, inspect, dateLabel);
+  const forgetReview = initReview(root, () => ({ term, items, today, date: item => dateLabel(item, today) }), inspect);
   const search = byId("deskSearch");
   const week = byId("deskWeek");
   const reset = byId("deskReset");
@@ -101,6 +105,7 @@ export function initialize(ctx) {
   }
 
   function inspect(item) {
+    forgetReview(item.uid);
     active = item;
     const row = item.row;
     const data = row?.dataset || {};
@@ -229,7 +234,7 @@ export function initialize(ctx) {
     else if (item.status === "overdue") status = "已逾期";
     else if (data?.submission?.match(/草稿|draft/i)) status = "草稿未送出";
     else if (!status && item.deadline) status = "剩 " + ctx.formatDuration(item.dueTs - now);
-    meta.append(date, node("small", status));
+    meta.append(date, node("small", status, status === "草稿未送出" ? "draft-note" : ""));
     open.append(text, meta);
     row.append(open);
     if (item.lineReminderUrl && item.status === "pending") {
@@ -365,5 +370,6 @@ export function initialize(ctx) {
       ctx.getIgnoredAssignmentUidSet(), events, live.quizzes(), now);
     renderAgenda();
     renderCourses(term);
+    renderWidgets(items, today, now);
   };
 }

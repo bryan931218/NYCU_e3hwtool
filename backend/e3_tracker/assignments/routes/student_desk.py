@@ -148,7 +148,7 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
             return reply(400, error="請重新選擇課程。")
         panel, semester = payload.get("panel"), payload.get("semester")
         course, mid = payload.get("course"), payload.get("module")
-        if panel not in ("grades", "quizzes", "materials", "assignment", "weekly", "page", "quiz") or not isinstance(semester, str):
+        if panel not in ("grades", "quizzes", "materials", "assignment", "receipt", "weekly", "page", "quiz") or not isinstance(semester, str):
             return reply(400, error="請重新選擇學期。")
         if not storage.consume_security_limit(f"desk:{user['username']}", 60, 300):
             return reply(429, error="查詢過於頻繁，請稍後再試。")
@@ -164,7 +164,7 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
             courses = [c for c in courses if type(course) is int and int(c["id"]) == course]
             if panel in ("page", "quiz") and (type(mid) is not int or mid <= 0):
                 return reply(404, error="請重新選擇活動。")
-            if not courses or (panel == "assignment" and (
+            if not courses or (panel in ("assignment", "receipt") and (
                     type(mid) is not int or mid <= 0 or not cached_module(courses[0], mid))):
                 return reply(404, error="請先更新作業，再重新選擇。")
         if not slots.acquire(blocking=False):

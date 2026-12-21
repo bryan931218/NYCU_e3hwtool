@@ -42,9 +42,9 @@ const stamp = ts => {
 export async function readDesk(api, semester, payload, signal) {
   const result = await fetch(api, { method: "POST", signal, cache: "no-store",
     headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, semester }) });
-  if (result.redirected) throw new Error("請重新登入後再試。");
+  if (result.redirected) throw Object.assign(new Error("請重新登入後再試。"), { status: 401 });
   const data = await result.json();
-  if (!result.ok || !data.ok) throw new Error(data.error || "暫時無法讀取。");
+  if (!result.ok || !data.ok) throw Object.assign(new Error(data.error || "暫時無法讀取。"), { status: result.status });
   return data;
 }
 
@@ -375,8 +375,9 @@ export function initStudentDesk(ctx, root) {
         }
         box.append(report);
       }
-      if (data.submission?.due && data.submission.due !== item.dueTs) {
-        box.append(node("p", "E3 繳交期限　" + detailTime(data.submission.due), "review-needed"));
+      const due = data.due || data.submission?.due;
+      if (due && due !== item.dueTs) {
+        box.append(node("p", "E3 繳交期限　" + detailTime(due), "review-needed"));
       }
       if (data.content) {
         const intro = node("details", "", "detail-intro");

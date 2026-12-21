@@ -115,11 +115,20 @@ def cached_module(course, mid):
     return False
 
 
-def assignment_snapshot(client, course, mid, owner):
+def assignment_snapshot(client, course, mid, owner, *, receipt_only=False):
     url = f"{client.base_url}/mod/assign/view.php?id={mid}"
     html = client.get(url)
-    intro = assignment_description(html, url)
-    detail = {"content": intro["content"], "rich_content": intro.get("rich_content", []), "links": intro["links"], "files": []}
+    if receipt_only and owner is None:
+        table = BeautifulSoup(html, "html.parser").select_one(".submissionstatustable")
+        if table is None:
+            return {"status": "無法確認繳交狀態"}
+        _, _, _, status, _, modified, _ = find_due_and_status_from_assign_page(str(table))
+        return {"status": status, "modified": int(modified.timestamp()) if modified else None,
+                "file_count": len(table.select('a[href*="/assignsubmission_file/"]'))}
+    if not receipt_only:
+        intro = assignment_description(html, url)
+        detail = {"content": intro["content"], "rich_content": intro.get("rich_content", []),
+                  "links": intro["links"], "files": []}
     if owner is None:
         # Session login has no mobile token. Use only the student's submission table.
         _, _, _, status, grade, modified, _, feedback = find_due_and_status_from_assign_page(
@@ -144,7 +153,7 @@ def assignment_snapshot(client, course, mid, owner):
     data = client.read_api("mod_assign_get_submission_status", assignid=assignment["id"], userid=owner)
     extra = data.get("assignmentdata") or {}
     attachments = extra.get("attachments") or {}
-    if extra.get("activity") or attachments:
+    if not receipt_only and (extra.get("activity") or attachments):
         html = (client._html(extra.get("activity")) + '<div class="activityattachments">'
                 + client._files(attachments.get("intro"))
                 + client._files(attachments.get("activity")) + "</div>")
@@ -173,6 +182,15 @@ def assignment_snapshot(client, course, mid, owner):
     uploads = [file for plugin in current.get("plugins", [])
              if plugin.get("type") == "file" for area in plugin.get("fileareas", [])
              for file in area.get("files", []) if file.get("filename")][:50]
+    needs_confirmation = bool(team and owner in (attempt.get("submissiongroupmemberswhoneedtosubmit") or []))
+    due = attempt.get("extensionduedate") or assignment.get("duedate")
+    if receipt_only:
+        if data.get("warnings") or (assignment.get("teamsubmission") and not team) or (
+                not team and personal.get("userid") != owner):
+            return {"status": "無法確認繳交狀態"}
+        return {"state": state, "team": bool(team), "requires_confirmation": needs_confirmation,
+                "modified": current.get("timemodified"), "file_count": len(uploads),
+                "due": due if _positive(due) else None}
     files = [_text(file.get("filename"))[:250] for file in uploads]
     detail["_submissions"] = [file.get("fileurl") for file in uploads]
     feedback = data.get("feedback") or {}
@@ -193,7 +211,7 @@ def assignment_snapshot(client, course, mid, owner):
     return {**detail, "files": files[:50], "status": ("小組 · " if team else "") + labels.get(state, "無法確認繳交狀態"),
             "personal": labels.get(personal.get("status"), "待確認") if team else "",
             "modified": current.get("timemodified"), "state": state,
-            "requires_confirmation": bool(team and owner in (attempt.get("submissiongroupmemberswhoneedtosubmit") or [])),
+            "requires_confirmation": needs_confirmation, "due": due if _positive(due) else None,
             "grade": _text(feedback.get("gradefordisplay"))[:100], "feedback": "\n".join(comments)[:2500]}
 
 
@@ -204,7 +222,7 @@ def read_student_desk(base, user, courses, panel, mid=None):
     if not owner and not user.get("moodle_session"):
         raise AnnouncementSessionExpired()
     course = int(courses[0]["id"])
-    if not owner and panel != "assignment":
+    if not owner and panel not in ("assignment", "receipt"):
         return {"requires_api": True}
     client = news_client(base, user, courses=courses, timeout=5, deadline=time.monotonic() + 12)
     try:
@@ -220,8 +238,8 @@ def read_student_desk(base, user, courses, panel, mid=None):
             return {"content": intro["content"], "rich_content": intro.get("rich_content", []), "links": intro["links"]}
         if panel == "materials":
             return _materials(client, course)
-        if panel == "assignment":
-            return assignment_snapshot(client, course, mid, owner)
+        if panel in ("assignment", "receipt"):
+            return assignment_snapshot(client, course, mid, owner, receipt_only=panel == "receipt")
         raise ValueError("Unknown panel")
     finally:
         client.close()

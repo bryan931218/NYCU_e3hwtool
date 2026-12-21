@@ -91,6 +91,38 @@ class StudentDeskTests(unittest.TestCase):
             "course": "10", "module": "100", "semester": "115-1", "revision": version,
             "confirm": "1", "action": "save", **changes})
 
+    def test_receipt_has_no_files_content_or_write_authority(self):
+        self.submission_fixture()
+        self.assignment["duedate"] = 1000
+        self.attempt["extensionduedate"] = 2000
+        self.attempt["submission"].update(status="draft", timemodified=300, plugins=[
+            {"type": "file", "fileareas": [{"files": [{"filename": "private.pdf"}]}]}])
+        result = self.read("receipt", course=10, module=100)
+        self.assertEqual(result.json, {"ok": True, "state": "draft", "team": False,
+                                      "requires_confirmation": False, "modified": 300,
+                                      "file_count": 1, "due": 2000})
+        self.assertIn("no-store", result.headers["Cache-Control"])
+        self.attempt.update(teamsubmission={"status": "submitted", "assignment": 55},
+                            submissiongroupmemberswhoneedtosubmit=[15])
+        result = self.read("receipt", course=10, module=100)
+        self.assertTrue(result.json["team"] and result.json["requires_confirmation"])
+        self.assertEqual(self.read("receipt", course=10, module=999).status_code, 404)
+        self.assertEqual(self.read("receipt", course=99, module=100).status_code, 404)
+        self.attempt["submission"]["userid"] = 16
+        self.assertEqual(self.read("receipt", course=10, module=100).status_code, 502)
+        self.write.assert_not_called()
+        self.post.assert_not_called()
+
+    def test_session_receipt_uses_only_own_submission_table(self):
+        self.storage.save_web_session("desk", "student", moodle_session="synthetic-test-cookie")
+        table = "<table><tr><th>Submission status</th><td>Submitted for grading</td></tr></table>"
+        with patch.object(MoodleNewsClient, "get", return_value=table) as read:
+            self.assertEqual(self.read("receipt", course=10, module=100).json["status"], "無法確認繳交狀態")
+            read.return_value = table + '<div class="submissionstatustable">' + table.replace(
+                "Submitted for grading", "Draft") + '</div>'
+            self.assertEqual(self.read("receipt", course=10, module=100).json["status"], "Draft")
+        self.api.assert_not_called()
+
     def test_save_and_confirm_separately(self):
         version = self.submission_fixture()
         sub = self.attempt["submission"]
@@ -407,7 +439,10 @@ class StudentDeskTests(unittest.TestCase):
     def test_timetable_is_private_and_scoped_to_the_selected_semester(self):
         home = BeautifulSoup(self.client.get("/").data, "html.parser")
         self.assertIsNotNone(home.select_one("#arrangeHome"))
-        self.assertEqual(len(home.select(".desk-grid > [data-tile]")), 5)
+        self.assertEqual(len(home.select(".desk-grid > [data-tile]:not(.tile-off)")), 5)
+        self.assertEqual({node["data-tile"] for node in home.select(".desk-grid > .tile-off")},
+                         {"exams", "scores", "progress", "links"})
+        self.assertIsNotNone(home.select_one("#openReview"))
         self.assertIsNone(home.select_one("#deskWeekly"))
         self.assertIsNotNone(home.select_one('[data-destination="timetable"]'))
         response = self.client.get("/timetable?semester=115-1&view_user=other")

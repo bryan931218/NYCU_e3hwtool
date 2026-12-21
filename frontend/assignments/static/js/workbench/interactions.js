@@ -44,6 +44,18 @@ export function register(ctx) {
 
 export function initialize(ctx) {
   initializeMoreMenu();
+  const admin = document.querySelector(".workspace-bar .admin-links");
+  if (admin) {
+    const dismiss = event => { if (!admin.contains(event.target)) admin.open = false; };
+    document.addEventListener("click", dismiss);
+    document.addEventListener("focusin", dismiss);
+    admin.addEventListener("keydown", event => {
+      if (admin.open && event.key === "Escape") {
+        admin.open = false;
+        admin.querySelector("summary").focus();
+      }
+    });
+  }
   ctx.deadlineFilter = document.getElementById("assignmentDeadlineFilter");
   ctx.deadlineFilter?.addEventListener("change", () => ctx.applyFilters({ selectionOnly: true }));
   ctx.hydrateLocalAssignments();

@@ -1,0 +1,109 @@
+/* Shared reading rhythm for the assignment workspace and its course pages. */
+:is(.desk, .course-workspace-page, .notification-page) {
+  --page-tint:color-mix(in srgb,var(--primary) 9%,var(--card));
+  --rule:color-mix(in srgb,var(--border) 70%,transparent);
+  --paper-shadow:0 2px 4px #14283e03,0 8px 24px #14283e07;
+}
+.desk-panel, .course-workspace-shell :is(.news-reader,.news-inbox,.files-group,.files-sidebar,.insight-rail,.insight-panel),
+#notificationForm > section {
+  border:1px solid var(--rule); border-radius:18px; box-shadow:var(--paper-shadow);
+}
+.desk-panel h2 svg, .modal-heading svg, .course-workspace-shell .course-workspace-header h1 svg {
+  box-sizing:content-box; flex:none; padding:8px; border-radius:12px; color:var(--primary);
+  background:var(--page-tint); fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round;
+}
+.desk-panel h2 svg { padding:7px; }
+#deskInbox h2 svg { background:var(--info-bg); color:var(--info-fg); }
+#deskToday h2 svg { background:var(--warn-bg); color:var(--warn-fg); }
+.desk-panel .desk-heading { gap:10px; }
+.desk-panel .desk-tabs [aria-pressed=true] span:not(:empty) { background:var(--page-tint); border-radius:6px; padding:1px 5px; }
+.desk-panel .agenda-tools label { border:1px solid var(--rule); }
+.desk-panel .agenda-tools input { font-size:14px; padding-block:8px; }
+.agenda-row .agenda-name { position:relative; border:none; }
+.agenda-name::before { content:""; position:absolute; inset:3px auto 3px 0; width:4px; border-radius:4px; background:var(--accent); }
+.agenda-row .agenda-name strong { font-weight:700; line-height:1.5; }
+.agenda-row .agenda-meta { align-items:center; justify-items:end; }
+.agenda-row .agenda-meta .soon,.agenda-row .draft-note {
+  color:var(--warn-fg); background:var(--warn-bg); padding:2px 8px; border-radius:7px; font-weight:650;
+}
+.agenda-row .agenda-detail { font:22px/1 system-ui; background:transparent; color:var(--muted); }
+.agenda-row .agenda-alarm { color:var(--primary); background:var(--page-tint); }
+.agenda-row .agenda-alarm:hover { background:var(--primary); color:var(--card); }
+#deskCourses .course-access { padding:12px 0; }
+#deskCourses .course-access .course-name { font-size:15px; line-height:1.5; }
+#deskCourses .course-access > div :is(button,a) { padding:5px 10px; font-size:13px; border-radius:8px; }
+#deskRecent a { padding-block:15px; }
+#deskRecent strong { font-size:16px; line-height:1.55; }
+#deskRecent a[data-unread]::before { box-shadow:0 0 0 4px var(--page-tint); }
+@container (max-width:490px) {
+  .desk-panel .agenda-tools input { font-size:16px; }
+  .agenda-row .agenda-meta { padding-left:9px; }
+  .agenda-row .agenda-detail { width:28px; }
+  .agenda-row .agenda-name small { white-space:normal; overflow-wrap:anywhere; }
+  .agenda .desk-tabs { flex:1 0 100%; }
+  .agenda .desk-tabs button { flex:1; }
+}
+
+/* Keep panel headings recognizable even in the compact navigation layout. */
+.course-workspace-shell .course-workspace-header h1 svg,.modal-heading svg { width:22px; height:22px; padding:10px; border-radius:14px; }
+.course-workspace-shell .course-workspace-header h1 { letter-spacing:.015em; gap:12px; font-size:clamp(21px,2.2vw,25px); }
+.course-workspace-shell .course-workspace-count,.news-list-heading span,.files-course-count {
+  border:none; background:var(--page-tint); color:var(--primary); padding:2px 8px; border-radius:8px;
+  font-size:13px; font-weight:650; font-variant-numeric:tabular-nums;
+}
+.course-workspace-shell :is(.news-list-heading,.files-sidebar h2,.insight-rail h2) { color:var(--fg); font-size:15px; font-weight:700; }
+.course-workspace-shell :is(.files-course-name,.insight-rail-label) { font-size:14px; line-height:1.55; }
+.course-workspace-shell .news-item { gap:7px; padding:16px; border-bottom-color:var(--rule); }
+.course-workspace-shell .news-preview { font-size:14px; line-height:1.65; }
+.course-workspace-shell .news-reader h2 { font-size:clamp(20px,2.2vw,25px); font-weight:720; line-height:1.42; }
+.course-workspace-shell .news-reader-meta { font-size:14px; }
+.news-reader .news-reader-heading { margin-bottom:20px; border-bottom-color:var(--rule); }
+.course-workspace-shell .files-group-heading { padding-block:17px; }
+#notificationForm > section { background:var(--card); padding:clamp(15px,3vw,24px); margin-bottom:16px; }
+#notificationForm h2 { font-size:17px; color:var(--primary); margin:0 0 8px; }
+#notificationForm .setting-row { min-height:58px; padding-block:10px; cursor:pointer; }
+#notificationForm .setting-row + .setting-row { border-top:1px solid var(--rule); }
+#notificationForm .setting-row:focus-within { color:var(--primary); }
+#notificationForm .setting-row > span { min-width:0; overflow-wrap:anywhere; }
+
+/* Editing, reading and sending share margins, close controls and action placement. */
+.desk .modal-panel,.overview dialog:not(#deskDetail) {
+  border:1px solid var(--border); border-radius:21px; box-shadow:0 24px 85px #08182140,0 2px 10px #07121d10;
+  scrollbar-width:thin;
+}
+.desk .modal-panel {
+  --pad:clamp(16px,4vw,26px); width:min(510px,100% - 24px); max-height:92dvh;
+  padding:var(--pad); overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere;
+}
+.desk .modal-heading { display:flex; align-items:flex-start; gap:13px; }
+.modal-heading > div { flex:1; min-width:0; }
+.desk .modal-heading h3 { font-size:20px; line-height:1.4; margin:0; }
+.desk .modal-heading p.muted { line-height:1.6; font-size:14px; }
+.desk .modal-heading .btn[aria-label="關閉"],.overview dialog .desk-heading button,
+#deskDetail #detailClose,.send-dialog .send-close {
+  display:grid; place-items:center; flex:none; min-width:36px; height:36px; padding:0; font-size:22px;
+  color:var(--muted); border:0; border-radius:50%; background:var(--card-2); box-shadow:none;
+}
+.desk .modal-heading .btn[aria-label="關閉"]:hover,.overview dialog .desk-heading button:hover,
+#deskDetail #detailClose:hover,.send-dialog .send-close:hover { background:var(--page-tint); color:var(--primary); }
+.modal-panel .form-grid { margin-top:22px; gap:18px; grid-template-columns:minmax(0,1fr); }
+.modal-panel .form-field label { font-size:14px; color:var(--fg); font-weight:650; }
+.modal-panel .form-field input { font-size:16px; padding:12px; min-width:0; max-width:100%; background:var(--bg); }
+.modal-panel input:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
+.modal-panel small { font-size:13px; line-height:1.65; color:var(--muted); }
+.desk .modal-panel .modal-actions { padding-top:17px; border-top:1px solid var(--rule); flex-wrap:wrap; gap:8px; }
+.modal-panel .form-grid .modal-actions { margin-top:2px; }
+.modal-panel .modal-actions .btn { min-height:42px; border-radius:11px; padding-inline:17px; }
+.modal-panel .modal-actions #dueResetBtn { margin-right:auto; background:none; box-shadow:none; padding:0 3px; border:0; color:var(--primary); }
+#deskCourse .desk-heading,.send-dialog header { background:linear-gradient(110deg,color-mix(in srgb,var(--primary) 5%,var(--card)),var(--card)); }
+#deskCourse .desk-tabs { background:var(--card); }
+#deskCourse #courseDeskData > div { line-height:1.65; font-size:15px; }
+#deskCourse #courseDeskData > div small { font-size:14px; }
+#layoutEditor .desk-heading,#deskWeekly .desk-heading { border-bottom:1px solid var(--rule); padding-bottom:12px; }
+@media(max-width:480px) {
+  .modal-heading svg { padding:7px; width:19px; height:19px; }
+  .desk .modal-heading { gap:9px; }
+  .desk .modal-heading h3 { font-size:18px; }
+  .modal-panel .modal-actions .btn { padding-inline:11px; }
+  .modal-panel .modal-actions #dueResetBtn { font-size:13px; }
+}

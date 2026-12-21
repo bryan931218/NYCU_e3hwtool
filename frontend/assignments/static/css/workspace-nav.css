@@ -10,11 +10,17 @@
 .workspace-bar .nav-brand, .workspace-bar .app-brand h1 { display:flex; align-items:center; color:var(--fg); gap:9px; font-size:18px; margin:0; font-weight:750; white-space:nowrap; text-decoration:none; }
 .workspace-bar .desk-logo { display:grid; place-items:center; width:34px; height:34px; background:var(--primary); color:var(--card); border-radius:10px 10px 10px 3px; letter-spacing:-.04em; }
 .workspace-bar .header-actions { margin:0 0 0 auto; align-items:center; display:flex; gap:5px; }
+/* The sticky filters and calendar have their own stacking contexts. Raise the
+   whole header only while open, preserving sticky positioning on mobile. */
+@media (min-width:861px) {
+  .desk .app-header.workspace-bar:has(.admin-links[open]) { position:relative; }
+}
+.desk .app-header.workspace-bar:has(.admin-links[open]) { z-index:55; }
 .workspace-bar .admin-links { position:relative; }
 .workspace-bar .admin-links summary { cursor:pointer; color:var(--primary); font-weight:600; white-space:nowrap; }
-.workspace-bar .admin-links div { position:absolute; z-index:20; right:0; top:32px; width:max-content; display:grid; gap:3px; border:1px solid var(--border); background:var(--card); border-radius:12px; box-shadow:0 8px 26px #0002; padding:8px; }
-.workspace-bar .admin-links a { padding:10px 18px; color:var(--fg); text-decoration:none; border-radius:7px; }
-.workspace-bar .admin-links a:hover { background:var(--card-2); }
+.workspace-bar .admin-links div { position:absolute; z-index:20; right:0; top:calc(100% + 9px); width:max-content; max-height:calc(100dvh - 88px); overflow:auto; display:grid; gap:3px; border:1px solid var(--border); background:var(--card); border-radius:12px; box-shadow:0 8px 26px #0002; padding:8px; }
+.workspace-bar .admin-links a.btn { padding:11px 16px; color:var(--fg); text-decoration:none; border:0; background:none; justify-content:flex-start; box-shadow:none; border-radius:9px; font-size:14px; }
+.workspace-bar .admin-links a.btn:is(:hover,:focus-visible) { color:var(--primary); background:var(--card-2); }
 
 .workspace-rail, #navDrawer { box-sizing:border-box; color:var(--fg); background:var(--card); }
 .workspace-rail {
@@ -98,7 +104,7 @@
 @media (prefers-reduced-motion:reduce) { .workspace-bar:has([data-going])::after { animation:none; } }
 @media (max-width:440px) {
   .workspace-bar:has(.admin-links) .app-brand h1 { font-size:0; gap:0; }
-  .workspace-bar .admin-links div { right:auto; left:-16px; }
+  .workspace-bar .admin-links div { right:-8px; }
 }
 @media (max-width:360px) {
   .workspace-bar .app-brand h1 { font-size:0; gap:0; }

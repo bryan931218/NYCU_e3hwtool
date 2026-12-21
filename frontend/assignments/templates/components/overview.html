@@ -35,6 +35,9 @@
                     <input type="search" id="deskSearch" placeholder="搜尋課程或作業" aria-label="搜尋總覽" autocomplete="off" data-1p-ignore data-lpignore="true">
                     <kbd>/</kbd>
                 </label>
+                {% if user and not guest_mode and not is_admin_view %}
+                <button type="button" id="openReview" aria-haspopup="dialog" aria-controls="deliveryReview">繳交檢查</button>
+                {% endif %}
                 <button type="button" id="agendaCalendar" aria-controls="agendaDates" aria-expanded="false" aria-label="依日期篩選">
                     <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg><span>日期</span>
                 </button>
@@ -69,12 +72,63 @@
             <div id="deskRecent"></div>
         </section>
         {% endif %}
+        {% if user and not guest_mode and not is_admin_view %}
+        {% for key, name, symbol in [
+            ('exams', '近期考試', 'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 5 3 3 5-5'),
+            ('progress', '學期進度', 'M21 12a9 9 0 1 1-9-9v9Zm-5-9v5h5a8 8 0 0 0-5-5'),
+            ('scores', '作業成績', 'M7 3h10v5a5 5 0 0 1-10 0zM7 5H3v1q0 5 5 5m9-6h4v1q0 5-5 5m-4 2v5m-5 3 1-3h8l1 3z'),
+            ('links', '常用連結', 'M9 14l6-6M11 6l2-2a5 5 0 0 1 7 7l-3 3M7 10l-3 3a5 5 0 0 0 7 7l2-2')
+        ] %}
+        <section class="desk-panel extra-panel tile-off" data-tile="{{ key }}" aria-label="{{ name }}">
+            <div class="desk-heading">
+                <h2><svg aria-hidden="true" viewBox="0 0 24 24"><path d="{{ symbol }}"/></svg>{{ name }}</h2>
+                {% if key == 'links' %}<button type="button" id="editBookmarks" aria-haspopup="dialog">編輯</button>{% endif %}
+            </div>
+            <div class="extra-content"></div>
+        </section>
+        {% endfor %}
+        {% endif %}
     </div>
     {% if not is_admin_view %}
     {% include 'assignments/components/home-layout.html' %}
     {% endif %}
 </section>
 <div class="overview desk-dialogs">
+    {% if user and not guest_mode and not is_admin_view %}
+    <dialog id="deskBookmarks" aria-labelledby="bookmarkTitle">
+        <header class="desk-heading"><h2 id="bookmarkTitle">常用連結</h2><button type="button" aria-label="關閉">×</button></header>
+        <p>把課程網站、雲端資料夾或共筆放在首頁。連結只會儲存在這台瀏覽器。</p>
+        <form>
+            <div id="bookmarkRows"></div>
+            <button type="button" id="newBookmark">＋ 新增連結</button>
+            <p role="alert" hidden></p>
+            <footer><button type="button">取消</button><button type="submit">儲存連結</button></footer>
+        </form>
+    </dialog>
+    <dialog id="deliveryReview" aria-labelledby="reviewTitle" aria-describedby="reviewHint">
+        <header class="desk-heading">
+            <h2 id="reviewTitle">繳交檢查</h2>
+            <button type="button" aria-label="關閉" autofocus>×</button>
+        </header>
+        <div class="review-controls">
+            <div class="desk-tabs" role="group" aria-label="檢查範圍">
+                <button type="button" aria-pressed="true" data-scope="recent">近期</button>
+                <button type="button" aria-pressed="false" data-scope="term">整學期</button>
+            </div>
+            <span id="reviewHint"></span>
+        </div>
+        <div class="review-summary" role="group" aria-label="依核對結果篩選">
+            <button type="button" data-filter="attention">待處理<strong>0</strong></button>
+            <button type="button" data-filter="sent">已送出<strong>0</strong></button>
+            <button type="button" data-filter="unknown">未核實<strong>0</strong></button>
+        </div>
+        <div class="review-list" tabindex="0" aria-label="作業核對結果"></div>
+        <footer>
+            <span role="status"></span>
+            <button type="button" class="review-run"></button>
+        </footer>
+    </dialog>
+    {% endif %}
     <template id="submissionTemplate">
         <dialog class="send-dialog" aria-labelledby="submissionTitle">
             <header><h2 id="submissionTitle"></h2><button type="button" class="send-close" aria-label="關閉">×</button></header>

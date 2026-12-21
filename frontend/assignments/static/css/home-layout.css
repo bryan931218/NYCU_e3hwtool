@@ -29,7 +29,7 @@
 #dailySlots .is-active { box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent); }
 #dailySlots p { margin:0; }
 #dailySlots .is-active small { color:var(--primary); font-weight:700; }
-#layoutEditor { width:min(520px,100% - 24px); max-height:92dvh; padding:20px; }
+#layoutEditor { width:min(560px,100% - 24px); max-height:92dvh; padding:20px 20px 0; overscroll-behavior:contain; }
 #layoutEditor .desk-heading h2 { margin:0; }
 #layoutEditor p { font-size:13px; }
 #layoutEditor [role=alert] { color:var(--danger,#bc5140); }
@@ -47,7 +47,7 @@
 #layoutList select { border:1px solid var(--border); border-radius:8px; padding:6px; background:var(--card); color:var(--fg); font:inherit; font-size:13px; }
 #layoutList button { color:var(--fg); background:var(--card-2); border-radius:9px; width:36px; height:36px; font:18px system-ui; }
 #layoutList button:disabled { opacity:.25; }
-#layoutEditor footer { display:flex; align-items:center; gap:6px; margin-top:18px; }
+#layoutEditor footer { display:flex; align-items:center; gap:6px; margin-top:8px; padding:14px 0; position:sticky; bottom:0; background:var(--card); border-top:1px solid var(--border); }
 #layoutEditor footer button { padding:9px 15px; border-radius:9px; font-weight:650; }
 #layoutEditor #layoutReset { margin-right:auto; color:var(--muted); padding-inline:5px; }
 #layoutEditor #layoutSave { color:var(--card); background:var(--primary); padding-inline:22px; }
@@ -85,7 +85,7 @@
   .desk #arrangeHome { padding:0; gap:0; font-size:0; width:36px; height:38px; min-height:38px; }
 }
 @media (max-width:480px) {
-  #layoutEditor { padding:15px 12px; }
+  #layoutEditor { padding:15px 12px 0; }
   #layoutList > div { gap:3px; }
   #layoutList .layout-grip { padding:0 2px; font-size:18px; }
   #layoutList label { gap:4px; font-size:13px; }
@@ -93,4 +93,69 @@
   #layoutList button { width:32px; flex:none; }
   #layoutPreview span { font-size:11px; }
   .desk .workspace-commands #arrangeHome { border:none; background:none; }
+}
+#layoutList label small { display:block; margin-top:2px; font-size:12px; font-weight:400; }
+#layoutList > div:has(:not(:checked)[type=checkbox]) { color:var(--muted); }
+#layoutList select:disabled { opacity:.5; }
+.extra-panel .extra-content { margin-top:10px; min-width:0; }
+.extra-panel .extra-content > :is(a,button,div) {
+  display:grid; grid-template-columns:minmax(0,1fr) auto auto; text-align:left; align-items:center;
+  width:100%; gap:9px; padding:13px 4px; overflow-wrap:anywhere;
+  font-size:15px; font-weight:650; outline-offset:-2px;
+}
+.extra-content > :is(a,button,div) + :is(a,button,div) { border-top:1px solid var(--hair); }
+.extra-content small { display:block; margin-top:3px; color:var(--muted); font-size:13px; font-weight:400; }
+.extra-content b { color:var(--primary); font-size:14px; font-weight:650; white-space:pre-line; max-width:12em; text-align:right; }
+.extra-content button > span { border-left:3px solid var(--accent); padding-left:10px; }
+.extra-content .resource-icon { width:16px; height:16px; color:var(--muted); }
+.extra-panel[data-tile=scores] h2 svg { color:var(--warn-fg); background:var(--warn-bg); }
+.extra-panel[data-tile=exams] h2 svg { color:var(--info-fg); background:var(--info-bg); }
+.extra-panel[data-tile=progress] .extra-content > div { grid-template-columns:minmax(0,1fr) auto; padding-block:8px; font-size:14px; font-weight:550; border:0; }
+.extra-content progress { grid-column:1/-1; appearance:none; border:none; height:7px; width:100%; border-radius:8px; background:var(--card-2); overflow:hidden; }
+.extra-content progress::-webkit-progress-bar { background:var(--card-2); }
+.extra-content progress::-webkit-progress-value { background:var(--accent); border-radius:8px; }
+.extra-content progress::-moz-progress-bar { background:var(--accent); border-radius:8px; }
+[data-tile=progress] .extra-content div.progress-total {
+  display:flex; gap:14px; padding:14px; margin-bottom:8px; border-radius:13px; background:var(--soft);
+  color:var(--fg); font-size:15px; font-weight:650;
+}
+.progress-total strong {
+  flex:none; width:64px; height:64px; border-radius:50%; color:var(--primary); font-size:16px;
+  display:grid; place-items:center;
+  background:radial-gradient(closest-side,var(--card) 81%,transparent 83%),conic-gradient(var(--primary) var(--completed),var(--border) 0);
+}
+.extra-panel .extra-content button.widget-more {
+  display:block; color:var(--primary); font-size:13px; text-align:center; border-top:0; border-radius:10px; padding:9px;
+}
+.extra-panel[data-tile=links] .extra-content a { grid-template-columns:auto minmax(0,1fr) auto; }
+.extra-panel[data-tile=links] .extra-content a svg:first-child { color:var(--primary); }
+.extra-panel[data-tile=links] .extra-content button { display:block; text-align:center; background:var(--soft); border-radius:12px; color:var(--primary); }
+#editBookmarks,#newBookmark { padding:8px 12px; border-radius:9px; background:var(--soft); color:var(--primary); font-weight:650; }
+#deskBookmarks h2 { margin:0; }
+#deskBookmarks form { margin-top:18px; }
+#bookmarkRows > div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 36px; align-items:center; gap:8px; margin-bottom:12px; }
+#bookmarkRows button { color:var(--err-fg); border-radius:9px; height:36px; font-size:20px; }
+#deskBookmarks footer { border-top:1px solid var(--hair); display:flex; justify-content:end; gap:10px; padding-top:15px; margin-top:18px; }
+#deskBookmarks footer button { padding:10px 18px; border-radius:11px; background:var(--card-2); }
+#deskBookmarks footer button[type=submit] { background:var(--primary); color:var(--card); }
+#deskBookmarks [role=alert] { color:var(--err-fg); }
+@container (max-width:410px) {
+  .extra-panel .extra-content > button { grid-template-columns:minmax(0,1fr) auto; gap:5px; }
+  .extra-content button b { grid-column:1; text-align:left; max-width:none; padding-left:13px; white-space:normal; }
+  .extra-content button svg { grid-area:1/2/3; }
+}
+@media(max-width:480px) {
+  #bookmarkRows > div { grid-template-columns:minmax(0,1fr) 36px; }
+  #bookmarkRows input { grid-column:1; font-size:16px; }
+  #bookmarkRows button { grid-area:1/2/3; }
+  #layoutList label small { display:none; }
+  #layoutList > div { gap:2px; }
+  #layoutEditor footer button { padding-inline:10px; }
+  #layoutList .layout-grip { font-size:16px; padding:0 1px; }
+}
+@media(max-width:370px) {
+  .desk .workspace-commands #addCustomAssignmentBtn { gap:0; width:36px; height:38px; font-size:0; padding:0; }
+  #layoutList > div { flex-wrap:wrap; }
+  #layoutList label { min-width:80px; }
+  #layoutList button { width:28px; }
 }
