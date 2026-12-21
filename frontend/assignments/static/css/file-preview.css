@@ -35,3 +35,102 @@ dialog.file-viewer::backdrop { background:#081523a8; backdrop-filter:blur(5px); 
   .viewer-body { padding:8px; }
   .viewer-body pre { padding:14px; }
 }
+
+/* Full-window document mode. Keep the toolbar separate from both scrolling regions. */
+dialog.file-viewer.document-reader {
+  --bar:#303338; --paper-bg:#232528; --hint:#aecdfb;
+  position:fixed; inset:0; margin:0; width:100%; height:100dvh;
+  border:0; border-radius:0; background:var(--paper-bg); color:#f8fafc;
+}
+.file-viewer.document-reader header {
+  position:relative; z-index:2; flex:none; padding:9px 16px; display:grid; gap:8px;
+  grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto auto;
+  background:var(--bar); box-shadow:0 2px 9px #0003; border:0;
+}
+.file-viewer.document-reader header strong {
+  font-weight:550; font-size:14px; color:inherit; margin:0; line-height:1.5;
+}
+.document-reader .viewer-tools { display:flex; flex-wrap:nowrap; align-items:center; color:inherit; gap:4px; }
+.file-viewer.document-reader header :is(button,a) {
+  display:grid; place-items:center; width:36px; height:36px; padding:0; margin:0; border:0;
+  background:none; color:#fafafa; border-radius:8px; font-size:23px; line-height:1; min-width:0;
+}
+.file-viewer.document-reader header :is(button,a):hover:not(:disabled) { color:white; background:#ffffff1c; }
+.file-viewer.document-reader header .reader-print { justify-self:end; }
+.file-viewer.document-reader header button[aria-expanded="true"] { color:var(--hint); background:#aecdfb20; }
+.document-reader header svg { width:20px; height:20px; stroke:currentColor; stroke-width:1.85; fill:none; stroke-linejoin:round; stroke-linecap:round; }
+.document-reader .viewer-tools .divider { width:1px; height:21px; background:#ffffff38; margin-inline:9px; }
+.document-reader .viewer-tools .reader-total { color:#e1e4e9; white-space:nowrap; margin:0 5px 0 2px; }
+.document-reader .viewer-tools .reader-field {
+  box-sizing:content-box; appearance:none; background:#1e2023; color:#fff; height:28px; border:0;
+  width:5ch; min-width:0; border-radius:4px; font:inherit; font-weight:530; text-align:center; padding:0 5px;
+}
+.document-reader :is(input,button,a):focus-visible { outline:2px solid var(--hint); outline-offset:1px; }
+.reader-content { flex:1; display:flex; min-height:0; position:relative; }
+.document-reader .viewer-body {
+  position:relative; background:var(--paper-bg); padding:0; min-width:0; color:#20232a;
+  scrollbar-color:#88898b transparent; scrollbar-width:thin; scrollbar-gutter:stable; outline:none;
+}
+.reader-stack {
+  display:flex; flex-direction:column; position:relative; align-items:center; gap:12px;
+  width:max-content; min-width:100%; padding:10px; box-sizing:border-box;
+}
+.reader-page,.reader-small {
+  background:white; flex:none; position:relative; overflow:hidden;
+  box-shadow:0 2px 9px #0007; isolation:isolate;
+}
+.reader-page { display:grid; place-items:center; }
+.document-reader :is(.reader-page,.reader-small) canvas { display:block; width:100%; height:100%; margin:0; position:absolute; inset:0; }
+.reader-rail {
+  flex:none; width:182px; position:relative; z-index:1; padding:14px; overflow:auto;
+  background:#292c30; border-right:1px solid #ffffff17; scrollbar-width:thin;
+  scrollbar-color:#88898b transparent; overscroll-behavior:contain; box-sizing:border-box;
+}
+.reader-rail button.reader-thumb {
+  display:grid; justify-items:center; width:100%; padding:10px; margin:0 auto 6px; cursor:pointer;
+  gap:6px; border:0; background:none; font:550 13px system-ui; color:#dadde1; border-radius:9px;
+}
+.reader-rail button.reader-thumb:hover { background:#ffffff0a; }
+.reader-rail button.reader-thumb[aria-current] { background:#aecdfb1a; color:var(--hint); }
+.reader-thumb[aria-current] .reader-small { outline:3px solid var(--hint); }
+.reader-small { width:116px; display:block; border-radius:2px; }
+.reader-text { position:absolute; top:0; left:0; transform-origin:0 0; text-size-adjust:none; line-height:1; text-align:initial; user-select:text; }
+.reader-text[data-main-rotation="90"] { transform:rotate(90deg) translateY(-100%); }
+.reader-text[data-main-rotation="180"] { transform:rotate(180deg) translate(-100%,-100%); }
+.reader-text[data-main-rotation="270"] { transform:rotate(270deg) translateX(-100%); }
+.reader-text :is(span,br) {
+  position:absolute; color:transparent; cursor:text; white-space:pre; transform-origin:0 0;
+  font-size:calc(var(--total-scale-factor) * var(--font-height) * var(--min-font-size,1));
+  transform:rotate(var(--rotate,0deg)) scaleX(var(--scale-x,1)) scale(calc(1 / var(--min-font-size,1)));
+}
+.reader-text ::selection { background:#4694ff56; color:transparent; }
+.reader-progress {
+  position:absolute; bottom:20px; left:50%; transform:translateX(-50%);
+  background:#161b22; color:white; padding:10px 18px; border-radius:10px; z-index:3;
+}
+body > .reader-print { display:none; }
+@media(max-width:960px) {
+  .file-viewer.document-reader header { grid-template-columns:auto minmax(0,1fr) auto auto auto auto; }
+}
+@media(max-width:760px) {
+  .file-viewer.document-reader header { grid-template-columns:auto minmax(0,1fr) repeat(3,auto); gap:4px; padding:6px 8px; }
+  .file-viewer.document-reader .viewer-tools { grid-row:2; grid-column:1/-1; order:0; width:100%; justify-content:center; gap:2px; font-size:13px; }
+  .file-viewer.document-reader header .viewer-tools button { width:32px; }
+  .reader-rail { position:absolute; inset:0 auto 0 0; box-shadow:4px 0 18px #0004; }
+  .document-reader .viewer-tools .divider { margin-inline:4px; }
+}
+@media(max-width:400px) {
+  .file-viewer.document-reader header .viewer-tools button { width:28px; }
+  .file-viewer.document-reader .viewer-tools { gap:1px; justify-content:space-between; }
+  .document-reader .viewer-tools :is(.divider,.reader-total) { margin:0; }
+  .document-reader .viewer-tools .reader-field { padding:0 2px; }
+}
+@media print {
+  html:has(body > .reader-print), body:has(> .reader-print) {
+    display:block !important; padding:0 !important; margin:0 !important; overflow:visible !important; background:white !important;
+  }
+  body:has(> .reader-print) > :not(.reader-print),body:has(> .reader-print) dialog[open] { display:none !important; }
+  body > .reader-print { display:block; }
+  body > .reader-print img { display:block; width:100%; height:99vh; object-fit:contain; break-after:page; }
+  body > .reader-print img:last-child { break-after:auto; }
+}

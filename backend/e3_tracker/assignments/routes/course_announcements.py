@@ -132,7 +132,9 @@ def register_course_announcement_routes(app, storage, current_user, login_requir
             return {'ok': False, 'error': '請先更新作業以取得課程。'}, 400
         cache = cache_storage.load_course_announcements(user['username'], semester)
         valid_ids = {int(course['id']) for course in courses}
-        items = [item for item in cache['items'] if item['course_id'] in valid_ids]
+        # Fetch the formatting tree only for opened messages, not the whole semester.
+        items = [{k: v for k, v in item.items() if k != 'rich_content'}
+                 for item in cache['items'] if item['course_id'] in valid_ids]
         running = cache['status'] == 'running' and time.time() - cache['attempt'] < 90
         return {'ok': True, 'semester': semester, 'courses': [{'id': course['id'], 'title': course['title']} for course in courses],
             'items': [message_previews(user, service.base_url, i) for i in items], 'fetched_at': cache['fetched_at'], 'running': running,
@@ -178,18 +180,25 @@ def register_course_announcement_routes(app, storage, current_user, login_requir
         if not item:
             return {'ok': False, 'error': f'{noun}不存在。'}, 404
         content = None
-        if payload['read'] and payload.get('load_content', True) and 'content' not in item:
-            if not storage.consume_security_limit(f"{prefix}-read:{user['username']}", 60, 600):
+        # Upgrade old plain-text caches on first open without losing offline access.
+        if payload['read'] and payload.get('load_content', True) and 'rich_content' not in item:
+            if storage.consume_security_limit(f"{prefix}-read:{user['username']}", 60, 600):
+                try:
+                    fetched = service.content(user, item)
+                    if 'content' not in item or fetched.get("content") or fetched.get("links"):
+                        content = {**fetched, 'rich_content': fetched.get('rich_content', [])}
+                except AnnouncementSessionExpired:
+                    if 'content' not in item:
+                        return {'ok': False, 'error': 'E3 登入已失效，請重新登入。'}, 409
+                except BlockingIOError:
+                    if 'content' not in item:
+                        return {'ok': False, 'error': f'{noun}讀取中，請稍後再試。'}, 429
+                except Exception as error:
+                    app.logger.warning('Course %s content unavailable (%s)', kind, type(error).__name__)
+                    if 'content' not in item:
+                        return {'ok': False, 'error': '內文暫時無法讀取，請重新讀取或前往 E3。'}, 502
+            elif 'content' not in item:
                 return {'ok': False, 'error': '讀取過於頻繁，請稍後再試。'}, 429
-            try:
-                content = service.content(user, item)
-            except AnnouncementSessionExpired:
-                return {'ok': False, 'error': 'E3 登入已失效，請重新登入。'}, 409
-            except BlockingIOError:
-                return {'ok': False, 'error': f'{noun}讀取中，請稍後再試。'}, 429
-            except Exception as error:
-                app.logger.warning('Course %s content unavailable (%s)', kind, type(error).__name__)
-                return {'ok': False, 'error': '內文暫時無法讀取，請重新讀取或前往 E3。'}, 502
         updated = cache_storage.update_course_announcement(user['username'], semester, item['key'], content=content, read=payload['read'],
             expected_version=(item.get('title'), item.get('updated_ts')) if content is not None else None)
         if not updated:

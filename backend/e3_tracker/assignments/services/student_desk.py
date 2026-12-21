@@ -4,7 +4,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from bs4 import BeautifulSoup
 
-from ..domain.parsing import assignment_description, find_due_and_status_from_assign_page
+from ..domain.parsing import assignment_description, feedback_element, find_due_and_status_from_assign_page
+from ..domain.rich_text import feedback_format, formatted_content
 from .course_announcements import news_client, AnnouncementSessionExpired
 from .moodle_api import _text, _positive
 from .file_preview import preview_url
@@ -26,7 +27,7 @@ def _grades(client, course, owner):
             continue
         total = item.get("itemtype") == "course"
         rows.append({"title": "課程總成績" if total else _text(item.get("itemname"))[:250] or "評量",
-                     "grade": grade[:100], "feedback": feedback[:2500], "total": total,
+                     "grade": grade[:100], "feedback": feedback[:2500], "rich_feedback": feedback_format(item.get("feedback")), "total": total,
                      "range": _text(item.get("range"))[:90]})
     return {"grades": rows}
 
@@ -67,7 +68,7 @@ def _quiz_record(client, course, mid, owner):
         if row["userid"] != owner or row["quiz"] != quiz["id"] or row.get("preview"):
             raise ValueError("Unexpected quiz owner")
         attempts.append({k: row.get(k) for k in ("attempt", "state", "timestart", "timefinish")})
-    return {"attempts": attempts, "content": intro["content"], "links": intro["links"]}
+    return {"attempts": attempts, "content": intro["content"], "rich_content": intro.get("rich_content", []), "links": intro["links"]}
 
 
 def _materials(client, course):
@@ -118,12 +119,16 @@ def assignment_snapshot(client, course, mid, owner):
     url = f"{client.base_url}/mod/assign/view.php?id={mid}"
     html = client.get(url)
     intro = assignment_description(html, url)
-    detail = {"content": intro["content"], "links": intro["links"], "files": []}
+    detail = {"content": intro["content"], "rich_content": intro.get("rich_content", []), "links": intro["links"], "files": []}
     if owner is None:
         # Session login has no mobile token. Use only the student's submission table.
         _, _, _, status, grade, modified, _, feedback = find_due_and_status_from_assign_page(
             html, include_feedback=True)
-        table = BeautifulSoup(html, "html.parser").select_one(".submissionstatustable")
+        soup = BeautifulSoup(html, "html.parser")
+        note = feedback_element(soup)
+        if note is not None:
+            detail["rich_feedback"] = formatted_content(note, limit=2500)
+        table = soup.select_one(".submissionstatustable")
         if table is None:
             return {**detail, "status": "無法確認繳交狀態"}
         uploads = table.select('a[href*="/assignsubmission_file/"]')[:50]
@@ -140,10 +145,15 @@ def assignment_snapshot(client, course, mid, owner):
     extra = data.get("assignmentdata") or {}
     attachments = extra.get("attachments") or {}
     if extra.get("activity") or attachments:
-        html = (client._html(extra.get("activity")) + client._files(attachments.get("intro"))
-                + client._files(attachments.get("activity")))
+        html = (client._html(extra.get("activity")) + '<div class="activityattachments">'
+                + client._files(attachments.get("intro"))
+                + client._files(attachments.get("activity")) + "</div>")
         instructions = assignment_description('<div id="intro">' + html + '</div>', url)
         if instructions["content"] and instructions["content"] != detail["content"]:
+            if detail["rich_content"] or instructions.get("rich_content"):
+                def blocks(section):
+                    return section.get("rich_content") or ([["p", {}, [section["content"]]]] if section["content"] else [])
+                detail["rich_content"] = blocks(detail) + blocks(instructions)
             detail["content"] = "\n\n".join(filter(None, [detail["content"], instructions["content"]]))
         seen = {entry["url"] for entry in detail["links"]}
         for entry in instructions["links"]:
@@ -166,9 +176,15 @@ def assignment_snapshot(client, course, mid, owner):
     files = [_text(file.get("filename"))[:250] for file in uploads]
     detail["_submissions"] = [file.get("fileurl") for file in uploads]
     feedback = data.get("feedback") or {}
-    comments = [_text(field["text"]) for p in feedback.get("plugins", [])
-                for field in p.get("editorfields", []) if field.get("text")]
+    fields = [str(field["text"]) for p in feedback.get("plugins", [])
+              for field in p.get("editorfields", []) if field.get("text")]
+    comments = [_text(value) for value in fields]
+    detail["rich_feedback"] = feedback_format("<br>".join(fields))
     detail["answer"] = online_answer(current)[:50000]
+    answer_field = next((field for plugin in current.get("plugins", []) if plugin.get("type") == "onlinetext"
+                         for field in plugin.get("editorfields", []) if field.get("text")), {})
+    if answer_field.get("format") == 1:
+        detail["rich_answer"] = formatted_content(BeautifulSoup(answer_field["text"], "html.parser"), limit=50000)
     detail["_manifest"] = {f["filename"]: f.get("filesize") for f in uploads}
     detail["_group"] = attempt.get("submissiongroup")
     detail["_warnings"] = bool(data.get("warnings"))
@@ -201,7 +217,7 @@ def read_student_desk(base, user, courses, panel, mid=None):
         if panel == "page":
             url = f"{client.base_url}/mod/page/view.php?id={mid}"
             intro = assignment_description('<div id="intro">' + client.get(url) + '</div>', url)
-            return {"content": intro["content"], "links": intro["links"]}
+            return {"content": intro["content"], "rich_content": intro.get("rich_content", []), "links": intro["links"]}
         if panel == "materials":
             return _materials(client, course)
         if panel == "assignment":

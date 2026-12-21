@@ -87,7 +87,7 @@ class CourseAnnouncementStorage:
                 saved = {**item, 'read_at': previous.get('read_at', time.time() if item.get('e3_read') else 0),
                          'seen_at': previous.get('seen_at', previous.get('read_at', 0))}
                 if previous.get('updated_ts') == item.get('updated_ts') and previous.get('title') == item.get('title'):
-                    for field in ('content', 'links'):
+                    for field in ('content', 'links', 'rich_content'):
                         if field in previous:
                             saved[field] = previous[field]
                 merged.append(saved)

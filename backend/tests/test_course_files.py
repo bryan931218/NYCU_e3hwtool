@@ -150,6 +150,27 @@ class FileAccountTests(unittest.TestCase):
             self.assertEqual(self.client.post(path, json={'ticket': ticket}).status_code, 403)
             fetch.assert_called_once()
 
+    def test_document_viewer_separates_paginated_preview_from_original(self):
+        self.seed()
+        ticket = self.client.get('/api/course-files?semester=115-1').json['items'][0]['preview']
+        path = '/api/course-files/preview'
+        original, preview = b'PK-original', b'%PDF-preview'
+        with patch('e3_tracker.assignments.routes.course_files.fetch_course_document',
+                   return_value=('lecture.pptx', original)), patch(
+                   'e3_tracker.assignments.routes.course_files.office_pdf', return_value=preview) as convert:
+            response = self.client.post(path, json={'ticket': ticket})
+            convert.assert_called_once_with('lecture.pptx', original)
+            self.assertIn('no-store', response.headers['Cache-Control'])
+            self.assertEqual(response.headers['X-Preview-Format'], 'pdf')
+            self.assertEqual(response.headers['X-File-Name'], 'lecture.pptx')
+            split = int(response.headers['X-Preview-Bytes'])
+            self.assertEqual(response.data[:split], preview)
+            self.assertEqual(response.data[split:], original)
+            convert.return_value = None
+            fallback = self.client.post(path, json={'ticket': ticket})
+            self.assertNotIn('X-Preview-Format', fallback.headers)
+            self.assertTrue(fallback.data.endswith(original))
+
     def test_preview_targets_only_allow_known_moodle_files(self):
         from e3_tracker.assignments.services.file_preview import preview_url
         legacy = BASE + '/pluginfile.php/42/guide.pdf'

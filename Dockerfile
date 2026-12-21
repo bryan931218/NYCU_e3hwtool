@@ -19,5 +19,9 @@ COPY backend/e3_tracker/assignments/domain/line_semantics.py backend/e3_tracker/
 RUN python backend/tools/build_line_encoder.py
 COPY backend/tools/build_line_pdf.py backend/tools/
 RUN python backend/tools/build_line_pdf.py
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libreoffice-impress-nogui libreoffice-writer-nogui fonts-noto-cjk fonts-crosextra-carlito python3-seccomp \
+    && rm -rf /var/lib/apt/lists/*
+RUN useradd --system --no-create-home --shell /usr/sbin/nologin e3preview
 COPY . .
 CMD ["sh", "-c", "exec gunicorn --chdir backend --bind 0.0.0.0:${PORT:-8000} --workers 1 --threads 8 --timeout 240 wsgi:app"]

@@ -1,3 +1,4 @@
+import { formattedText } from "../rich-text.js";
 import { decorateResource, icon, materialGroups } from "../course-resources.js";
 import { lookup, resultLink, localAssignment } from "../desk-find.js";
 import { courseName, safeCalendarUrl, taipeiDeadline } from "./deadline-calendar.js";
@@ -251,7 +252,7 @@ export function initStudentDesk(ctx, root) {
   }
 
   function renderActivity(box, data) {
-    if (data.content) box.append(node("p", data.content));
+    if (data.content) box.append(formattedText(data.rich_content, data.links, term()) || node("p", data.content));
     for (const entry of data.links) box.append(resourceLink(entry));
     if (data.attempts) {
       const states = { finished: "已交卷", inprogress: "作答中", overdue: "逾時", abandoned: "已結束，未交卷" };
@@ -369,7 +370,7 @@ export function initStudentDesk(ctx, root) {
         }
         if (feedback) {
           const note = node("div", "", "result-note");
-          note.append(node("small", data.feedback ? "老師評語" : "上次同步評語"), node("p", feedback));
+          note.append(node("small", data.feedback ? "老師評語" : "上次同步評語"), formattedText(data.rich_feedback) || node("p", feedback));
           report.append(note);
         }
         box.append(report);
@@ -382,7 +383,7 @@ export function initStudentDesk(ctx, root) {
         intro.open = true;
         const heading = node("summary");
         heading.append(icon("book"), "作業說明");
-        intro.append(heading, instructionText(data.content));
+        intro.append(heading, formattedText(data.rich_content, data.links, term()) || instructionText(data.content));
         box.append(intro);
       }
       attached = new Set(data.links.map(entry => entry.url));
@@ -410,7 +411,7 @@ export function initStudentDesk(ctx, root) {
       } else if (data.modified) box.append(node("small", "最後修改 " + stamp(data.modified)));
       if (data.answer) {
         const answer = node("details", "", "detail-intro");
-        answer.append(node("summary", "已儲存的線上文字"), node("p", data.answer));
+        answer.append(node("summary", "已儲存的線上文字"), formattedText(data.rich_answer) || node("p", data.answer));
         box.append(answer);
       }
       const options = data.submission;
@@ -601,7 +602,7 @@ export function initStudentDesk(ctx, root) {
           const line = node("div", "", item.total ? "course-total" : "");
           line.append(node("strong", item.title), node("b", item.grade));
           if (item.range) line.append(node("small", "範圍 " + item.range));
-          if (item.feedback) line.append(node("p", item.feedback));
+          if (item.feedback) line.append(formattedText(item.rich_feedback) || node("p", item.feedback));
           courseData.append(line);
         }
       }

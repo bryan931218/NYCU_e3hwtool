@@ -164,12 +164,16 @@ def discussion_content(html, base_url, *, page_url=None):
     return {**result, 'author': author.get_text(' ', strip=True)[:120] if author else ''}
 
 
-def safe_message_content(content, page_url, attachments=()):
-    """Convert remote message markup to bounded plain text and safe outbound links."""
+def safe_message_content(content, page_url, attachments=(), *, bullets=False):
+    """Return plain text for search and notifications, formatting for the reader."""
+    from .rich_text import formatted_content
+    targets = {}
     for node in content.select('script, style, iframe, form, input, button, object, embed'):
         node.decompose()
     links = []
     for link in [*content.select('a[href], img[src]'), *attachments]:
+        if not link.attrs:
+            continue
         value = link.get('href') or link.get('src')
         try:
             target = urlsplit(urljoin(page_url, value))
@@ -183,13 +187,19 @@ def safe_message_content(content, page_url, attachments=()):
         url = urlunsplit(target)
         if len(url) <= 2000 and url not in {entry['url'] for entry in links}:
             links.append({'url': url, 'title': (link.get_text(' ', strip=True) or link.get('alt') or '附件／圖片')[:200]})
+        if len(targets) < 30 and any(entry['url'] == url for entry in links[:20]):
+            targets[id(link)] = url
+    rich = formatted_content(content, targets)
+    if bullets:
+        for row in content.select('li'):
+            row.insert(0, '• ')
     for node in content.select('br'):
         node.replace_with('\n')
     for node in content.select('p, div, li, h1, h2, h3, h4, blockquote, tr'):
         node.insert_before('\n')
         node.insert_after('\n')
     text = re.sub(r'\n[ \t]*\n(?:[ \t]*\n)+', '\n\n', content.get_text()).strip()
-    result = {'content': text[:20000], 'links': links[:20]}
+    result = {'content': text[:20000], 'links': links[:20], 'rich_content': rich if len(text) <= 20000 else []}
     if len(text) > 20000 or len(links) > 20:
         result['truncated'] = True
     return result

@@ -24,6 +24,22 @@ NEWS = {'id': '7', 'key': '42:7', 'course_id': 42, 'course_title': COURSE['title
 
 
 class NewsParsingTests(unittest.TestCase):
+    def test_rich_message_structure_keeps_formatting_without_active_attributes(self):
+        from e3_tracker.assignments.domain.course_mail import mail_content
+        from e3_tracker.assignments.domain.parsing import assignment_description
+        html = ('<p><b onclick="bad()">注意</b><span style="color:#ec1971;position:absolute">紅字</span></p>'
+                '<ol start="3"><li><code>uint8</code></li></ol><a href="/course/view.php?id=10">課程</a>'
+                '<a href="/?token=private">標題</a><script>active()</script>')
+        for info in (mail_content('<div class="mail_content">' + html + '</div>', BASE),
+                     assignment_description('<div id="intro">' + html + '</div>', BASE)):
+            rich = str(info["rich_content"])
+            for bad in ("bad()", "active()", "private", "absolute", "onclick"):
+                self.assertNotIn(bad, rich)
+            for good in ("#ec1971", "uint8", "code", "ol", "start", BASE + "/course/view.php?id=10"):
+                self.assertIn(good, rich)
+            self.assertNotIn("•", rich)
+            self.assertIn("注意", info["content"])
+
     def test_only_announcement_forums_and_official_readonly_urls(self):
         html = '''<a href="/mod/forum/view.php?id=3&amp;sesskey=secret">課程公告</a>
         <a href="/mod/forum/view.php?id=4">課程討論區</a><a href="https://evil.test/mod/forum/view.php?id=5">公告</a>
@@ -199,6 +215,22 @@ class NewsAccountTests(unittest.TestCase):
         self.assertEqual(user['username'], 'Session-synthetic')
         self.assertEqual(user['moodle_session'], 'synthetic-test-cookie')
         self.assertEqual(start.call_args.args[3][0]['id'], 42)
+
+    def test_legacy_message_keeps_cache_offline_and_upgrades_once_on_open(self):
+        self.seed()
+        self.storage.update_course_announcement('112550103', '115-1', '42:7', content={'content':'cached','links':[]})
+        payload = {'semester':'115-1', 'key':'42:7', 'read':True}
+        rich = [['b', {}, ['formatted']]]
+        with patch.object(self.service, 'content', side_effect=[
+                AnnouncementSessionExpired(), {'content':'formatted', 'rich_content':rich, 'links':[]}]) as fetch:
+            def read():
+                return self.client.post('/api/course-announcements/item', json=payload).json['item']
+            self.assertEqual(read()['content'], 'cached')
+            self.assertEqual(read()['rich_content'], rich)
+            self.assertEqual(read()['rich_content'], rich)
+            self.assertEqual(fetch.call_count, 2)
+            listing = self.client.get('/api/course-announcements?semester=115-1').json
+            self.assertNotIn('rich_content', listing['items'][0])
 
     def test_read_and_restore_are_durable_and_cached_content_avoids_another_remote_fetch(self):
         self.seed()

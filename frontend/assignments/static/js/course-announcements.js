@@ -1,3 +1,4 @@
+import { formattedText } from "./rich-text.js";
 import { decorateResource } from "./course-resources.js";
 import { localAssignment } from "./desk-find.js";
 import { initialize as initializeCoursePicker } from './workbench/course-filter.js';
@@ -229,7 +230,9 @@ function initialize(config) {
       heading.append(status);
     }
     const bodyText = translated ? translated.body : item.content;
-    const body = element('p', 'news-content', bodyText !== undefined ? bodyText || `此${noun}沒有文字內文。` : error ?? '讀取內文中…');
+    const formatted = !translated && formattedText(item.rich_content, item.links, semester.value);
+    const body = formatted || element('p', 'news-content', bodyText !== undefined ? bodyText || `此${noun}沒有文字內文。` : error ?? '讀取內文中…');
+    if (formatted) body.classList.add('news-content');
     if (translated) body.lang = 'zh-Hant';
     body.dataset.error = String(!!error && item.content === undefined);
     if (item.content === undefined && !error) body.classList.add('news-loading');
@@ -383,6 +386,12 @@ function initialize(config) {
       const signal = AbortSignal.any?.([listRequest.signal, AbortSignal.timeout(20000)]) || AbortSignal.timeout(20000);
       const data = await fetchJson(`${config.dataUrl}?semester=${encodeURIComponent(semester.value)}`, {signal});
       if (generation !== state.generation) return;
+      const previous = new Map(state.items.map(item => [item.key, item]));
+      for (const item of data.items) {
+        const old = previous.get(item.key);
+        if (old?.rich_content && old.updated_ts === item.updated_ts && old.title === item.title && old.content === item.content)
+          item.rich_content = old.rich_content;
+      }
       const changed = JSON.stringify(state.items) !== JSON.stringify(data.items);
       if (revision === itemRevision) state.items = data.items;
       state.courses = data.courses;

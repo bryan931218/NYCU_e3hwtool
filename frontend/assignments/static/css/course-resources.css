@@ -39,3 +39,43 @@
   :is(.news-links,#deskCourse,#deskDetail) .resource-row { padding:10px 9px; gap:9px; }
   .resource-mark { width:33px; height:36px; }
 }
+
+/* E3 prose has its own flow, independent of reader controls and file cards. */
+:is(#deskCourse,#deskDetail,.news-reader) .course-rich-text {
+  min-width:0; max-width:100%; grid-column:1/-1; white-space:normal; overflow-wrap:anywhere;
+  font-size:15px; line-height:1.85; color:var(--fg); text-align:start; overflow-x:auto;
+}
+.news-reader .course-rich-text.news-content { font-size:16px; }
+.detail-intro > .course-rich-text { margin-top:12px; }
+:is(#deskCourse,#deskDetail,.news-reader) .course-rich-text :is(p,li,div,blockquote) {
+  font-size:inherit; color:inherit; line-height:inherit; white-space:inherit; text-wrap:wrap;
+}
+:is(#deskCourse,#deskDetail,.news-reader) .course-rich-text :is(p,ol,ul,blockquote,pre,table) { margin:.75em 0; }
+:is(#deskCourse,#deskDetail,.news-reader) .course-rich-text > :first-child { margin-top:0; }
+:is(#deskCourse,#deskDetail,.news-reader) .course-rich-text > :last-child { margin-bottom:0; }
+:is(#deskCourse,#deskDetail,.news-reader) .course-rich-text :is(b,strong) { color:inherit; font-weight:750; font-size:inherit; }
+.course-rich-text :is(ol,ul) { padding-inline-start:1.7em; }
+.course-rich-text li + li { margin-top:.35em; }
+.course-rich-text blockquote { border-left:3px solid var(--border); padding-left:1em; }
+.course-rich-text hr { border:none; border-top:1px solid var(--border); margin:1em 0; }
+.course-rich-text :is(h1,h2,h3,h4,h5,h6) { line-height:1.5; margin:1em 0 .45em; font-weight:720; }
+.course-rich-text h1 { font-size:1.4em; }
+.course-rich-text h2 { font-size:1.25em; }
+:is(#deskCourse,#deskDetail,.news-reader) .course-rich-text a[href] {
+  color:var(--info-fg); text-decoration:underline; text-underline-offset:3px; font-size:inherit;
+}
+:is(#deskCourse,#deskDetail,.news-reader) .course-rich-text :is(code,kbd) {
+  font: .94em/1.6 ui-monospace,Consolas,monospace; color:light-dark(#c12661,#ff99bf);
+  background:transparent; padding:0; white-space:pre-wrap;
+}
+.course-rich-text pre { padding:12px; border-radius:10px; background:var(--card-2); white-space:pre-wrap; tab-size:4; }
+.course-rich-text table { width:auto; min-width:0; border-collapse:collapse; display:block; overflow:auto; }
+.course-rich-text :is(td,th) { padding:6px 10px; border:1px solid var(--border); text-align:inherit; white-space:normal; }
+:is(#deskCourse,#deskDetail,.news-reader) .course-rich-text .has-ink { color:var(--text-ink); }
+:is(#deskCourse,#deskDetail,.news-reader) .course-rich-text .has-paper { background-color:var(--text-paper); }
+html[data-theme="dark"] :is(#deskCourse,#deskDetail,.news-reader) .course-rich-text .has-ink {
+  color:color-mix(in srgb,var(--text-ink) 60%,white);
+}
+html[data-theme="dark"] :is(#deskCourse,#deskDetail,.news-reader) .course-rich-text .has-paper {
+  background-color:color-mix(in srgb,var(--text-paper) 30%,var(--card));
+}

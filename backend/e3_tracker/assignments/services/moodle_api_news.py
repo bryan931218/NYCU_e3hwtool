@@ -163,7 +163,7 @@ class MoodleApiNewsClient:
             if page is None:
                 raise ValueError('Course page unavailable')
             return ('<div class="mod_page-content">' + self._html(page.get('content'))
-                    + self._files(page.get('contentfiles')) + '</div>')
+                    + '</div><div class="activityattachments">' + self._files(page.get('contentfiles')) + '</div>')
 
         if target.path == '/mod/assign/view.php':
             mid = number('id')
@@ -179,7 +179,9 @@ class MoodleApiNewsClient:
             assignment = self.assignments[cid].get(mid)
             if assignment is None:
                 raise ValueError('Assignment unavailable')
-            return '<main id="region-main"><div id="intro">' + self._html(assignment.get('intro')) + self._files(assignment.get('introattachments')) + self._files(assignment.get('introfiles')) + '</div></main>'
+            return ('<main id="region-main"><div id="intro">' + self._html(assignment.get('intro'))
+                    + '<div class="activityattachments">' + self._files(assignment.get('introattachments'))
+                    + self._files(assignment.get('introfiles')) + '</div></div></main>')
 
         if target.path == '/mod/forum/view.php':
             mid = number('id')

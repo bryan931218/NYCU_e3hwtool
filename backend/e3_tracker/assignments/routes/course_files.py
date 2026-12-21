@@ -4,10 +4,11 @@ import re
 from urllib.parse import quote, urlsplit
 
 import requests
-from flask import render_template, request, url_for
+from flask import Response, render_template, request, url_for
 
 from ..services.course_announcements import AnnouncementSessionExpired
 from ..services.file_preview import preview_item, with_preview
+from ..services.office_preview import office_pdf
 from ..services.line_documents import FileUnavailable, fetch_course_document
 from .line_reading import attachment
 
@@ -70,7 +71,13 @@ def register_course_file_routes(app, storage, current_user, login_required, serv
             return response({'error': str(exc) or '檔案已移除或目前無法讀取。'}, 422)
         except (ValueError, KeyError, TimeoutError, requests.RequestException):
             return response({'error': '暫時無法讀取 E3 檔案，請稍後重試。'}, 502)
-        result = attachment(name, body)
+        # The viewer consumes the PDF prefix only. Downloads always use the untouched suffix.
+        pdf = office_pdf(name, body)
+        if pdf:
+            result = Response([pdf, body], content_type='application/octet-stream',
+                              headers={'X-Preview-Format': 'pdf', 'X-Preview-Bytes': str(len(pdf))})
+        else:
+            result = attachment(name, body)
         result.headers['X-File-Name'] = quote(name, safe='')
         result.headers['Content-Disposition'] = 'attachment'
         result.headers['Content-Security-Policy'] = "default-src 'none'; sandbox"

@@ -20,9 +20,10 @@ def assignment_description(html, page_url):
     intro = soup.select_one('#intro, [data-region="intro"], .assignment-intro, [data-region="activity-description"], .activity-description')
     if intro is None:
         return {'content': '', 'links': [], 'unavailable': True}
-    for row in intro.select('li'):
-        row.insert(0, '• ')
-    return safe_message_content(intro, page_url, soup.select('.activityattachments a[href]'))
+    attachments = soup.select('.activityattachments a[href]')
+    for block in intro.select('.activityattachments'):
+        block.extract()
+    return safe_message_content(intro, page_url, attachments, bullets=True)
 
 
 def _is_placeholder_title(title: str) -> bool:
@@ -54,7 +55,7 @@ def _clean_grade_text(value: Optional[str]) -> Optional[str]:
     return text
 
 
-def _find_feedback_text(soup):
+def feedback_element(soup):
     labels = {"feedback comments", "feedback comment", "評語", "回饋評語", "回饋意見", "教師評語", "老師評語", "評分回饋"}
     for label_node in soup.select("tr > th, tr > td:first-child, dt"):
         if _normalize_label(extract_text(label_node)) not in labels:
@@ -64,7 +65,14 @@ def _find_feedback_text(soup):
             continue
         text = re.sub(r"\s+", " ", content.get_text(" ", strip=True)).strip()
         if text.casefold() not in {"", "-", "—", "n/a", "no feedback", "尚無評語", "無評語"}:
-            return text[:4000]
+            return content
+    return None
+
+
+def _find_feedback_text(soup):
+    content = feedback_element(soup)
+    if content is not None:
+        return re.sub(r"\s+", " ", content.get_text(" ", strip=True)).strip()[:4000]
     return None
 
 
