@@ -248,11 +248,6 @@ export function initialize(ctx) {
       update();
       try { localStorage.setItem("e3_palette", selected()); } catch {}
     }));
-    paletteDialog.addEventListener("click", event => {
-      if (event.target !== paletteDialog) return;
-      const { left, top, right, bottom } = paletteDialog.getBoundingClientRect();
-      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) paletteDialog.close();
-    });
   }
   if (ctx.themeToggle) {
     ctx.themeToggle.addEventListener("click", () => {

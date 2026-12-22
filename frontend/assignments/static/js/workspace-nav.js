@@ -55,7 +55,6 @@ if (rail) {
     open.setAttribute("aria-expanded", "true");
   });
   drawer.addEventListener("close", () => { if (!drawer.open) closeDrawer(); });
-  drawer.addEventListener("click", event => { if (event.target === drawer) closeDrawer(); });
   rail.querySelector(".rail-close").addEventListener("click", closeDrawer);
   nav.addEventListener("click", event => {
     if (drawer.open && event.target.closest("a")) closeDrawer();
@@ -189,3 +188,38 @@ document.addEventListener("click", event => {
     if (!anchor.closest("dialog:not([open])")) reader.openReader(url, anchor);
   }).catch(() => location.assign(url));
 });
+
+// Native dialogs receive backdrop events on the dialog itself, just like padding clicks.
+// Require both ends of the pointer gesture outside the same topmost dialog.
+function backdrop(event) {
+  const dialog = event.target;
+  if (!(dialog instanceof HTMLDialogElement) || !dialog.open || event.button !== 0) return null;
+  const rect = dialog.getBoundingClientRect();
+  return event.clientX < rect.left || event.clientX >= rect.right ||
+    event.clientY < rect.top || event.clientY >= rect.bottom ? dialog : null;
+}
+let pressedOutside = null;
+document.addEventListener("pointerdown", event => {
+  pressedOutside = event.isPrimary ? backdrop(event) : null;
+}, true);
+document.addEventListener("pointercancel", () => { pressedOutside = null; }, true);
+document.addEventListener("click", event => {
+  const dialog = pressedOutside;
+  pressedOutside = null;
+  if (!dialog || !event.detail || backdrop(event) !== dialog || event.defaultPrevented) return;
+  if (dialog.id === "workbenchTour") {
+    dialog.dispatchEvent(new Event("cancel", {cancelable:true}));
+    return;
+  }
+  if (dialog.querySelector(".send-close:disabled") || dialog.matches("[aria-busy=true]")) return;
+  if (dialog.matches("#deskBookmarks,#deskWeekly,.course-reader") && dialog.dataset.edited === "1" &&
+      !window.confirm("尚有未儲存的修改，確定要關閉嗎？")) return;
+  if (dialog.dispatchEvent(new Event("backdrop-dismiss", {cancelable:true}))) dialog.close();
+}, true);
+document.addEventListener("input", event => {
+  const dialog = event.target.closest("#deskBookmarks,#deskWeekly,.course-reader");
+  if (dialog) dialog.dataset.edited = "1";
+});
+document.addEventListener("close", event => {
+  if (event.target instanceof HTMLDialogElement) delete event.target.dataset.edited;
+}, true);

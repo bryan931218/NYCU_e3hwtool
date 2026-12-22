@@ -114,7 +114,6 @@ async function openPreview(source) {
     dialog.remove();
     if (source.isConnected) source.focus({ preventScroll: true });
   }, { once: true });
-  dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
   dialog.showModal();
   try {
     const response = await fetch("/api/course-files/preview", {

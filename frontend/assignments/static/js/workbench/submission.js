@@ -136,6 +136,10 @@ export function composeSubmission({ api, semester, course, module, item, data, a
   back.onclick = () => { checking = false; render(); };
   close.onclick = () => modal.close();
   modal.oncancel = event => { if (busy) event.preventDefault(); };
+  modal.addEventListener("backdrop-dismiss", event => {
+    if (busy || ((files.length || editor.value !== (data.answer || "")) &&
+        !window.confirm("關閉會清除本次選擇的檔案和未送出的修改，確定關閉嗎？"))) event.preventDefault();
+  });
   modal.onclose = () => modal.remove();
   next.onclick = async () => {
     if (busy || next.disabled) return;

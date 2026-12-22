@@ -276,6 +276,10 @@ export function initLayout(ctx, root) {
     editor.showModal();
     editor.scrollTop = 0;
   };
+  editor.addEventListener("backdrop-dismiss", event => {
+    if ((autoFill.checked !== fill || JSON.stringify(draft) !== JSON.stringify(current)) &&
+        !window.confirm("要放棄未儲存的版面調整嗎？")) event.preventDefault();
+  });
   for (const close of editor.querySelectorAll("[data-layout-close]")) close.onclick = () => editor.close();
   editor.querySelector("#layoutReset").onclick = () => { draft = readLayout(ids); autoFill.checked = true; draw(); };
   save.onclick = () => {
