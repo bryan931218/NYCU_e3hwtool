@@ -339,6 +339,19 @@ class AccountsStorage:
                 moodle_credential=self._credential_cipher.encrypt(packed, f"moodle:{username}"), updated_at=self._now_iso()))
             return True
 
+    def extend_web_session(self, session_token: str, username: str, expires: int) -> bool:
+        """Never recreate a logged-out session, shorten a concurrent renewal or change credential priority."""
+        digest = hashlib.sha256(session_token.encode()).hexdigest()
+        with self._lock, self._engine.begin() as conn:
+            updated = conn.execute(update(web_sessions_table).where(
+                web_sessions_table.c.session_token == digest,
+                web_sessions_table.c.username == username,
+                web_sessions_table.c.is_guest == 0,
+                web_sessions_table.c.expires_at > time.time(),
+                web_sessions_table.c.expires_at < expires,
+            ).values(expires_at=expires))
+            return updated.rowcount == 1
+
     def clear_web_session(self, session_token: str) -> None:
         if not session_token:
             return

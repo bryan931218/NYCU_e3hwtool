@@ -17,7 +17,10 @@
 .login-page .muted { color: var(--muted); font-size: 12px; line-height: 1.7; margin: 0; }
 .login-page .cb { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 400; }
 .login-page .cb input { margin: 0; accent-color: var(--primary-2); width: 16px; height: 16px; }
-.login-page .remember-row { margin-top: 4px; }
+.login-page .remember-row { display:flex; align-items:center; gap:4px 18px; flex-wrap:wrap; margin-top:10px; }
+.login-page .remember-row .cb { cursor:pointer; min-height:32px; margin:0; }
+.login-page .remember-row .cb[hidden] { display:none; }
+.login-page .remember-row .cb:first-child { font-weight:600; }
 .login-page .title-row { display: flex; flex-direction: column; gap: 18px; }
 .login-page .title-controls { display: flex; align-items: center; gap: 10px; }
 .login-page .stats { display: flex; gap: 8px; flex-wrap: wrap; flex: 1; }

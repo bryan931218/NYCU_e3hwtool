@@ -1,3 +1,4 @@
+from e3_tracker.platform.assignment_session import initial_lifetime, renew_on_visit
 from e3_tracker.platform.assets import configure_frontend, register_frontend_assets
 from e3_tracker.platform.routes.administration import register_administration_routes
 from e3_tracker.platform.routes.common import register_platform_routes
@@ -210,6 +211,7 @@ def create_app(
         is_guest: bool,
         is_admin: bool,
         permanent: bool,
+        trusted: bool = False,
         moodle_token=None,
         moodle_user_id=None,
     ) -> None:
@@ -217,7 +219,9 @@ def create_app(
             storage.clear_web_session(session["session_token"])
         session.clear()
         session_token = secrets.token_urlsafe(24)
+        lifetime = initial_lifetime(trusted and permanent and not is_guest, is_admin)
         storage.save_web_session(session_token, username, is_guest=is_guest, is_admin=is_admin, moodle_session=moodle_session,
+                                 lifetime=lifetime,
                                  moodle_token=moodle_token, moodle_user_id=moodle_user_id)
         session["session_token"] = session_token
         session.permanent = permanent
@@ -231,6 +235,8 @@ def create_app(
         session_token = session.get("session_token")
         user = storage.load_web_session(session_token)
         if user:
+            if not is_study_request(request.path):
+                renew_on_visit(storage, user)
             return user
         if session_token or session.get("username"):
             session.clear()

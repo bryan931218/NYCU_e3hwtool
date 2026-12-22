@@ -165,6 +165,16 @@ def _password_form(soup, login_url, base_url):
     raise E3LoginError("login_rejected")
 
 
+def verify_cached_session(base_url, cookie, *, timeout):
+    """Check the signed-in dashboard without crawling every course again."""
+    with requests.Session() as sess:
+        apply_cookie(sess, base_url, cookie)
+        dashboard = safe_request(sess, "GET", f"{base_url.rstrip('/')}/my/", headers=HEADERS,
+                                 timeout=timeout, allow_redirects=False)
+        if not _authenticated_dashboard(dashboard, base_url):
+            raise E3LoginError("login_rejected")
+
+
 def login_with_password(sess: requests.Session, base_url: str, username: str, password: str, *, timeout: int = 20) -> Optional[dict]:
     if base_url.rstrip("/") == "https://e3p.nycu.edu.tw":
         from e3_tracker.assignments.services.mobile_auth import login_with_mobile_api

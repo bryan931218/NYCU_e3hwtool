@@ -8,6 +8,8 @@ from flask.sessions import SecureCookieSessionInterface, SessionInterface
 from itsdangerous import BadSignature
 from flask_wtf.csrf import generate_csrf
 
+from e3_tracker.platform.assignment_session import AssignmentCookieSessionInterface
+
 
 STUDY_SESSION_LIFETIME = timedelta(days=30)
 
@@ -47,7 +49,7 @@ class StudyCookieSessionInterface(SecureCookieSessionInterface):
 class SiteSessionInterface(SessionInterface):
     def __init__(self, storage):
         self.storage = storage
-        self.assignment = SecureCookieSessionInterface()
+        self.assignment = AssignmentCookieSessionInterface()
         self.study = StudyCookieSessionInterface()
 
     def assignment_admin(self, app, request):

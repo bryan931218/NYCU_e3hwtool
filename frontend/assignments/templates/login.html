@@ -60,18 +60,17 @@
             <input id="username" name="username" type="text" placeholder="3125xxxx" autocomplete="username" />
             <label for="password">密碼</label>
             <input id="password" name="password" type="password" autocomplete="current-password" />
-            <div class="remember-row">
-                <label class="cb remember">
-                    <input id="rememberMe" name="remember_me" type="checkbox" />
-                    記住帳號
-                </label>
-            </div>
         </div>
         <div class="mode-section" data-mode-section="session">
             <p class="session-use-hint" id="sessionUseHint">適合已啟用雙重驗證（2FA），或不想直接輸入帳號密碼的用戶。請先在同一個瀏覽器登入 E3，再取得 MoodleSession。</p>
             <label for="moodle_session">MoodleSession Cookie</label>
             <textarea id="moodle_session" name="moodle_session" aria-describedby="sessionUseHint" placeholder="貼上值，例如：6h1abcdefgxyz..."></textarea>
         </div>
+        <div class="remember-row">
+            <label class="cb"><input type="checkbox" name="keep_login" id="keepLogin" value="1" aria-describedby="keepLoginHint" autocomplete="off">在這台裝置保持登入</label>
+            <label class="cb remember"><input id="rememberMe" name="remember_me" type="checkbox">記住帳號</label>
+        </div>
+        <p class="muted" id="keepLoginHint">僅限私人裝置。一般帳號 90 天內回訪可續期，最長一年。管理員 30 天內回訪可續期，最長 90 天。E3 憑證到期時仍需重新驗證。</p>
         <button class="btn primary" type="submit" id="submitButton">登入</button>
     </form>
     <div style="text-align:center;margin-top:12px;display:flex;flex-direction:column;gap:10px">
@@ -286,6 +285,7 @@
         }
         if (rememberCheckbox) {
             rememberCheckbox.disabled = !usingPassword;
+            rememberCheckbox.closest("label").hidden = !usingPassword;
         }
         if (submitButton) {
             submitButton.textContent = usingPassword ? '使用帳密登入' : '使用 Session 登入';

@@ -13,7 +13,7 @@ from flask import Response, flash, redirect, render_template_string, request, se
 from werkzeug.http import http_date
 from e3_tracker.assignments.services.collector import annotate_result_semesters, normalize_semester_selection
 from e3_tracker.assignments.services.google_calendar import GOOGLE_CALENDAR_SCOPE, GoogleUnauthorizedError, build_google_authorize_url, compute_expiry, exchange_code_for_google_token, sync_assignments_to_google_calendar
-from e3_tracker.assignments.services.http import E3LoginError, apply_cookie, login_failure_reason, login_with_password
+from e3_tracker.assignments.services.http import E3LoginError, apply_cookie, login_failure_reason, login_with_password, verify_cached_session
 from e3_tracker.assignments.services.login_diagnostics import failure_metadata
 from e3_tracker.assignments.services.profile import fetch_profile_name, profile_surname, _name_from_text
 from e3_tracker.assignments.services.e3_navigation_extension import navigation_target
@@ -121,6 +121,7 @@ def register_assignments_routes(*,
         password_login_failed = False
         if request.method == "POST":
             login_type = request.form.get("login_type", "password")
+            trusted = request.form.get("keep_login") == "1"
             if login_type == "session":
                 raw_session = request.form.get("moodle_session", "").strip()
                 if not raw_session:
@@ -134,6 +135,9 @@ def register_assignments_routes(*,
                     try:
                         result = None
                         excel_data = None
+                        # A cached snapshot alone cannot authorize a long-lived login.
+                        if existing_cache and trusted:
+                            verify_cached_session(base_url, raw_session, timeout=default_timeout)
                         if not existing_cache:
                             result, excel_data = fetch_assignments_for(
                                 {"username": session_label, "moodle_session": raw_session}
@@ -145,6 +149,7 @@ def register_assignments_routes(*,
                             is_guest=False,
                             is_admin=bool(admin_user_id and session_label == admin_user_id),
                             permanent=True,
+                            trusted=trusted,
                         )
                         login_stage = "post_login"
                         session_identity_sync.refresh_user(
@@ -192,6 +197,7 @@ def register_assignments_routes(*,
                             is_guest=False,
                             is_admin=bool(admin_user_id and raw_username == admin_user_id),
                             permanent=True,
+                            trusted=trusted,
                             moodle_token=api_identity.get("moodle_token"),
                             moodle_user_id=api_identity.get("moodle_user_id"),
                         )
