@@ -46,6 +46,14 @@ def register_course_file_routes(app, storage, current_user, login_required, serv
         except ValueError as error:
             return response({'ok': False, 'error': str(error)}, 400)
 
+    @app.post('/courses/files/viewer')
+    @login_required
+    def attachment_window():
+        ticket = request.form.get('ticket', '')
+        if current_user().get('is_guest') or not 1 <= len(ticket) <= 4096:
+            return response({'error': '無法開啟附件'}, 403)
+        return render_template('assignments/pages/attachment_window.html', ticket=ticket), 200, {'Cache-Control': 'no-store'}
+
     @app.post('/api/course-files/preview')
     @login_required
     def course_file_preview():

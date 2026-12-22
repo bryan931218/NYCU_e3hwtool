@@ -35,9 +35,6 @@
                     <input type="search" id="deskSearch" placeholder="搜尋課程或作業" aria-label="搜尋總覽" autocomplete="off" data-1p-ignore data-lpignore="true">
                     <kbd>/</kbd>
                 </label>
-                {% if user and not guest_mode and not is_admin_view %}
-                <button type="button" id="openReview" aria-haspopup="dialog" aria-controls="deliveryReview">繳交檢查</button>
-                {% endif %}
                 <button type="button" id="agendaCalendar" aria-controls="agendaDates" aria-expanded="false" aria-label="依日期篩選">
                     <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg><span>日期</span>
                 </button>
@@ -56,6 +53,7 @@
         <section class="desk-panel resources" id="deskResources" data-tile="courses" hidden>
             <div class="desk-heading">
                 <h2><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>我的課程 <small id="deskCourseCount"></small></h2>
+                {% if not guest_mode and not is_admin_view %}<a data-course-semester-link href="{{ url_for('course_overviews' if config['E3_COURSE_OVERVIEW_ENABLED'] else 'course_center', semester=selected_semester) }}">課程中心 →</a>{% endif %}
             </div>
             <div id="deskCourses"></div>
         </section>
@@ -105,29 +103,6 @@
             <footer><button type="button">取消</button><button type="submit">儲存連結</button></footer>
         </form>
     </dialog>
-    <dialog id="deliveryReview" aria-labelledby="reviewTitle" aria-describedby="reviewHint">
-        <header class="desk-heading">
-            <h2 id="reviewTitle">繳交檢查</h2>
-            <button type="button" aria-label="關閉" autofocus>×</button>
-        </header>
-        <div class="review-controls">
-            <div class="desk-tabs" role="group" aria-label="檢查範圍">
-                <button type="button" aria-pressed="true" data-scope="recent">近期</button>
-                <button type="button" aria-pressed="false" data-scope="term">整學期</button>
-            </div>
-            <span id="reviewHint"></span>
-        </div>
-        <div class="review-summary" role="group" aria-label="依核對結果篩選">
-            <button type="button" data-filter="attention">待處理<strong>0</strong></button>
-            <button type="button" data-filter="sent">已送出<strong>0</strong></button>
-            <button type="button" data-filter="unknown">未核實<strong>0</strong></button>
-        </div>
-        <div class="review-list" tabindex="0" aria-label="作業核對結果"></div>
-        <footer>
-            <span role="status"></span>
-            <button type="button" class="review-run"></button>
-        </footer>
-    </dialog>
     {% endif %}
     <template id="submissionTemplate">
         <dialog class="send-dialog" aria-labelledby="submissionTitle">
@@ -145,6 +120,7 @@
                 </div>
                 <ul class="send-files"></ul>
                 <div class="send-review">
+                    <div class="send-audit" aria-live="polite"></div>
                     <div class="send-answer"></div>
                     <p class="send-notice"></p>
                     <div class="send-checks"></div>
@@ -170,7 +146,6 @@
             <p id="detailGrade" hidden></p>
             <section id="detailRelated" aria-label="相關更新" hidden></section>
             <div id="detailLive" aria-live="polite" hidden></div>
-            <div id="detailZip"></div>
             <div id="detailReferences"></div>
             <div id="detailSync" hidden>
                 <span id="detailChecked"></span>
@@ -187,17 +162,6 @@
                 <div id="detailLinks"></div>
             </div>
         </div>
-        <template id="zipTemplate">
-            <details class="zip-check">
-                <summary><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8h16v12H4zM3 4h18v4H3zm7 8h4"/></svg>交件前檢查 ZIP</summary>
-                <small>只在這台裝置比對檔名與路徑，不上傳、不解壓。</small>
-                <label>選擇 ZIP 檔<input type="file" accept=".zip,application/zip"></label>
-                <label>要比對的檔名或路徑（選填）<textarea rows="2" maxlength="1200" placeholder="main.py, README.md, src/test.py"></textarea></label>
-                <div class="zip-hints"></div>
-                <p role="status"></p>
-                <details class="zip-list" hidden><summary>查看檔名</summary><pre></pre></details>
-            </details>
-        </template>
     </dialog>
     <dialog id="deskCourse" aria-labelledby="courseDeskName">
         <div class="desk-heading">

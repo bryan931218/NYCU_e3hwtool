@@ -1,0 +1,26 @@
+{% extends 'assignments/pages/course_workspace.html' %}
+{% set course_page = 'overview' %}
+{% set course_page_title = '課程中心' %}
+{% set course_body_class = 'insight-page' %}
+{% set workspace_semester = semester %}
+{% block page_assets %}
+<script type="module" nonce="{{ csp_nonce() }}" src="{{ url_for('frontend_asset', filename='assignments/js/course-center.js') }}"></script>
+{% endblock %}
+{% block page_attributes %}id="courseOverviewPage" data-key="{{ desk_key }}" data-semester="{{ semester }}" data-current-term="{{ 1 if current_term else 0 }}" data-mobile-api="{{ 1 if mobile_api else 0 }}"{% endblock %}
+{% block page_content %}
+{% if semesters %}
+<form class="center-term">
+<select data-course-semester name="semester" aria-label="選擇學期">{% for entry in semesters %}<option value="{{ entry.key }}"{% if entry.key == semester %} selected{% endif %}>{{ entry.label }}</option>{% endfor %}</select>
+<span>{{ courses|length }} 門課</span>
+<noscript><button>切換</button></noscript>
+</form>
+{% endif %}
+<div id="courseDirectory">
+{% for course in courses %}
+<article class="directory-course" data-directory-id="{{ course.id }}">
+<a class="directory-title" href="{{ url_for('index',semester=semester) }}#course-{{ course.id }}-tasks"><strong>{{ course_name(course.title) }}</strong></a>
+</article>
+{% endfor %}
+</div>
+{% if not courses %}<p>這個學期還沒有課程，請回作業追蹤更新學期資料。</p>{% endif %}
+{% endblock %}

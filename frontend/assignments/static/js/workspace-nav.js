@@ -179,7 +179,7 @@ if (version) {
 
 document.addEventListener("click", event => {
   if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  const anchor = event.target.closest("dialog a[href], .course-jumps a[href]");
+  const anchor = event.target.closest("dialog a[href], .course-jumps a[href], .directory-course a.directory-title, #deskInbox a[href]");
   if (!anchor || anchor.target || anchor.hasAttribute("download")) return;
   const url = new URL(anchor.href);
   if (url.origin !== location.origin || url.hash === "#preview") return;
@@ -187,6 +187,6 @@ document.addEventListener("click", event => {
   if (!(panel && url.pathname === "/") && !["/courses/messages","/courses/files","/courses/overview","/assignments/plan"].includes(url.pathname)) return;
   event.preventDefault();
   import("./course-reader.js").then(reader => {
-    if (anchor.isConnected && !anchor.closest("dialog:not([open])")) reader.openReader(url, anchor);
+    if (!anchor.closest("dialog:not([open])")) reader.openReader(url, anchor);
   }).catch(() => location.assign(url));
 });

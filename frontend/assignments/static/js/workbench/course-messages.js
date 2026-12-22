@@ -32,6 +32,7 @@ export function initialize(ctx) {
     ctx.refreshCourseMessageUnread(force);
     timer = setInterval(() => ctx.refreshCourseMessageUnread(true), 60000);
   };
+  document.addEventListener("course-message-read", () => ctx.refreshCourseMessageUnread(true));
   resume(false);
   document.addEventListener('visibilitychange', () => resume());
   window.addEventListener('pageshow', event => { if (event.persisted) resume(); });

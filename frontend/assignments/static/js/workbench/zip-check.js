@@ -63,56 +63,28 @@ export function compareNames(names, required) {
   return notes;
 }
 
-export function setupZip(root, description) {
-  const input = root.querySelector('input[type=file]');
-  const required = root.querySelector("textarea");
-  const output = root.querySelector("[role=status]");
-  const hints = root.querySelector(".zip-hints");
-  let names, revision = 0;
-  function review() {
-    if (!names) return;
-    const notes = compareNames(names, required.value);
-    const summary = notes.length ? "請確認 " + notes.length + " 項" :
-      /[^,，\s]/.test(required.value) ? "已找到指定檔名" : "可填入要比對的檔名";
-    output.textContent = [names.size + " 個檔案 · " + summary, ...notes.slice(0, 8),
-      ...(notes.length > 8 ? ["另有 " + (notes.length - 8) + " 項"] : [])].join("\n");
-    output.classList.toggle("review-needed", !!notes.length);
-    const directory = root.querySelector(".zip-list");
-    directory.hidden = names.size === 0;
-    directory.querySelector("pre").textContent = [...names.keys()].slice(0, 100).join("\n") +
-      (names.size > 100 ? "\n… 僅顯示前 100 個檔名" : "");
-  }
-  input.addEventListener("change", async () => {
-    const current = ++revision;
-    const file = input.files[0];
-    names = null;
-    root.querySelector(".zip-list").hidden = true;
-    output.textContent = file ? "讀取目錄中…" : "";
-    if (!file) return;
-    try {
-      const result = await zipDirectory(file);
-      if (current !== revision) return;
-      names = result;
-      review();
-    } catch (error) {
-      if (current === revision) output.textContent = error instanceof DOMException ? unsupported : error.message;
-    }
-  });
-  required.addEventListener("input", review);
+// Names in instructions may be examples. Flag differences for review only.
+export async function submissionReview(files, description = "") {
   const tokens = description.match(/(?<![\w./-])(?:[\w-]+\/){0,5}[\w-]+\.(?:py|md|pdf|txt|docx?|pptx?|ipynb|cpp|c|java|js|h|csv|json|v|sv)\b/gi);
-  if (tokens) {
-    hints.textContent = "說明中提到的檔名";
-    for (const path of [...new Set(tokens)].slice(0, 8)) {
-      const add = document.createElement("button");
-      add.type = "button";
-      add.textContent = "+ " + path;
-      add.addEventListener("click", () => {
-        const entries = new Set(required.value.split(/[,，\n]/).map(s => s.trim()).filter(Boolean));
-        entries.add(path);
-        required.value = [...entries].join(", ");
-        review();
-      });
-      hints.append(add);
+  const notes = [];
+  const names = new Map();
+  const archives = [];
+  for (const file of files) {
+    names.set(file.name, file.size);
+    if (!/\.zip$/i.test(file.name)) continue;
+    try {
+      const directory = await zipDirectory(file);
+      archives.push({ name: file.name, paths: [...directory.keys()] });
+      for (const [path, size] of directory) names.set(path, size);
+      for (const note of compareNames(directory, "").slice(0, 8)) notes.push(file.name + " · " + note);
+    } catch {
+      notes.push(file.name + " · 無法讀取 ZIP 目錄，請自行核對內容。");
     }
   }
+  if (tokens && names.size) {
+    const mismatches = compareNames(names, [...new Set(tokens)].slice(0, 12).join(","))
+      .filter(note => !note.startsWith("空檔案"));
+    if (mismatches.length) notes.push("說明中提到的檔名（可能是範例）", ...mismatches);
+  }
+  return { notes, archives };
 }

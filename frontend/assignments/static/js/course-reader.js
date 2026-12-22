@@ -139,6 +139,7 @@ export function openReader(url, anchor) {
       const {item} = await fetchData(api+"/item",signal,{semester,key,read:true});
       body.append(node("h2",item.title),node("small",[item.course_title,item.author].filter(Boolean).join(" · ")));
       documentBody(body,item);
+      if (!signal.aborted) document.dispatchEvent(new Event("course-message-read"));
     });
   }
   if (section === "messages" && params.get("item")) return message(params.get("item"));
@@ -174,9 +175,9 @@ export function openReader(url, anchor) {
     }
     if (["announcements","mail","files"].includes(kind)) {
       const data = await fetchData(api+"?semester="+encodeURIComponent(semester),signal);
-      for (const item of data.items.filter(i => Number(i.course_id) === course)) {
+      for (const item of data.items.filter(i => !course || Number(i.course_id) === course)) {
         if (kind === "files") fileRow(body,item);
-        else body.append(decorateResource(button("",()=>message(item.key)),item,[item.author,
+        else body.append(decorateResource(button("",()=>message(item.key)),item,[!course && item.course_title,item.author,
           item.updated_ts && new Date(item.updated_ts*1000).toLocaleDateString("zh-TW",{timeZone:"Asia/Taipei"})].filter(Boolean).join(" · ")));
       }
       return;

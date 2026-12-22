@@ -3,7 +3,7 @@
 .detail-files > a[data-file-preview] { color:var(--primary); overflow-wrap:anywhere; }
 html:has(dialog.file-viewer[open]) { overflow:hidden; }
 dialog.file-viewer {
-  margin:auto; padding:0; width:min(1040px,96vw); max-width:none; height:min(1050px,92dvh); max-height:none;
+  margin:auto; padding:0; width:min(1080px,90vw); max-width:none; height:min(920px,84dvh); max-height:none;
   color:var(--fg); background:var(--card); border-radius:18px; border:1px solid var(--border);
   box-shadow:0 20px 70px #0003; overflow:hidden; font:14px/1.55 system-ui,sans-serif;
 }
@@ -28,7 +28,7 @@ dialog.file-viewer::backdrop { background:#081523a8; backdrop-filter:blur(5px); 
 .viewer-body caption { text-align:left; color:var(--muted); padding-bottom:8px; }
 .viewer-body td { padding:6px 10px; border:1px solid var(--border); max-width:320px; overflow-wrap:anywhere; }
 @media(max-width:720px){
-  dialog.file-viewer { height:100dvh; width:100%; border-radius:0; border:0; }
+  dialog.file-viewer { height:91dvh; width:96vw; border-radius:16px; }
   .file-viewer header { padding:10px; flex-wrap:wrap; gap:8px; }
   .file-viewer header strong { min-width:0; font-size:14px; }
   .viewer-tools:not(:empty) { width:100%; order:1; justify-content:center; }
@@ -36,15 +36,15 @@ dialog.file-viewer::backdrop { background:#081523a8; backdrop-filter:blur(5px); 
   .viewer-body pre { padding:14px; }
 }
 
-/* Full-window document mode. Keep the toolbar separate from both scrolling regions. */
+/* Document preview. Keep the toolbar separate from both scrolling regions. */
 dialog.file-viewer.document-reader {
   --bar:#303338; --paper-bg:#232528; --hint:#aecdfb;
-  position:fixed; inset:0; margin:0; width:100%; height:100dvh;
-  border:0; border-radius:0; background:var(--paper-bg); color:#f8fafc;
+  position:fixed; inset:0; margin:auto; width:min(1260px,92vw); height:min(1000px,88dvh);
+  border:1px solid #ffffff2b; border-radius:18px; background:var(--paper-bg); color:#f8fafc;
 }
 .file-viewer.document-reader header {
   position:relative; z-index:2; flex:none; padding:9px 16px; display:grid; gap:8px;
-  grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto auto;
+  grid-template-columns:auto minmax(0,1fr) auto repeat(4,auto);
   background:var(--bar); box-shadow:0 2px 9px #0003; border:0;
 }
 .file-viewer.document-reader header strong {
@@ -110,10 +110,10 @@ dialog.file-viewer.document-reader {
 }
 body > .reader-print { display:none; }
 @media(max-width:960px) {
-  .file-viewer.document-reader header { grid-template-columns:auto minmax(0,1fr) auto auto auto auto; }
+  .file-viewer.document-reader header { grid-template-columns:auto minmax(0,1fr) auto repeat(4,auto); }
 }
-@media(max-width:760px) {
-  .file-viewer.document-reader header { grid-template-columns:auto minmax(0,1fr) repeat(3,auto); gap:4px; padding:6px 8px; }
+@media(max-width:920px) {
+  .file-viewer.document-reader header { grid-template-columns:auto minmax(0,1fr) repeat(4,auto); gap:4px; padding:6px 8px; }
   .file-viewer.document-reader .viewer-tools { grid-row:2; grid-column:1/-1; order:0; width:100%; justify-content:center; gap:2px; font-size:13px; }
   .file-viewer.document-reader header .viewer-tools button { width:32px; }
   .reader-rail { position:absolute; inset:0 auto 0 0; box-shadow:4px 0 18px #0004; }
@@ -134,3 +134,19 @@ body > .reader-print { display:none; }
   body > .reader-print img { display:block; width:100%; height:99vh; object-fit:contain; break-after:page; }
   body > .reader-print img:last-child { break-after:auto; }
 }
+
+dialog.file-viewer { box-sizing:border-box; box-shadow:0 24px 90px #02091560,0 4px 14px #02091530; }
+dialog.file-viewer header { flex:none; background:var(--card); }
+dialog.file-viewer header strong { min-width:0; }
+.file-viewer header .viewer-open { color:var(--primary); font-size:21px; }
+dialog.file-viewer.document-reader header { background:linear-gradient(110deg,#293444,#202731); }
+dialog.file-viewer.document-reader { --paper-bg:#171e27; }
+.viewer-window dialog.file-viewer { width:100%; height:100dvh; border:0; border-radius:0; }
+.viewer-window .viewer-open { display:none; }
+@media(max-width:720px) {
+  dialog.file-viewer.document-reader { width:96vw; height:91dvh; border-radius:15px; }
+  .viewer-window dialog.file-viewer.document-reader { width:100%; height:100dvh; border-radius:0; }
+  .file-viewer.document-reader .viewer-tools { overflow-x:auto; justify-content:safe center; min-width:0; }
+  .file-viewer.document-reader .viewer-tools > * { flex-shrink:0; }
+}
+.viewer-open svg { display:block; width:19px; height:19px; margin:auto; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; }

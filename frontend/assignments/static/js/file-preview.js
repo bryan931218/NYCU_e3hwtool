@@ -15,6 +15,7 @@ async function showFile(response, body, tools, download, heading, signal) {
   if (signal.aborted) return;
   heading.textContent = name;
   heading.title = name;
+  if (document.getElementById("windowFile")) document.title = name;
   const file = new Blob([bytes.subarray(split)], { type: "application/octet-stream" });
   const objectUrl = blob => {
     const url = URL.createObjectURL(blob);
@@ -71,7 +72,38 @@ async function openPreview(source) {
   download.hidden = true;
   download.setAttribute("aria-label", "下載原檔");
   download.title = "下載原檔";
-  bar.append(heading, tools, download, close);
+  const standalone = source.id === "windowFile";
+  const popout = element("button", "", "viewer-open");
+  const symbol = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  symbol.setAttribute("viewBox", "0 0 24 24");
+  symbol.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(symbol.namespaceURI, "path");
+  path.setAttribute("d", "M13 4H4v16h16v-9M11 13l9-9m-5 0h5v5");
+  symbol.append(path);
+  popout.append(symbol);
+  popout.type = "button";
+  popout.title = "在新視窗開啟";
+  popout.setAttribute("aria-label", popout.title);
+  popout.onclick = () => {
+    // POST keeps the private ticket out of URLs, referrers and browser history links.
+    const form = element("form");
+    form.method = "post";
+    form.action = "/courses/files/viewer";
+    form.target = "_blank";
+    form.rel = "noopener";
+    const ticket = element("input");
+    ticket.type = "hidden";
+    ticket.name = "ticket";
+    ticket.value = source.dataset.filePreview;
+    form.append(ticket);
+    document.body.append(form);
+    form.submit();
+    form.remove();
+  };
+  bar.append(heading, tools);
+  if (!standalone) bar.append(popout);
+  else close.onclick = () => { dialog.close(); window.close(); };
+  bar.append(download, close);
   const loading = element("p", "正在開啟檔案…");
   loading.setAttribute("role", "status");
   body.append(loading);
@@ -107,3 +139,6 @@ document.addEventListener("click", event => {
   event.preventDefault();
   openPreview(source);
 }, true);
+
+const standaloneFile = document.getElementById("windowFile");
+if (standaloneFile) openPreview(standaloneFile);

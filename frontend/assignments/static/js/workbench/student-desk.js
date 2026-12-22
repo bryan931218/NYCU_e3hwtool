@@ -216,22 +216,6 @@ export function initStudentDesk(ctx, root) {
       }
     }
   }
-  const checker = byId("detailZip");
-  function offerCheck(content) {
-    const panel = byId("zipTemplate").content.firstElementChild.cloneNode(true);
-    checker.replaceChildren(panel);
-    panel.addEventListener("toggle", async () => {
-      if (!panel.open || panel.dataset.ready) return;
-      panel.dataset.ready = "1";
-      try {
-        const { setupZip } = await import("./zip-check.js");
-        setupZip(panel, content || "");
-      } catch {
-        panel.replaceChildren(node("p", "無法載入 ZIP 檢查工具，請重新開啟作業。"));
-      }
-    });
-  }
-
   function instructionText(content) {
     const paragraph = node("p");
     // Retain the original wording and line breaks. Never insert teacher-supplied HTML.
@@ -281,7 +265,6 @@ export function initStudentDesk(ctx, root) {
   async function assignment(item, refresh = false) {
     if (!refresh) {
       inspection = null;
-      checker.replaceChildren();
       relatedRequest?.abort();
       related.replaceChildren();
       references.replaceChildren();
@@ -304,9 +287,7 @@ export function initStudentDesk(ctx, root) {
     if (parsed.pathname !== "/mod/assign/view.php" || !Number.isInteger(module) || module < 1) return;
     inspection = item;
     const course = Number(item.row.dataset.courseId);
-    const checkable = ["pending", "overdue"].includes(item.status);
     if (!refresh) {
-      if (checkable) offerCheck("");
       void evidence({ course, module });
     }
     requests.get(box)?.abort();
@@ -322,10 +303,6 @@ export function initStudentDesk(ctx, root) {
     try {
       const data = await request({ panel: "assignment", course, module }, controller.signal, item.row.dataset.semester);
       if (controller.signal.aborted) return;
-      if (checkable && data.state !== "submitted") {
-        if (!checker.querySelector("[data-ready]")) offerCheck(data.content);
-      } else checker.replaceChildren();
-
       const team = !!data.personal;
       const groupStatus = data.status.replace(/^小組\s*·\s*/, "");
       byId("detailStateLabel").textContent = team ? "個人繳交" : "繳交狀態";
@@ -463,7 +440,6 @@ export function initStudentDesk(ctx, root) {
   recheck.addEventListener("click", verify);
   detail.addEventListener("close", () => {
     inspection = null;
-    checker.replaceChildren();
     returnCheck = null;
     relatedRequest?.abort();
   });

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>附件預覽</title>
+{% include 'shared/components/security.html' %}
+<script nonce="{{ csp_nonce() }}" src="{{ url_for('frontend_asset', filename='shared/js/theme-init.js') }}"></script>
+{% for path in ['shared/css/tokens.css','shared/css/components.css','assignments/css/file-preview.css'] %}
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename=path) }}">
+{% endfor %}
+<script type="module" nonce="{{ csp_nonce() }}" src="{{ url_for('frontend_asset', filename='assignments/js/file-preview.js') }}"></script>
+</head>
+<body class="viewer-window"><button id="windowFile" data-file-preview="{{ ticket }}">重新開啟附件</button></body>
+</html>

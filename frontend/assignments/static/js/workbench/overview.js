@@ -2,7 +2,6 @@ import { adjacentCalendarDay, calendarAssignments, courseName, quizDeadlines, ta
 import { initStudentDesk, node, button, link } from "./student-desk.js";
 import { icon } from "../course-resources.js";
 import { initWidgets } from "./home-widgets.js";
-import { initReview } from "./delivery-review.js";
 import { initLayout } from "./home-layout.js";
 import { courseShortcuts } from "./course-shortcuts.js";
 const byId = id => document.getElementById(id);
@@ -80,7 +79,6 @@ export function initialize(ctx) {
   const pageSize = 5;
   let items = [], shown = [], today, now, group = "next", day = "", offset = 0, limit = pageSize, term, active;
   const renderWidgets = initWidgets(ctx, root, inspect, dateLabel);
-  const forgetReview = initReview(root, () => ({ term, items, today, date: item => dateLabel(item, today) }), inspect);
   const search = byId("deskSearch");
   const week = byId("deskWeek");
   const reset = byId("deskReset");
@@ -105,7 +103,6 @@ export function initialize(ctx) {
   }
 
   function inspect(item) {
-    forgetReview(item.uid);
     active = item;
     const row = item.row;
     const data = row?.dataset || {};

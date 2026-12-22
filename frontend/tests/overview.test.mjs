@@ -11,7 +11,7 @@ import { classCountdown, schoolDay, weekDays, weekRows, dayCells, shortTitle } f
 import { isStandardLayout, readLayout } from "../assignments/static/js/workbench/home-layout.js";
 import { localAssignment } from "../assignments/static/js/desk-find.js";
 import { selectionError } from "../assignments/static/js/workbench/submission.js";
-import { compareNames, zipDirectory } from "../assignments/static/js/workbench/zip-check.js";
+import { compareNames, zipDirectory, submissionReview } from "../assignments/static/js/workbench/zip-check.js";
 
 test("layout restores the chosen order and width, adding new sections and rejecting invalid entries", () => {
   const ids = ["banner", "agenda", "today", "courses", "messages"];
@@ -149,6 +149,12 @@ test("reads the ZIP directory without unpacking any contents, rejects invalid or
   end.writeUInt32LE(80, 16);
   const archive = () => new Blob([Buffer.alloc(80), entry, name, end]);
   assert.equal((await zipDirectory(archive())).get("作業.py"), 5);
+  const zip = Object.assign(archive(), { name: "homework.ZIP" });
+  const result = await submissionReview([zip], "交 main.py、README.md");
+  assert.deepEqual(result.archives[0].paths, ["作業.py"]);
+  assert.ok(result.notes.some(note => note.includes("main.py")));
+  const invalid = Object.assign(new Blob(["invalid"]), { name: "broken.zip" });
+  assert.match((await submissionReview([invalid])).notes[0], /無法讀取/);
   await assert.rejects(zipDirectory(new Blob(["invalid"])), /ZIP/);
   entry.writeUInt16LE(1, 8);
   await assert.rejects(zipDirectory(archive()), /ZIP/);

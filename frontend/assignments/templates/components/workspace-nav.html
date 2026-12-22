@@ -4,7 +4,7 @@
 {% macro destination(key, label, url, icon, short='', term_link=false) -%}
 <a href="{{ url }}" title="{{ label }}{{ short }}" data-destination="{{ key }}"{% if current == key %} aria-current="page"{% endif %}
    {% if term_link %}data-course-semester-link{% endif %}
-   {% if key == 'overview' %}id="courseOverviewLink"{% elif key == 'files' %}data-desk-files{% elif key == 'notifications' %}aria-label="通知設定"{% endif %}
+   {% if key == 'overview' and config['E3_COURSE_OVERVIEW_ENABLED'] %}id="courseOverviewLink"{% elif key == 'files' %}data-desk-files{% elif key == 'notifications' %}aria-label="通知設定"{% endif %}
    {% if key in ('announcements', 'mail') %}data-message-kind="{{ key }}"{% endif %}
    {% if key == 'announcements' and current == 'tasks' %}class="workspace-messages" data-unread-url="{{ url_for('course_messages_unread', preview=1) }}"{% endif %}>
     <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="{{ icon }}"/></svg>
@@ -30,8 +30,8 @@
     {% if show_course_center|default(true) %}
     {{ destination('timetable', '週課表', url_for('timetable', semester=term), 'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM3 10h18M8 3v4m8-4v4M9 10v11m6-11v11M3 15h18', term_link=true) }}
     {% endif %}
-    {% if show_course_center|default(true) and config['E3_COURSE_OVERVIEW_ENABLED'] %}
-    {{ destination('overview', '課程', url_for('course_overviews', semester=term), 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14', '中心', true) }}
+    {% if show_course_center|default(true) %}
+    {{ destination('overview', '課程中心', url_for('course_overviews' if config['E3_COURSE_OVERVIEW_ENABLED'] else 'course_center', semester=term), 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14', term_link=true) }}
     {% endif %}
     {{ destination('files', '附件', url_for('course_files_page', semester=term), 'M3 8V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18', '收納', true) }}
     <span class="rail-group">課程訊息</span>

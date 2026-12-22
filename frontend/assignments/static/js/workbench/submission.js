@@ -1,3 +1,5 @@
+import { reviewOutcome } from "./delivery-review.js";
+import { submissionReview } from "./zip-check.js";
 // Show a separate confirmation step. No upload starts when files are selected.
 const size = n => n >= 1048576 ? +(n / 1048576).toFixed(2) + " MB" : Math.ceil(n / 1024) + " KB";
 
@@ -54,7 +56,48 @@ export function composeSubmission({ api, semester, course, module, item, data, a
   if (!finalize && options.replace) consent("replace", "我確認以這次的完整內容取代舊文字與所有舊檔案。");
   if (options.team) consent("team", "我確認這是小組作業，操作會影響同組成員。");
   if (options.statement) consent("accept", options.statement);
+  let revision = 0;
+  async function audit(version, entries) {
+    const panel = get(".send-audit");
+    panel.replaceChildren();
+    panel.classList.remove("review-needed");
+    next.disabled = true;
+    const title = document.createElement("strong");
+    title.textContent = "正在核對繳交內容…";
+    panel.append(title);
+    const report = finalize
+      ? { notes: entries.some(f => /\.zip$/i.test(f.name)) ? ["現有草稿只能核對檔名，請先確認 ZIP 內容。"] : [], archives: [] }
+      : await submissionReview(files.slice(), data.content || "").catch(() => ({ notes:["無法核對內容，請自行確認。"], archives:[] }));
+    if (version !== revision) return;
+    title.textContent = ["繳交確認", entries.length + " 個檔案", editor.value.trim() && "含線上文字"].filter(Boolean).join(" · ");
+    const [state, label] = reviewOutcome({...data, team: options.team});
+    const due = Number(data.due || options.due || item.dueTs);
+    const when = due > 0 && Number.isFinite(due) ? new Date(due * 1000).toLocaleString("zh-TW", {
+      timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false
+    }) : "";
+    const status = document.createElement("div");
+    status.textContent = [state !== "unknown" && "目前狀態 · " + label, when && "截止 " + when].filter(Boolean).join("　");
+    panel.append(status);
+    for (const {name, paths} of report.archives) {
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = name + " · " + paths.length + " 個檔案";
+      const contents = document.createElement("pre");
+      contents.textContent = paths.slice(0,100).join("\n") + (paths.length > 100 ? "\n… 僅顯示前 100 個檔名" : "");
+      details.append(summary, contents);
+      panel.append(details);
+    }
+    panel.classList.toggle("review-needed", !!report.notes.length);
+    for (const line of report.notes.slice(0,16)) {
+      const detail = document.createElement("div");
+      detail.textContent = line;
+      panel.append(detail);
+    }
+    next.disabled = false;
+  }
   function render() {
+    revision++;
+    next.disabled = false;
     note.textContent = "";
     get(".send-edit").hidden = checking;
     get(".send-review").hidden = !checking;
@@ -80,6 +123,7 @@ export function composeSubmission({ api, semester, course, module, item, data, a
       }
       list.append(row);
     });
+    if (checking) void audit(revision, entries);
     get(".send-answer").textContent = editor.value;
     get(".send-answer").hidden = !editor.value;
     for (const input of checks.querySelectorAll("input")) input.checked = false;
@@ -94,7 +138,7 @@ export function composeSubmission({ api, semester, course, module, item, data, a
   modal.oncancel = event => { if (busy) event.preventDefault(); };
   modal.onclose = () => modal.remove();
   next.onclick = async () => {
-    if (busy) return;
+    if (busy || next.disabled) return;
     if (!checking) {
       const message = selectionError(options, files, editor.value);
       if (message) { note.textContent = message; note.scrollIntoView({ block: "nearest" }); return; }

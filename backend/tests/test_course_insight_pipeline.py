@@ -167,6 +167,11 @@ class CourseInsightPipelineTests(unittest.TestCase):
         with client.session_transaction() as session:
             session['session_token'] = f'course-insight-session-{USERNAME}'
         self.assertNotIn(b'id="courseInsightHome"', client.get('/').data)
+        self.assertIn(b'/courses/center', client.get('/').data)
+        directory = client.get('/courses/center')
+        self.assertEqual(directory.status_code, 200)
+        self.assertIn(b'id="courseDirectory"', directory.data)
+        self.assertIn('no-store', directory.headers['Cache-Control'])
         for path in ('/courses/overview', '/api/course-overview', '/settings/course-ai'):
             self.assertEqual(client.get(path).status_code, 404)
         for path in ('/api/course-overview/refresh', '/courses/overview/semesters', '/settings/course-ai'):
