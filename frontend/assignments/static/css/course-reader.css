@@ -1,0 +1,55 @@
+#workspaceRelease { color:var(--muted); padding:15px 13px; font:12px system-ui; }
+@media(min-width:861px) { [data-rail="compact"] #workspaceRelease { display:none; } }
+.workspace-update { position:fixed; bottom:calc(84px + env(safe-area-inset-bottom)); right:16px; z-index:40; background:var(--primary); color:var(--card); padding:12px 18px; border:0; border-radius:16px; cursor:pointer; }
+dialog.course-reader {
+  display:flex; flex-direction:column; width:min(700px,100% - 24px); height:min(740px,90dvh);
+  box-sizing:border-box; margin:auto; padding:0; background:var(--card); color:var(--fg);
+  border:1px solid var(--border); border-radius:22px; box-shadow:0 24px 84px #08182740;
+  font:15px/1.7 system-ui,sans-serif; overflow:hidden;
+}
+dialog.course-reader:not([open]) { display:none }
+.course-reader::backdrop { background:#08182480; backdrop-filter:blur(4px); }
+.course-reader > header,.course-reader > footer { padding:12px 20px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border); }
+.course-reader > header > strong { font-size:18px; }
+.course-reader > footer { justify-content:flex-end; border:0; border-top:1px solid var(--border); font-size:14px; }
+.course-reader a { color:var(--primary); text-decoration:none; }
+.course-reader > header button,.course-reader-body > button:not(.resource-row) { min-height:40px; color:var(--primary); background:var(--page-tint); border-radius:12px; border:0; cursor:pointer; font-size:15px; padding:0 12px; }
+.course-reader > header button:last-child { font-size:22px; }
+.course-reader-body { overflow:auto; overscroll-behavior:contain; flex:1; min-height:0; padding:20px; overflow-wrap:anywhere; }
+.course-reader-body > h2 { font-size:21px; line-height:1.5; margin:0 0 8px; }
+.course-reader-body > h3 { font-size:15px; color:var(--primary); margin:20px 0 6px; }
+.course-reader-body > h3:first-child { margin-top:0; }
+.course-reader-body > p { white-space:pre-wrap; }
+.course-reader-body small { color:var(--muted); }
+.course-reader-body article { padding:14px 4px; border-bottom:1px solid var(--border); }
+.course-reader-body article b { margin-inline-start:12px; color:var(--primary); }
+.course-reader-body .resource-row { width:100%; box-sizing:border-box; font:inherit; text-align:start; background:transparent; color:var(--fg); border:none; border-bottom:1px solid var(--border); padding:14px 8px; }
+.course-reader-body :is(button,a).resource-row:hover { background:var(--page-tint); cursor:pointer; }
+.reader-plan .plan-layout { grid-template-columns:minmax(0,1fr); }
+.reader-plan h2 { font-size:17px; margin:0 0 10px; }
+.reader-plan .btn { cursor:pointer; background:var(--card-2); border:1px solid var(--border); color:var(--fg); padding:9px 12px; border-radius:9px; }
+.reader-plan .btn.primary { background:var(--primary); color:var(--card); display:block; }
+.reader-plan input { max-width:100%; box-sizing:border-box; }
+@media(max-width:550px) {
+  .course-reader-body { padding:14px; }
+  .reader-plan .plan-card { padding:12px; }
+  .reader-plan .plan-subject { display:block; }
+  .reader-plan .plan-subject-icon { display:none; }
+  .reader-plan .plan-due { display:flex; gap:10px; }
+}
+
+dialog.course-reader > .course-reader-body:not([hidden]) { display:block; }
+dialog.course-reader > .course-reader-body[hidden] { display:none; }
+.reader-plan .plan-subject-icon { display:none; }
+.reader-plan .plan-subject { grid-template-columns:minmax(0,1fr) auto; margin-top:0; }
+.course-reader-body article { display:flow-root; }
+.course-reader-body article b { float:right; }
+.course-reader-body .resource-row { display:flex; gap:12px; align-items:center; }
+.course-reader-body .resource-copy { flex:1; min-width:0; }
+.course-reader-body .resource-copy small { display:block; }
+
+html:has(.course-reader[open]) { overflow:hidden; }
+.course-reader > footer small { margin-right:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); }
+.course-reader > footer a { flex:none; margin-left:12px; }
+.course-reader .course-reader-body { overflow-y:auto; }
+.course-reader-body .course-rich-text { line-height:1.85; margin-top:16px; }

@@ -894,6 +894,7 @@ def register_assignment_site(
         notification_service.course_message_services)
     register_student_desk(app, storage, current_user, login_required, course_files)
     register_course_file_routes(app, storage, current_user, login_required, course_files, record_activity)
+    app.jinja_env.globals["workspace_release"] = (os.getenv("RAILWAY_GIT_COMMIT_SHA") or "")[:12]
     course_overview_enabled = _env_flag_truthy(os.getenv('E3_COURSE_OVERVIEW_ENABLED', '1'))
     app.config['E3_COURSE_OVERVIEW_ENABLED'] = course_overview_enabled
     course_insights = CourseInsightService(storage, course_files, enabled=course_overview_enabled)

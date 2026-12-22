@@ -211,6 +211,14 @@ export function initialize(ctx) {
     today = taipeiDeadline(Date.now() / 1000).day;
     inspect(task);
   }
+  byId("deskCourse").addEventListener("click", event => {
+    const anchor = event.target.closest('a[href*="#assignment-"]');
+    if (!anchor || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const url = new URL(anchor.href);
+    if (url.origin !== location.origin || !/^#assignment-\d+$/.test(url.hash)) return;
+    event.preventDefault();
+    openLinkedAssignment(url.hash);
+  });
   window.addEventListener("hashchange", () => openLinkedAssignment());
   queueMicrotask(openLinkedAssignment);
   byId("detailClose").addEventListener("click", () => detail.close());

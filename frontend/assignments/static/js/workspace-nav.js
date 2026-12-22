@@ -60,30 +60,6 @@ if (rail) {
   nav.addEventListener("click", event => {
     if (drawer.open && event.target.closest("a")) closeDrawer();
   });
-  const find = document.getElementById("deskFind");
-  if (find) {
-    let module;
-    function search() {
-      if (drawer.open) closeDrawer();
-      const dialog = document.getElementById("deskFindDialog");
-      dialog.showModal();
-      const semester = document.querySelector("[data-semester-filter]:checked, [data-course-semester]")?.value
-        || nav.dataset.semester || "";
-      module ||= import("./desk-find.js");
-      module.then(lib => lib.openSearch(dialog, semester)).catch(() => {
-        module = null;
-        document.getElementById("findStatus").textContent = "搜尋暫時無法使用，請重試。";
-      });
-    }
-    document.querySelector(".find-head button").addEventListener("click", () => document.getElementById("deskFindDialog").close());
-    find.addEventListener("click", search);
-    document.addEventListener("keydown", event => {
-      if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey) ||
-          document.querySelector("dialog[open]:not(#navDrawer),.modal-root:not(.hidden)")) return;
-      event.preventDefault();
-      search();
-    });
-  }
   // The dock mirrors the real links, including semester changes and unread dots.
   const dock = document.createElement("nav");
   dock.className = "campus-dock";
@@ -175,3 +151,41 @@ if (admin) {
   document.addEventListener("click", e => { if (!admin.contains(e.target)) admin.open = false; });
   admin.addEventListener("keydown", e => { if (e.key === "Escape") admin.open = false; });
 }
+
+const version = document.getElementById("workspaceRelease");
+if (version) {
+  let last = Date.now();
+  async function checkVersion() {
+    if (document.hidden || Date.now() - last < 180000 || version.dataset.updated) return;
+    last = Date.now();
+    try {
+      const response = await fetch("/healthz", {cache:"no-store", signal:AbortSignal.timeout(6000)});
+      const {release} = await response.json();
+      if (!response.ok || !/^[a-f0-9]{12}$/.test(release) || release === version.dataset.release) return;
+      version.dataset.updated = release;
+      const notice = document.createElement("button");
+      notice.type = "button";
+      notice.className = "workspace-update";
+      notice.textContent = "新版已上線 · 重新整理";
+      notice.onclick = () => location.reload();
+      document.body.append(notice);
+    } catch { /* Keep the current workspace usable while offline. */ }
+  }
+  document.addEventListener("visibilitychange", checkVersion);
+  window.addEventListener("pageshow", checkVersion);
+  setInterval(checkVersion, 300000);
+}
+
+document.addEventListener("click", event => {
+  if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const anchor = event.target.closest("dialog a[href], .course-jumps a[href]");
+  if (!anchor || anchor.target || anchor.hasAttribute("download")) return;
+  const url = new URL(anchor.href);
+  if (url.origin !== location.origin || url.hash === "#preview") return;
+  const panel = /^#course-\d+-(tasks|grades|quizzes|materials)$/.test(url.hash);
+  if (!(panel && url.pathname === "/") && !["/courses/messages","/courses/files","/courses/overview","/assignments/plan"].includes(url.pathname)) return;
+  event.preventDefault();
+  import("./course-reader.js").then(reader => {
+    if (anchor.isConnected && !anchor.closest("dialog:not([open])")) reader.openReader(url, anchor);
+  }).catch(() => location.assign(url));
+});

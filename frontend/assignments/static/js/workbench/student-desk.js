@@ -577,7 +577,6 @@ export function initStudentDesk(ctx, root) {
       for (const row of document.querySelectorAll("#flatTable tbody tr[data-uid]")) {
         if (row.dataset.courseId !== selected.dataset.courseId || row.dataset.semester !== term()) continue;
         const open = button("", () => {
-          dialog.close();
           row.querySelector("[data-open-task]")?.click();
         }, "course-task");
         const state = row.dataset.primaryStatus;

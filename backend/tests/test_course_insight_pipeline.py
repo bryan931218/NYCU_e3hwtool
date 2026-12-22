@@ -602,8 +602,7 @@ class CourseInsightPipelineTests(unittest.TestCase):
         selected = BeautifulSoup(self.client.get(f'/courses/overview?semester={TERM}&course=43').get_data(as_text=True), 'html.parser')
         for page in (all_courses, selected):
             # The common sidebar searches cached items. No separate AI search in the course center.
-            self.assertEqual(page.select('input[type=search]'), page.select('#deskFindDialog #findInput'))
-            self.assertIsNotNone(page.select_one('#deskFindDialog #findInput'))
+            self.assertFalse(page.select('input[type=search], #deskFind, #deskFindDialog'))
             self.assertEqual(len(page.select('.insight-schedule-list')), 1)
             self.assertEqual(len(page.select('#insight-event-43-final')), 1)
             self.assertIn('第 2 頁', page.select_one('#insight-event-43-final details').get_text())

@@ -36,7 +36,7 @@ async function setupPlan({due_ts, customDays = false} = {}) {
       return {ok: true, json: async () => options.method === 'GET' ? {ok: true, items} : {ok: true, message: 'saved'}};
     },
   });
-  vm.runInContext(source.replace(/^import[^\n]+\n/, ''), context);
+  vm.runInContext(source.replace('export function', 'function').replace(/^import[^\n]+\n/, ''), context);
   await new Promise(resolve => setImmediate(resolve));
   return {calls, handlers, nodes, button, presets};
 }

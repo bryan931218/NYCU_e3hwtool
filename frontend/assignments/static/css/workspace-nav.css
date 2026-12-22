@@ -110,42 +110,6 @@
   .workspace-bar .app-brand h1 { font-size:0; gap:0; }
 }
 
-#deskFind {
-  display:flex; align-items:center; gap:12px; height:42px; margin-bottom:12px; padding:0 13px; color:var(--muted);
-  background:var(--bg); border:1px solid var(--border); border-radius:10px; cursor:pointer; font:inherit;
-}
-#deskFind:hover { color:var(--primary); border-color:currentColor; }
-#deskFind kbd { white-space:nowrap; margin-left:auto; font:12px system-ui; border:1px solid var(--border); border-radius:5px; padding:1px 5px; }
-#deskFindDialog {
-  padding:18px; box-sizing:border-box; width:min(620px,94vw); max-height:88dvh; border:1px solid var(--border);
-  background:var(--card); color:var(--fg); font:14px/1.5 system-ui,sans-serif; border-radius:18px; box-shadow:0 18px 90px #0003;
-}
-#deskFindDialog::backdrop { background:#07111cb0; backdrop-filter:blur(4px); }
-#deskFindDialog[open] { display:flex; flex-direction:column; }
-.find-head,.find-types { display:flex; align-items:center; gap:6px; }
-#deskFindDialog button { background:none; color:var(--muted); border:0; cursor:pointer; border-radius:9px; font-weight:650; min-height:38px; padding:0 12px; }
-#deskFindDialog .find-head button { font-size:23px; }
-#deskFindDialog input { flex:1; min-width:0; font:inherit; font-size:16px; background:var(--bg); color:var(--fg); outline-color:var(--primary); padding:12px; border:1px solid var(--border); border-radius:10px; }
-.find-types { margin-top:12px; }
-#deskFindDialog button:is(:hover,[aria-pressed="true"]) { background:color-mix(in srgb,var(--primary) 12%,transparent); color:var(--primary); }
-#findStatus { font-size:12px; color:var(--muted); margin:10px 0 2px; }
-#findResults { overflow:auto; scrollbar-width:thin; }
-.find-entry { display:block; padding:12px 8px; border-bottom:1px solid var(--border); color:var(--fg); text-decoration:none; overflow-wrap:anywhere; }
-.find-entry:is(:hover,:focus-visible) { background:var(--card-2); outline-offset:-2px; }
-.find-entry span { color:var(--primary); margin-right:8px; font-size:12px; }
-.find-entry small { display:block; font-size:13px; color:var(--muted); margin-top:4px; }
-@media (min-width:861px) {
-  [data-rail="compact"] #deskFind { justify-content:center; padding:0; }
-  [data-rail="compact"] #deskFind :is(span,kbd) { display:none; }
-}
-@media (max-width:1359px) {
-  #deskFind kbd { display:none; }
-}
-@media (max-width:520px) {
-  #deskFindDialog { padding:14px; margin:8vh auto auto; max-height:78dvh; }
-  #deskFindDialog .find-types button { flex:1; padding:0; font-size:13px; }
-}
-
 /* Shared by assignment, course and reminder pages. Course and status colors stay independent. */
 [data-palette="lake"]  { --ink:#08786b; --light:#69d5c3; --sun:#ffbb6c; }
 [data-palette="ocean"] { --ink:#195fc5; --light:#86beff; --sun:#ffe18a; }
