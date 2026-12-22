@@ -19,6 +19,10 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
+      - name: Install Pillow build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libjpeg-dev zlib1g-dev libwebp-dev libfreetype6-dev libtiff-dev libopenjp2-7-dev liblcms2-dev
       - name: Bootstrap audited build tools
         run: python -m pip install -r requirements-build.txt
       - name: Install audited deployment dependencies
@@ -29,3 +33,10 @@ jobs:
       - name: Audit actual installed runtime dependencies
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: python -m pip_audit
+      # PyPI does not index development snapshots. Also verify the installed
+      # Pillow version against OSV until the fixed release is published.
+      - name: Audit source-built Pillow with OSV
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: |
+          python -c 'from importlib.metadata import version; print("Pillow==" + version("Pillow"))' > "$RUNNER_TEMP/pillow.txt"
+          python -m pip_audit -s osv --disable-pip --no-deps -r "$RUNNER_TEMP/pillow.txt"

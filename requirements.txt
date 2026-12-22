@@ -14,7 +14,9 @@ beautifulsoup4>=4.12.0
 pypdf>=7.1.1,<8
 pytz>=2023.3
 openpyxl>=3.1.2
-Pillow>=13.0.0,<14
+# CVE-2026-137940. Use upstream's signed fix on Linux until 13.1.0 ships on PyPI.
+Pillow @ https://github.com/python-pillow/Pillow/archive/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08.tar.gz#sha256=df52016021bf423b62e56a09d5feb303d3ff429c320df4b2dbe7dff6bff25e05 ; sys_platform == "linux"
+Pillow>=13.0.0,<14 ; sys_platform != "linux"
 SQLAlchemy>=2.0.0
 PyMySQL>=1.1.0
 psycopg[binary]>=3.1.0
