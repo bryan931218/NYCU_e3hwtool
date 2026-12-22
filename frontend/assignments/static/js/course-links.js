@@ -30,17 +30,5 @@ export function courseLinks(id, semester, mobileApi, compact = false) {
     link.append(icon(glyph), name);
     bar.append(link);
   }
-  if (!compact && document.getElementById("weeklyPage")) {
-    const overview = document.getElementById("courseOverviewLink");
-    if (overview) {
-      const target = new URL(overview.href);
-      target.searchParams.set("semester", semester);
-      target.searchParams.set("course", id);
-      const link = document.createElement("a");
-      link.href = target.href;
-      link.append(icon("link"), "課綱");
-      bar.append(link);
-    }
-  }
   return bar;
 }

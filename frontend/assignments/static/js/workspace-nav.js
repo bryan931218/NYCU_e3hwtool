@@ -4,7 +4,6 @@ import { createUnreadUpdater, updateUnreadIndicator } from "./course-message-unr
 const assets = {
   timetable: ["css/timetable.css", "js/timetable.js"],
   tasks: ["css/workbench.css", "css/overview.css", "js/workbench/index.js"],
-  overview: ["css/course-insights.css", "js/course-insights.js"],
   announcements: ["css/course-announcements.css", "js/course-announcements.js"],
   mail: ["css/course-announcements.css", "js/course-announcements.js"],
   files: ["css/course-files.css", "js/course-files.js"],
@@ -179,7 +178,7 @@ if (version) {
 
 document.addEventListener("click", event => {
   if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  const anchor = event.target.closest("dialog a[href], .course-jumps a[href], .directory-course a.directory-title, #deskInbox a[href]");
+  const anchor = event.target.closest("dialog a[href], .course-jumps a[href], #deskInbox a[href]");
   if (!anchor || anchor.target || anchor.hasAttribute("download")) return;
   const url = new URL(anchor.href);
   if (url.origin !== location.origin || url.hash === "#preview") return;

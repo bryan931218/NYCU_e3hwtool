@@ -114,3 +114,22 @@ export function materialGroups(items, query = "") {
   }
   return [...groups.values()];
 }
+
+export function messagePhoto(entry) {
+  if (!entry.preview) return null;
+  const path = String(entry.url || "").split(/[?#]/)[0];
+  if (![path, entry.filename, entry.title].some(value => /\.(?:png|jpe?g|webp|gif|bmp|avif)$/i.test(value || ""))) return null;
+  const photo = document.createElement("e3-photo");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.filePreview = entry.preview;
+  button.setAttribute("aria-haspopup","dialog");
+  button.title = entry.title || "圖片附件";
+  const caption = document.createElement("span");
+  caption.textContent = button.title;
+  const hint = document.createElement("small");
+  hint.textContent = "讀取圖片中…";
+  button.append(caption, hint);
+  photo.append(button);
+  return photo;
+}

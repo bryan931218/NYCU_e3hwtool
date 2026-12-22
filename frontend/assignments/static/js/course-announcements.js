@@ -1,5 +1,5 @@
 import { formattedText } from "./rich-text.js";
-import { decorateResource } from "./course-resources.js";
+import { decorateResource, messagePhoto } from "./course-resources.js";
 import { localAssignment } from "./desk-find.js";
 import { initialize as initializeCoursePicker } from './workbench/course-filter.js';
 import { createCourseColorRegistry } from './workbench/course-colors.js';
@@ -243,6 +243,8 @@ function initialize(config) {
       const links = element('div', 'news-links');
       links.append(element('h3', '', '附件與連結'));
       for (const entry of item.links) {
+        const photo = messagePhoto(entry);
+        if (photo) { links.append(photo); continue; }
         const url = safeNewsLink(entry.url);
         if (!url) continue;
         const link = element('a', '', entry.title);

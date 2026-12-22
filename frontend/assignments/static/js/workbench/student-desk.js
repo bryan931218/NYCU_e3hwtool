@@ -105,7 +105,7 @@ export function initStudentDesk(ctx, root) {
 
   function shortcuts(container, id) {
     if (!api) return;
-    for (const [selector, text] of [["[data-desk-files]", "附件"], [".workspace-messages", "公告"], [".workspace-messages", "信件"], ["#courseOverviewLink", "課綱"]]) {
+    for (const [selector, text] of [["[data-desk-files]", "附件"], [".workspace-messages", "公告"], [".workspace-messages", "信件"]]) {
       const entry = document.querySelector(selector);
       if (!entry) continue;
       const target = new URL(entry.href);

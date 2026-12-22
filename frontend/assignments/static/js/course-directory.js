@@ -38,7 +38,7 @@ export function mountDirectory(page, directory) {
       const pinned = pins.has(id);
       const button = card.querySelector(".directory-pin");
       button.setAttribute("aria-pressed", String(pinned));
-      button.title = (pinned ? "取消釘選 " : "釘選到首頁與課程中心 ") + card.querySelector("strong").textContent;
+      button.title = (pinned ? "取消釘選 " : "釘選到首頁 ") + card.querySelector("strong").textContent;
       button.setAttribute("aria-label", button.title);
       const lessons = slots.filter(s => s.course === id);
       const note = card.querySelector(".directory-slot");

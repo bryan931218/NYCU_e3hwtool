@@ -56,7 +56,6 @@ async function loadInsights(config, semester, include, manual = false) {
 
 export function initHomeInsights(context) {
   const section = document.getElementById("courseInsightHome");
-  const entry = document.getElementById("courseOverviewLink");
   let generation = 0;
   let timer;
   const semester = () => document.querySelector("[data-semester-filter]:checked")?.value || "";
@@ -67,9 +66,6 @@ export function initHomeInsights(context) {
     if (course && eventId) target.hash = "insight-event-" + course + "-" + eventId;
     return target.href;
   };
-  entry?.addEventListener("click", () => {
-    entry.href = link();
-  });
   async function update() {
     clearTimeout(timer);
     const token = ++generation;

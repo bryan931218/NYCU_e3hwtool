@@ -150,3 +150,14 @@ dialog.file-viewer.document-reader { --paper-bg:#171e27; }
   .file-viewer.document-reader .viewer-tools > * { flex-shrink:0; }
 }
 .viewer-open svg { display:block; width:19px; height:19px; margin:auto; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; }
+
+e3-photo { display:block; margin:14px 0; min-width:0; max-width:100%; }
+e3-photo > button[data-file-preview] {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:0 10px;
+  width:100%; padding:0; overflow:hidden; text-align:left; color:var(--fg); background:var(--card);
+  border:1px solid var(--border); border-radius:14px; cursor:zoom-in; font:inherit;
+}
+e3-photo > button:hover { border-color:var(--primary); }
+e3-photo img { display:block; grid-column:1/-1; width:100%; height:auto; max-height:min(60vh,560px); object-fit:contain; background:var(--bg); }
+e3-photo button > span { padding:12px 0 12px 14px; font-size:14px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+e3-photo button > small { padding-right:14px; color:var(--primary); font-size:13px; }

@@ -1,7 +1,7 @@
 import { node, button, link, readDesk } from "./workbench/student-desk.js";
 import { localAssignment } from "./desk-find.js";
 import { formattedText } from "./rich-text.js";
-import { decorateResource } from "./course-resources.js";
+import { decorateResource, messagePhoto } from "./course-resources.js";
 
 const names = {materials:"教材", tasks:"作業", grades:"成績", quizzes:"測驗", files:"附件",
   announcements:"公告", mail:"信件", overview:"課綱", plan:"提醒設定"};
@@ -108,7 +108,11 @@ export function openReader(url, anchor) {
     const text = item.content ?? item.feedback;
     const rich = formattedText(item.rich_content || item.rich_feedback, item.links || [], semester);
     if (text || rich) body.append(rich || node("p", text));
-    for (const file of item.links || []) fileRow(body, file);
+    for (const file of item.links || []) {
+      const photo = messagePhoto(file);
+      if (photo) body.append(photo);
+      else fileRow(body, file);
+    }
   }
   function fileRow(body, item) {
     const task = localAssignment(item.url, semester);

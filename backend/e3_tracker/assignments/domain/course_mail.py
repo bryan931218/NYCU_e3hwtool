@@ -75,5 +75,5 @@ def mail_content(html, base_url):
     if body is None:
         # Never fall back to the entire page, which can contain unrelated private mail.
         raise ValueError('E3 mail content unavailable')
-    attachments = soup.select('.mail_attachments a[href], .mail_attachment a[href], .attachments a[href]')
+    attachments = soup.select('.mail_attachments a[href], .mail_attachment a[href], .attachments a[href], .mail_attachments img[src], .mail_attachment img[src], .attachments img[src]')
     return safe_message_content(body, base_url.rstrip('/') + MAIL_PATH, attachments)

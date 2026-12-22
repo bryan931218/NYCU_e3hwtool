@@ -142,3 +142,53 @@ document.addEventListener("click", event => {
 
 const standaloneFile = document.getElementById("windowFile");
 if (standaloneFile) openPreview(standaloneFile);
+
+// Never load remote tracking images from message HTML. Use only signed E3 attachments.
+class MessagePhoto extends HTMLElement {
+  connectedCallback() {
+    if (this.querySelector("img")) return;
+    const observer = this.observer = new IntersectionObserver(entries => {
+      if (observer !== this.observer || !entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      this.loadPhoto();
+    }, { rootMargin:"240px" });
+    observer.observe(this);
+  }
+
+  disconnectedCallback() {
+    this.observer?.disconnect();
+    this.observer = null;
+    this.request?.abort();
+  }
+
+  async loadPhoto() {
+    const button = this.querySelector("button");
+    const hint = button.querySelector("small");
+    const img = new Image();
+    img.alt = button.title;
+    const controller = this.request = new AbortController();
+    let src;
+    try {
+      const response = await fetch("/api/course-files/preview", {
+        method:"POST", cache:"no-store", redirect:"error", signal:controller.signal,
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({ticket:button.dataset.filePreview}),
+      });
+      if (!response.ok) throw Error();
+      const ext = decodeURIComponent(response.headers.get("X-File-Name") || "").split(".").pop().toLowerCase();
+      if (!/^(png|jpe?g|webp|gif|bmp|avif)$/.test(ext)) throw Error();
+      const file = await response.blob();
+      src = URL.createObjectURL(file.slice(0,file.size,"image/" + (ext === "jpg" ? "jpeg" : ext)));
+      img.src = src;
+      await img.decode();
+      if (controller.signal.aborted) return;
+      button.prepend(img);
+      hint.textContent = "放大檢視 ↗";
+    } catch {
+      if (!controller.signal.aborted) hint.textContent = "未能顯示 · 點此開啟";
+    } finally {
+      if (src) URL.revokeObjectURL(src);
+    }
+  }
+}
+customElements.define("e3-photo", MessagePhoto);

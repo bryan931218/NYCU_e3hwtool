@@ -129,7 +129,7 @@ class CourseInsightPipelineTests(unittest.TestCase):
     def test_course_pages_share_header_and_keep_the_selected_semester(self):
         for path, title in (
             ('/timetable', '週課表'),
-            ('/courses/overview', '課程中心'),
+            ('/courses/overview', '課程提醒'),
             ('/courses/messages', '課程公告'),
             ('/courses/messages?tab=mail', '課程信件'),
             ('/courses/files', '附件收納'),
@@ -148,12 +148,14 @@ class CourseInsightPipelineTests(unittest.TestCase):
                 self.assertEqual(page.select_one('.nav-brand')['href'], destinations['tasks']['href'])
                 self.assertEqual(destinations['timetable']['href'], f'/timetable?semester={TERM}')
                 for key, label in {
-                    'tasks': '作業追蹤', 'timetable': '週課表', 'overview': '課程中心', 'files': '附件收納',
+                    'tasks': '作業追蹤', 'timetable': '週課表', 'files': '附件收納',
                     'announcements': '公告', 'mail': '信件', 'notifications': '通知設定',
                 }.items():
                     self.assertEqual(destinations[key].get_text(strip=True), label)
                 expected = title[2:] if title in ('課程公告', '課程信件') else title
-                self.assertEqual([link.get_text(strip=True) for link in links if link.get('aria-current') == 'page'], [expected])
+                self.assertNotIn('overview', destinations)
+                self.assertEqual([link.get_text(strip=True) for link in links if link.get('aria-current') == 'page'],
+                                 [] if path == '/courses/overview' else [expected])
                 self.assertTrue(all(f'semester={TERM}' in link['href'] for link in links))
                 self.assertIn('tab=mail', destinations['mail']['href'])
 
@@ -167,11 +169,6 @@ class CourseInsightPipelineTests(unittest.TestCase):
         with client.session_transaction() as session:
             session['session_token'] = f'course-insight-session-{USERNAME}'
         self.assertNotIn(b'id="courseInsightHome"', client.get('/').data)
-        self.assertIn(b'/courses/center', client.get('/').data)
-        directory = client.get('/courses/center')
-        self.assertEqual(directory.status_code, 200)
-        self.assertIn(b'id="courseDirectory"', directory.data)
-        self.assertIn('no-store', directory.headers['Cache-Control'])
         for path in ('/courses/overview', '/api/course-overview', '/settings/course-ai'):
             self.assertEqual(client.get(path).status_code, 404)
         for path in ('/api/course-overview/refresh', '/courses/overview/semesters', '/settings/course-ai'):

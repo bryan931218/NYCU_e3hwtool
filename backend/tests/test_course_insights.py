@@ -273,7 +273,7 @@ class CourseInsightTests(unittest.TestCase):
                             'grading': [], 'events': apply([event(plan, '12 月 10 日')], [plan])}
                 self.assertTrue(store.save(name, TERM, 42, claim, snapshot))
                 page = client.get(f'/courses/overview?semester={TERM}&course=42').get_data(as_text=True)
-                self.assertIn('課程中心', page)
+                self.assertIn('課程提醒', page)
                 self.assertIn('data-course="42"', page)
                 self.assertIn('2026-12-10', page)
                 self.assertIn('&lt;script&gt;fake&lt;/script&gt;', page)

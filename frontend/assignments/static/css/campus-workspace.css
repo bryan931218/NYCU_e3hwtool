@@ -193,12 +193,3 @@
 @media(max-width:360px) {
   .course-workspace-shell .directory-course .course-jumps a .resource-icon { display:none; }
 }
-
-.center-term { display:flex; align-items:center; gap:16px; margin:20px 0; color:var(--muted); }
-.center-term select { padding:10px 16px; border-radius:12px; border:1px solid var(--border); color:var(--fg); background:var(--card); font:inherit; }
-.center-term ~ #courseDirectory .course-jumps { gap:6px; }
-.center-term ~ #courseDirectory .course-jumps a { flex:1 0 21%; white-space:nowrap; padding-inline:2px; min-width:0; }
-.center-term ~ #courseDirectory .directory-course { container-type:inline-size; }
-@container (max-width:265px) {
-  .center-term ~ #courseDirectory .course-jumps a .resource-icon { display:none; }
-}

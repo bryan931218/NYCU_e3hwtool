@@ -40,6 +40,8 @@ def course_states(snapshots):
 
 
 def register_course_insight_routes(app, current_user, login_required, service):
+    if not service.enabled:
+        return
 
     def username():
         user = current_user()
@@ -52,19 +54,6 @@ def register_course_insight_routes(app, current_user, login_required, service):
             return service.files.scope(name, semester or None, max_courses=None)
         except ValueError:
             return '', [], []
-
-    @app.get('/courses/center')
-    @login_required
-    def course_center():
-        name = username()
-        semester, courses, semesters = scope(name, request.args.get('semester'))
-        return render_template('assignments/pages/course_center.html',
-            semester=semester, courses=courses, semesters=semesters, course_name=course_display_name,
-            desk_key=desk_storage_key(app, name), current_term=semester == current_semester_key(),
-            mobile_api=bool(current_user().get('moodle_token'))), 200, {'Cache-Control': 'no-store'}
-
-    if not service.enabled:
-        return
 
     def response(data, status=200):
         return data, status, {'Cache-Control': 'no-store'}

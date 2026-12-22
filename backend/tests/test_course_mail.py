@@ -27,6 +27,15 @@ MAIL = {**NEWS, 'title': '作業繳交提醒', 'author': '課程助教', 'e3_rea
 
 
 class MailParsingTests(unittest.TestCase):
+    def test_photo_only_mail_keeps_attachments_without_exposing_session_links(self):
+        html = """<div class="mail_content"></div><div class="mail_attachments">
+            <img alt="課堂照片" src="/pluginfile.php/42/local_dcpcmail/attachment/1/photo.png">
+            <img src="/pluginfile.php/42/local_dcpcmail/attachment/1/private.png?token=hidden">
+        </div>"""
+        links = mail_content(html, BASE)["links"]
+        self.assertEqual([entry["title"] for entry in links], ["課堂照片"])
+        self.assertTrue(links[0]["url"].endswith("/photo.png"))
+
     def test_inbox_subject_sender_date_and_course_are_independent_of_announcements(self):
         result = mail_summaries(INBOX, BASE, COURSE)
         self.assertEqual(len(result), 1)
