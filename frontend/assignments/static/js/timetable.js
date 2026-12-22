@@ -1,4 +1,5 @@
-import { courseShortcuts } from "./workbench/course-shortcuts.js";
+import { courseLinks } from "./course-links.js";
+import { courseShortcuts, lessonLabel } from "./workbench/course-shortcuts.js";
 import { createCourseColorRegistry } from "./workbench/course-colors.js";
 import { button, node, readDesk } from "./workbench/student-desk.js";
 import { dayCells, shortTitle, weekDays, weekRows } from "./workbench/week-grid.js";
@@ -10,27 +11,50 @@ const colors = createCourseColorRegistry();
 const dayLabel = day => "週" + weekdays[day];
 const timeRange = item => item.start + "–" + item.end;
 
+const sheet = document.getElementById("lessonSheet");
+sheet.querySelector("button").onclick = () => sheet.close();
+function showLesson(slot, name, openEditor) {
+  document.getElementById("lessonTitle").textContent = name;
+  document.getElementById("lessonTime").textContent = [dayLabel(slot.day), timeRange(slot), slot.room].filter(Boolean).join(" · ");
+  document.getElementById("lessonActions").replaceChildren(courseLinks(slot.course, select.value, root.dataset.mobileApi === "1"));
+  document.getElementById("lessonEdit").onclick = () => {
+    sheet.close();
+    openEditor(slot.day, slot);
+  };
+  sheet.showModal();
+}
+
 function lessonCard(slot, cell, rows, { title, openEditor, now }) {
   const name = title(slot.course);
-  const entry = button("", () => openEditor(slot.day, slot), "timetable-entry");
+  const entry = button("", () => showLesson(slot, name, openEditor), "timetable-entry");
   entry.style.setProperty("--accent", colors.colorFor("e3:" + slot.course));
   const label = [name, dayLabel(slot.day), timeRange(slot), slot.room].filter(Boolean);
   entry.append(node("strong", shortTitle(name)));
   const exact = rows[cell.first].start === slot.start && rows[cell.last].end === slot.end;
   if (cell.lessons.length > 1 || !exact) entry.append(node("time", timeRange(slot)));
   if (slot.room) {
-    const room = node("span", slot.room, "lesson-room");
+    const room = node("span", "", "lesson-room");
+    // Keep campus suffixes such as [GF] together on a narrow phone.
+    const location = node("span", "");
+    const parts = slot.room.split(/(?=\[)/);
+    for (const [i, part] of parts.entries()) {
+      if (i) location.append(document.createElement("wbr"));
+      location.append(part);
+    }
+    room.append(location);
     room.prepend(document.getElementById("roomIcon").content.cloneNode(true));
     entry.append(room);
   }
   const conflict = cell.lessons.some(s => s !== slot && s.start < slot.end && s.end > slot.start);
   const active = slot.day === now.day && slot.start <= now.time && now.time < slot.end;
+  if (!conflict && slot.day === now.day) entry.append(lessonLabel(slot));
   if (conflict || active) {
     const state = conflict ? "時間重疊" : "上課中";
-    entry.append(node("small", state, conflict ? "conflict" : "in-session"));
+    if (conflict) entry.append(node("small", state, "conflict"));
     label.push(state);
   }
   entry.title = label.join(" · ");
+  entry.setAttribute("aria-haspopup", "dialog");
   entry.setAttribute("aria-label", entry.title);
   return entry;
 }
@@ -103,8 +127,18 @@ function initDensity() {
   }
   let mode;
   try { mode = localStorage.getItem(key); } catch {}
-  apply(mode === "compact" || (!mode && root.clientWidth < 680) ? "compact" : "normal");
+  // Fit the week across a phone even after rotating or collapsing the sidebar.
+  // A student's explicit density choice always takes precedence.
+  let sizing;
+  if (mode === "compact" || mode === "normal") apply(mode);
+  else {
+    const fit = () => apply(root.clientWidth <= 680 ? "compact" : "normal");
+    fit();
+    sizing = new ResizeObserver(fit);
+    sizing.observe(root);
+  }
   for (const el of switches) el.addEventListener("click", () => {
+    sizing?.disconnect();
     apply(el.dataset.density);
     try { localStorage.setItem(key, el.dataset.density); } catch {}
   });

@@ -2,6 +2,7 @@ import { createUnreadUpdater, updateUnreadIndicator } from "./course-message-unr
 
 // Warm only public static files on intent. Private pages are always requested on navigation.
 const assets = {
+  timetable: ["css/timetable.css", "js/timetable.js"],
   tasks: ["css/workbench.css", "css/overview.css", "js/workbench/index.js"],
   overview: ["css/course-insights.css", "js/course-insights.js"],
   announcements: ["css/course-announcements.css", "js/course-announcements.js"],
@@ -83,6 +84,47 @@ if (rail) {
       search();
     });
   }
+  // The dock mirrors the real links, including semester changes and unread dots.
+  const dock = document.createElement("nav");
+  dock.className = "campus-dock";
+  dock.setAttribute("aria-label", "常用分頁");
+  const shortcuts = new Map();
+  for (const [key, label] of [["tasks","作業"],["timetable","課表"],["files","附件"],["announcements","公告"]]) {
+    const link = nav.querySelector('[data-destination="' + key + '"]');
+    if (!link) continue;
+    const item = document.createElement("a");
+    item.append(link.querySelector("svg").cloneNode(true), label);
+    if (link.hasAttribute("aria-current")) item.setAttribute("aria-current", "page");
+    if (key === "tasks" && link.hasAttribute("aria-current")) {
+      item.addEventListener("click", event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        link.click();
+      });
+    }
+    shortcuts.set(link, item);
+    dock.append(item);
+  }
+  const more = document.createElement("button");
+  more.type = "button";
+  more.setAttribute("aria-haspopup", "dialog");
+  more.setAttribute("aria-controls", "navDrawer");
+  more.append(open.querySelector("svg").cloneNode(true), "更多");
+  more.onclick = () => open.click();
+  dock.append(more);
+  function syncDock() {
+    const unread = link => !!link.querySelector("[data-unread-dot]:not([hidden])");
+    for (const [link, item] of shortcuts) {
+      item.href = link.href;
+      item.toggleAttribute("data-pending", unread(link));
+    }
+    const others = [...nav.querySelectorAll("a")].filter(link => !shortcuts.has(link));
+    more.toggleAttribute("data-pending", others.some(unread));
+    more.toggleAttribute("data-current", others.some(link => link.hasAttribute("aria-current")));
+  }
+  syncDock();
+  new MutationObserver(syncDock).observe(nav, { subtree:true, attributes:true, attributeFilter:["href", "hidden"] });
+  document.body.append(dock);
   mobile.addEventListener("change", closeDrawer);
   window.addEventListener("pagehide", closeDrawer);
   window.addEventListener("pageshow", event => {

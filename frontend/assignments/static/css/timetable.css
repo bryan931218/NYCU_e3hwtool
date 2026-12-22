@@ -115,3 +115,11 @@
   .timetable-tools { gap:4px; }
   #weeklyPage #openWeekly { padding:0 6px; }
 }
+@container (max-width:334px) {
+  .timetable-tools { display:grid; grid-template-columns:1fr auto auto; gap:8px; }
+  .timetable-tools select { grid-column:1/3; }
+  .week-density { grid-row:1; grid-column:3; }
+  #weekStatus { order:0; font-size:12px; }
+  #weeklyPage #openWeekly { justify-self:end; }
+  #lessonSheet .course-jumps a { flex-direction:column; gap:2px; font-size:13px; min-height:54px; }
+}

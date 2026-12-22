@@ -11,6 +11,7 @@ from flask import abort, render_template, request
 
 from ..services.course_announcements import AnnouncementSessionExpired, news_client
 from ..services.assignment_submission import SubmissionError, perform_submission
+from ..services.collector import current_semester_key
 from ..services.desk_context import desk_context
 from ..services.file_preview import preview_ticket, with_preview
 from ..services.weekly_schedule import END, PERIODS, START, WeeklySchedule
@@ -42,9 +43,9 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
             term, courses, semesters = "", [], []
         return render_template(
             "assignments/pages/timetable.html", course_page="timetable", course_page_title="週課表",
-            workspace_semester=term, courses=courses, semesters=semesters,
+            current_semester=current_semester_key(), workspace_semester=term, courses=courses, semesters=semesters,
             periods=list(zip(PERIODS, START, END, strict=True)),
-            onboarding_key=desk_storage_key(app, username),
+            onboarding_key=desk_storage_key(app, username), mobile_api=bool(user.get("moodle_token")),
         ), 200, {"Cache-Control": "private, no-store"}
 
     @app.post("/api/student-desk/context")

@@ -36,3 +36,20 @@ export function shortTitle(name) {
   const parts = name.match(/^(.+[\p{Script=Han}）)]|[\p{Script=Han}])\s+[A-Za-z][A-Za-z ]{2,}/u);
   return parts && /\p{Script=Han}/u.test(parts[1]) ? parts[1] : name;
 }
+
+const validTime = s => typeof s === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s);
+export function validSlot(slot) {
+  return !!slot && typeof slot.course === "string" && /^\d+$/.test(slot.course)
+    && Number.isInteger(slot.day) && slot.day >= 0 && slot.day <= 6
+    && validTime(slot.start) && validTime(slot.end) && slot.end > slot.start
+    && typeof slot.room === "string" && slot.room.length <= 40;
+}
+
+const minutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+export function classCountdown(slot, current) {
+  if (slot.day !== current.day || slot.end <= current.time) return "";
+  const active = slot.start <= current.time;
+  const left = minutes(active ? slot.end : slot.start) - minutes(current.time);
+  if (!active && left > 60) return "";
+  return active ? "還有 " + left + " 分鐘下課" : left + " 分鐘後上課";
+}

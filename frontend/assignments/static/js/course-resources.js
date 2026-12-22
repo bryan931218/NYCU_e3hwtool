@@ -1,5 +1,10 @@
 // Shared by the course dialog, assignment reader, messages and file library.
+export function recentlyUpdated(timestamp, now = Date.now() / 1000) {
+  return Number.isFinite(timestamp) && timestamp > 0 && timestamp <= now && now - timestamp < 7 * 86400;
+}
+
 const paths = {
+  star: "m12 2 3 6.5 7 1-5 5 1.2 7-6.2-3.4L5.8 21.5l1.2-7-5-5 7-1z",
   bell: "M5 10a7 7 0 1 1 14 0v5l2 3H3l2-3zm5 11q2 2 4 0",
   award: "M7 3h10v5a5 5 0 0 1-10 0zM7 5H3v1q0 5 5 5m9-6h4v1q0 5-5 5m-4 2v5m-5 3 1-3h8l1 3z",
   book: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14",
@@ -77,6 +82,12 @@ export function decorateResource(row, item, meta = "", action = "") {
   copy.className = "resource-copy";
   const title = document.createElement("strong");
   title.textContent = item.title || item.filename || "附件";
+  if (recentlyUpdated(item.modified)) {
+    const mark = document.createElement("span");
+    mark.className = "fresh-mark";
+    mark.textContent = "近期更新";
+    title.append(mark);
+  }
   copy.append(title);
   if (meta) {
     const detail = document.createElement("small");

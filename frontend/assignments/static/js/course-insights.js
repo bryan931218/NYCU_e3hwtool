@@ -1,3 +1,9 @@
+import { courseLinks } from "./course-links.js";
+import { createCourseColorRegistry } from "./workbench/course-colors.js";
+import { icon } from "./course-resources.js";
+import { mountDirectory } from "./course-directory.js";
+import { shortTitle } from "./workbench/week-grid.js";
+
 function node(tag, text, className) {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -125,6 +131,31 @@ function setupNavigation(page, cards) {
   const title = page.querySelector("#insightScopeTitle");
   const openE3 = page.querySelector("#insightOpenE3");
   const links = new Map([...page.querySelectorAll("#insightCourseNav a")].map(link => [link.dataset.courseOption, link]));
+  const directory = page.querySelector("#courseDirectory");
+  const actions = page.querySelector("#courseActions");
+  const mobileApi = page.dataset.mobileApi === "1";
+  if (directory) {
+    const colors = createCourseColorRegistry();
+    colors.ensure([...links.keys()].filter(Boolean).map(id => "e3:" + id));
+    for (const [id, link] of links) {
+      if (!id) continue;
+      const card = node("article", "", "directory-course");
+      card.style.setProperty("--accent", colors.colorFor("e3:" + id));
+      const heading = node("a", "", "directory-title");
+      heading.href = link.href;
+      heading.dataset.courseOption = id;
+      const name = link.dataset.courseName;
+      const mainName = shortTitle(name);
+      const text = node("strong", mainName);
+      if (name !== mainName) text.append(node("small", name.slice(mainName.length).trim()));
+      heading.append(icon("book"), text);
+      card.dataset.directoryId = id;
+      card.append(heading, courseLinks(id, page.dataset.semester, mobileApi, true));
+      directory.append(card);
+    }
+    mountDirectory(page, directory);
+    page.classList.add("has-directory");
+  }
   let range = page.dataset.historical === "1" ? "all" : "upcoming";
   const target = document.getElementById(location.hash.slice(1));
   if (target?.dataset.scheduleDate && cards.contains(target) && !showScheduleEntry({ range, day: target.dataset.scheduleDate,
@@ -134,6 +165,12 @@ function setupNavigation(page, cards) {
   function render() {
     const selected = page.dataset.course;
     const selectedLink = links.get(selected);
+    if (directory) directory.hidden = !!selected;
+    if (actions && actions.dataset.course !== selected) {
+      actions.dataset.course = selected;
+      actions.hidden = !selected;
+      actions.replaceChildren(...(selected ? [courseLinks(selected, page.dataset.semester, mobileApi)] : []));
+    }
     cards.dataset.scoped = String(Boolean(selected));
     if (courseSelect) courseSelect.value = selected;
     if (title) title.textContent = selectedLink?.dataset.courseName || "全部課程";
@@ -195,7 +232,13 @@ function setupNavigation(page, cards) {
     const link = event.target.closest("a[data-course-option]");
     if (link && !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
       event.preventDefault();
+      const fromDirectory = directory?.contains(link);
       select(link.dataset.courseOption);
+      if (fromDirectory && title) {
+        title.tabIndex = -1;
+        title.focus({ preventScroll:true });
+        title.scrollIntoView({ block:"nearest" });
+      }
       return;
     }
     const limit = event.target.closest("button[data-schedule-range]");

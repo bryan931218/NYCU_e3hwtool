@@ -128,3 +128,34 @@
   #viewCourse .panel:first-child h2 { font-size:15px; gap:8px; }
 }
 @media print { .assignment-table tbody tr { content-visibility:visible; } }
+
+/* Shared visual hierarchy for the deadline, course and calendar views. */
+.desk :is(#viewDue .table-shell,#viewCourse .course-card,.calendar-shell) { box-shadow:var(--paper-shadow); border-color:var(--rule); }
+.desk .assignment-table thead tr { background:var(--page-tint); }
+.desk .assignment-table thead th { font-size:13px; font-weight:660; }
+.desk .assignment-table tbody tr:is(:hover,:focus-within) { background:color-mix(in srgb,var(--primary) 5%,var(--card)); }
+.desk .assignment-table .task-open:hover { box-shadow:inset 0 0 0 1px var(--primary); }
+.calendar-agenda .calendar-task { border-radius:15px; box-shadow:var(--paper-shadow); padding:16px; }
+.calendar-agenda .calendar-task-title { font-size:16px; }
+.calendar-agenda .calendar-task-status { font-size:12px; font-weight:600; }
+.calendar-agenda .calendar-task-bottom { gap:10px; }
+.calendar-agenda .calendar-task-actions { width:100%; gap:8px; justify-content:flex-start; margin-left:0; }
+.calendar-task-actions :is(.calendar-ignore,.calendar-icon-button) { min-height:34px; padding:0 7px; border-radius:9px; }
+.calendar-task-actions .calendar-task-open {
+  justify-content:center; min-height:38px; padding:0 12px; margin:0; width:100%;
+  color:var(--primary); border:1px solid transparent; border-radius:10px; background:var(--page-tint);
+  font:650 14px system-ui,sans-serif; cursor:pointer; box-sizing:border-box;
+}
+.calendar-task-open:hover { border-color:var(--primary); text-decoration:none; }
+.desk #deskCourse .desk-tabs { gap:6px; padding-block:8px; }
+.desk #deskCourse .desk-tabs button { padding:10px 12px; font-weight:600; border:0; border-radius:10px; }
+.desk #deskCourse .desk-tabs button[aria-pressed=true] { background:var(--page-tint); color:var(--primary); }
+.desk :is(#deskCourse,#deskDetail) .desk-heading h2 { overflow-wrap:anywhere; }
+.desk :is(#deskCourse,#deskDetail) .course-emblem { color:var(--accent); background:color-mix(in srgb,var(--accent) 12%,var(--card)); }
+.desk #courseDeskData .course-task { padding:15px 9px; }
+.desk #courseDeskData .course-task:hover { background:var(--page-tint); }
+.desk :is(#deskShortcuts,#detailShortcuts) a { border-radius:9px; font-weight:620; }
+@media(max-width:540px) {
+  .desk #deskCourse .desk-tabs { gap:3px; display:flex; flex-wrap:wrap; padding:8px 10px; }
+  .desk #deskCourse .desk-tabs button { font-size:13px; padding:10px 5px; flex:1 0 auto; }
+}

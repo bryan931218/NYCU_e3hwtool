@@ -1,4 +1,4 @@
-import { resourceMark, icon as resourceIcon } from "./course-resources.js";
+import { recentlyUpdated, resourceMark, icon as resourceIcon } from "./course-resources.js";
 import { localAssignment } from "./desk-find.js";
 import { initialize as initializeCoursePicker } from './workbench/course-filter.js';
 import { createCourseColorRegistry } from './workbench/course-colors.js';
@@ -8,10 +8,11 @@ const fileDate = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", yea
 
 export const fileSearchText = value => String(value || '').normalize('NFKC').toLocaleLowerCase('zh-Hant').replace(/[^\p{L}\p{N}]+/gu, '');
 
-export function filterFiles(items, {course = '', source = '', type = '', query = '', sort = 'course'} = {}) {
+export function filterFiles(items, {course = '', source = '', type = '', query = '', recent = false, sort = 'course', now = Date.now() / 1000} = {}) {
   const words = query.trim().split(/\s+/).map(fileSearchText).filter(Boolean);
   const compare = (a, b) => a.localeCompare(b, 'zh-Hant', {numeric: true});
   return items.filter(item => (!course || String(item.course_id) === course)
+    && (!recent || recentlyUpdated(item.updated_ts, now))
     && (!type || item.type === type)
     && (!source || item.origins.some(origin => origin.kind === source))
     && words.every(word => fileSearchText(`${item.title} ${item.filename} ${item.course_title} ${item.origins.map(origin => origin.title).join(' ')}`).includes(word)))
@@ -45,6 +46,8 @@ function initialize(config) {
   const source = byId('filesSource');
   const type = byId('filesType');
   const sort = byId('filesSort');
+  const recent = byId('filesRecent');
+  let recentOnly = new URL(location.href).searchParams.get('recent') === '1';
   const list = byId('filesList');
   const refreshButton = byId('filesRefresh');
   const colors = createCourseColorRegistry();
@@ -117,8 +120,9 @@ function initialize(config) {
     ctx.syncCoursePicker?.();
   };
   const render = () => {
-    const visible = filterFiles(state.items, {course: course.value, source: source.value, type: type.value, query: search.value, sort: sort.value});
-    const signature = JSON.stringify([visible.slice(0, state.limit), state.courses, source.value]);
+    const visible = filterFiles(state.items, {course: course.value, source: source.value, type: type.value, query: search.value, recent: recentOnly, sort: sort.value});
+    recent.setAttribute("aria-pressed", String(recentOnly));
+    const signature = JSON.stringify([visible.slice(0, state.limit), state.courses, source.value, recentOnly]);
     if (signature !== rendered) {
       const fragment = document.createDocumentFragment();
       for (const group of groupFiles(visible.slice(0, state.limit), state.courses)) {
@@ -137,6 +141,7 @@ function initialize(config) {
           const title = item.type !== 'link' && item.filename ? item.filename : item.title;
           const link = anchor('file-title', title, item.url); link.title = item.title === title ? title : `${item.title}\n${title}`;
           main.append(link);
+          if (recentlyUpdated(item.updated_ts)) main.append(el("span", "fresh-mark", "近期更新"));
           const origins = el('div', 'file-origins');
           const ordered = [...item.origins].sort((a, b) => Number(b.kind === source.value) - Number(a.kind === source.value));
           if (ordered.length === 1) origins.append(originLink(ordered[0]));
@@ -178,7 +183,7 @@ function initialize(config) {
     byId('filesResult').textContent = state.ready ? `${visible.length} 項附件` : '讀取中…';
     byId('filesMore').hidden = visible.length <= state.limit;
     byId('filesEmpty').hidden = visible.length > 0 || !state.ready;
-    const filtered = !!(search.value.trim() || source.value || type.value);
+    const filtered = recentOnly || !!(search.value.trim() || source.value || type.value);
     byId('filesClear').hidden = !filtered;
     const advanced = Number(!!type.value) + Number(sort.value !== 'name');
     byId('filesFilterCount').hidden = !advanced;
@@ -250,6 +255,7 @@ function initialize(config) {
   const applyFilters = () => {
     state.limit = 50; render();
     const url = new URL(location.href);
+    if (recentOnly) url.searchParams.set('recent', '1'); else url.searchParams.delete('recent');
     if (course.value) url.searchParams.set('course', course.value); else url.searchParams.delete('course');
     if (search.value.trim()) url.searchParams.set('q', search.value.trim()); else url.searchParams.delete('q');
     history.replaceState(null, '', url);
@@ -259,7 +265,8 @@ function initialize(config) {
   search.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(applyFilters, 120); });
   byId('filesSearchForm').addEventListener('submit', event => { event.preventDefault(); clearTimeout(searchTimer); applyFilters(); });
   for (const button of document.querySelectorAll('.files-source-tabs [data-source]')) button.addEventListener('click', () => { source.value = button.dataset.source; applyFilters(); });
-  byId('filesClear').addEventListener('click', () => { source.value = ''; type.value = ''; search.value = ''; sort.value = 'name'; applyFilters(); search.focus(); });
+  recent.addEventListener('click', () => { recentOnly = !recentOnly; applyFilters(); });
+  byId('filesClear').addEventListener('click', () => { recentOnly = false; source.value = ''; type.value = ''; search.value = ''; sort.value = 'name'; applyFilters(); search.focus(); });
   byId('filesMore').addEventListener('click', () => { state.limit += 50; render(); });
   refreshButton.addEventListener('click', refresh);
   semester.addEventListener('change', () => {

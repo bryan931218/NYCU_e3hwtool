@@ -358,3 +358,7 @@ html.motion-paused .home-hero * { animation-play-state: paused; }
   .home-page * { animation: none !important; transition: none !important; }
   .home-button:hover svg { transform: none; }
 }
+
+.cover-title .cover-intro { margin:22px 0 0; color:var(--secondary); line-height:1.85; font-size:clamp(15px,1.35vw,19px); }
+.home-page .cover-title .button-primary { margin-top:22px; }
+@media(max-width:620px) { .cover-title .cover-intro { margin-top:14px; font-size:14px; } }

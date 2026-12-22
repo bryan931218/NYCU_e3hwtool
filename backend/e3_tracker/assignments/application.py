@@ -704,6 +704,7 @@ def register_assignment_site(
             "stats_version": stats_version_value,
             "now_ts": now_ts,
             "preferences": preferences,
+            "current_semester": current_semester_key(),
             "onboarding_key": "guest" if guest_mode else desk_storage_key(app, user["username"]),
             "ignored_semester_count": ignored_semester_count,
             "cache_ts": cache_ts_val,

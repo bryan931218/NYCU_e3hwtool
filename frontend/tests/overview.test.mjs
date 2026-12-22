@@ -5,7 +5,9 @@ import { courseName, deskItems, dateLabel } from "../assignments/static/js/workb
 import { createUnreadUpdater } from "../assignments/static/js/course-message-unread.js";
 
 import { validSlot, courseOrder, mergeMeetings } from "../assignments/static/js/workbench/course-shortcuts.js";
-import { schoolDay, weekDays, weekRows, dayCells, shortTitle } from "../assignments/static/js/workbench/week-grid.js";
+import { courseTarget } from "../assignments/static/js/course-links.js";
+import { slotText } from "../assignments/static/js/course-directory.js";
+import { classCountdown, schoolDay, weekDays, weekRows, dayCells, shortTitle } from "../assignments/static/js/workbench/week-grid.js";
 import { isStandardLayout, readLayout } from "../assignments/static/js/workbench/home-layout.js";
 import { localAssignment } from "../assignments/static/js/desk-find.js";
 import { selectionError } from "../assignments/static/js/workbench/submission.js";
@@ -188,4 +190,30 @@ test("Course materials retain source order and search across folder, title and f
   assert.equal(fileKind({ type: "公告", title: "test.zip" }).kind, "news");
   assert.equal(fileKind({ url: "https://example.com/" }).kind, "link");
   assert.equal(fileKind({ type: "link", title: "video.pdf" }).kind, "link");
+});
+
+test("direct course links preserve workspace filters and use the selected semester", () => {
+  const base = "https://example.com/?semester=115-1";
+  assert.equal(courseTarget("tasks", "102", "114-2", base), "https://example.com/?semester=114-2#course-102-tasks");
+  const mail = new URL(courseTarget("mail", 102, "114-2", base + "&tab=mail"));
+  assert.equal(mail.searchParams.get("course"), "102");
+  assert.equal(mail.searchParams.get("tab"), "mail");
+  assert.equal(mail.searchParams.get("semester"), "114-2");
+  for (const invalid of ["custom", "0", "13-tasks", "-2"]) assert.equal(courseTarget("grades", invalid, "115-1", base), null);
+  assert.equal(courseTarget("constructor", 102, "115-1", base), null);
+  assert.equal(courseTarget("materials", 102, "", base), null);
+});
+
+test("class countdown respects start, end, weekday, and semester boundaries", () => {
+  const lesson = { day: 2, start:"09:00", end:"10:50", room:"EC122" };
+  const label = (time, day = 2) => classCountdown(lesson, { time, day });
+  assert.equal(label("07:59"), "");
+  assert.equal(label("08:00"), "60 分鐘後上課");
+  assert.equal(label("09:00"), "還有 110 分鐘下課");
+  assert.equal(label("10:49"), "還有 1 分鐘下課");
+  assert.equal(label("10:50"), "");
+  assert.equal(label("10:20", 3), "");
+  const now = { day:2, time:"09:10" };
+  assert.equal(slotText([lesson], now, true), "還有 100 分鐘下課 · 09:00–10:50 · EC122");
+  assert.equal(slotText([lesson], now, false), "週二 09:00");
 });

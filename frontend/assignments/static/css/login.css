@@ -58,3 +58,20 @@
   .login-page .chip + .chip { border-left: 0; padding-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .login-page .toast, .login-page .toast.closing { animation-duration: .01s; } .login-page .toast-progress { animation: none; } }
+
+.login-page { background:linear-gradient(145deg,color-mix(in srgb,var(--primary) 8%,var(--bg)),var(--bg) 58%); }
+.login-page .card { border-radius:22px; box-shadow:0 18px 65px #15294612; }
+.login-campus {
+  position:relative; isolation:isolate; display:flex; align-items:center; gap:9px; padding:0 18px;
+  min-height:74px; border-radius:15px; color:var(--primary); background:color-mix(in srgb,var(--primary) 11%,var(--card));
+  font-size:17px; font-weight:740; overflow:hidden;
+  --strip-ink:color-mix(in srgb,var(--primary) 58%,#132f38); --strip-leaf:var(--primary);
+}
+.login-campus span { padding:5px 8px; border-radius:10px 10px 10px 3px; color:var(--card); background:var(--primary); }
+.login-campus svg { position:absolute; right:-36px; bottom:0; height:100%; z-index:-1; }
+.login-page .card input:not([type=checkbox]),.login-page .card .btn,.login-page .card textarea { border-radius:11px; }
+@media (max-width:490px) {
+  .login-campus { padding:0 12px; font-size:15px; min-height:60px; }
+  .login-campus svg { height:52px; right:-50px; }
+}
+@media (max-width:360px) { .login-campus svg { height:43px; } }

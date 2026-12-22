@@ -1,5 +1,5 @@
 import { formattedText } from "../rich-text.js";
-import { decorateResource, icon, materialGroups } from "../course-resources.js";
+import { decorateResource, icon, materialGroups, recentlyUpdated } from "../course-resources.js";
 import { lookup, resultLink, localAssignment } from "../desk-find.js";
 import { courseName, safeCalendarUrl, taipeiDeadline } from "./deadline-calendar.js";
 
@@ -515,6 +515,14 @@ export function initStudentDesk(ctx, root) {
     const search = node("label");
     search.append(icon("search"), input);
     const list = node("section", "", "material-groups");
+    const recent = items.filter(item => recentlyUpdated(item.modified)).sort((a,b) => b.modified - a.modified);
+    let onlyRecent = false;
+    const filter = button("近 7 天 · " + recent.length, () => {
+      onlyRecent = !onlyRecent;
+      filter.setAttribute("aria-pressed", String(onlyRecent));
+      update();
+    }, "recent-toggle");
+    filter.setAttribute("aria-pressed", "false");
     const collapsed = new Set();
     const toggle = button("", () => {
       const open = !list.querySelector(".material-section[open]");
@@ -525,8 +533,8 @@ export function initStudentDesk(ctx, root) {
       toggle.textContent = list.querySelector(".material-section[open]") ? "全部收合" : "全部展開";
     }
     function update() {
-      const groups = materialGroups(items, input.value);
-      const filtered = !!input.value.trim();
+      const groups = materialGroups(onlyRecent ? recent : items, input.value);
+      const filtered = onlyRecent || !!input.value.trim();
       list.replaceChildren();
       toggle.hidden = groups.length < 2;
       for (const group of groups) {
@@ -552,7 +560,9 @@ export function initStudentDesk(ctx, root) {
       syncToggle();
     }
     input.addEventListener("input", update);
-    tools.append(search, toggle);
+    tools.append(search);
+    if (recent.length) tools.append(filter);
+    tools.append(toggle);
     if (items.length > 3 || materialGroups(items).length > 1) courseData.append(tools);
     courseData.append(list);
     update();

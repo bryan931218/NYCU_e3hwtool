@@ -1,4 +1,4 @@
-<details class="insight-setup{% if not configured %} insight-setup-welcome{% endif %}" id="courseSetup"{% if not configured or setup_requested %} open{% endif %}>
+<details class="insight-setup{% if not configured %} insight-setup-welcome{% endif %}" id="courseSetup"{% if setup_requested or not courses %} open{% endif %}>
     <summary>
         <span>
             <strong>{{ '課程 AI 設定' if configured else '啟用課程 AI' }}</strong>

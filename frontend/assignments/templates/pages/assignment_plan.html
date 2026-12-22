@@ -19,7 +19,7 @@
     <button class="page-theme" type="button" data-e3-theme title="切換主題" aria-label="切換主題"><span class="page-icon page-icon-theme" aria-hidden="true"></span></button>
 </header>
 <main class="page-shell page-shell-narrow">
-<header class="page-header"><h1>{{ '設定 LINE 提醒' if plan_config.line_only else '設定提醒時間' }}</h1></header>
+<header class="page-header page-mast"><h1>{{ '設定 LINE 提醒' if plan_config.line_only else '設定提醒時間' }}</h1>{% include 'assignments/components/campus-strip.html' %}</header>
 {% if item %}
 <section class="plan-card plan-subject" aria-labelledby="planSubjectTitle">
     <span class="plan-subject-icon" aria-hidden="true"><span class="page-icon"></span></span>

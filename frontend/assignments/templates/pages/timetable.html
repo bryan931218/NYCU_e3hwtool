@@ -5,7 +5,7 @@
 <script nonce="{{ csp_nonce() }}" type="module" src="{{ url_for('frontend_asset', filename='assignments/js/timetable.js') }}"></script>
 {% endblock %}
 {% block page_content %}
-<div id="weeklyPage" class="overview" data-periods='{{ periods|tojson }}' data-key="{{ onboarding_key }}" data-student-api="{{ url_for('student_desk') }}">
+<div id="weeklyPage" data-current-semester="{{ current_semester }}" data-mobile-api="{{ 1 if mobile_api else 0 }}" class="overview" data-periods='{{ periods|tojson }}' data-key="{{ onboarding_key }}" data-student-api="{{ url_for('student_desk') }}">
     <div class="timetable-tools">
         {% if courses %}
         <select aria-label="選擇學期" data-course-semester>
@@ -33,6 +33,12 @@
         <div data-course-id="{{ course.id }}" data-course-title="{{ course.title }}" data-semester="{{ workspace_semester }}"></div>
         {% endfor %}
     </div>
+    <dialog id="lessonSheet" aria-labelledby="lessonTitle">
+        <div class="desk-heading"><h2 id="lessonTitle"></h2><button type="button" aria-label="關閉">×</button></div>
+        <p id="lessonTime"></p>
+        <div id="lessonActions"></div>
+        <button type="button" id="lessonEdit">編輯上課時段</button>
+    </dialog>
     <div class="week-sheet">
         <table id="weekGrid" aria-label="每週上課時間"></table>
     </div>

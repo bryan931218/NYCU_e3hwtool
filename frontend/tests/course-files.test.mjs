@@ -39,3 +39,14 @@ test('only same-site course message deep links are allowed as relative source UR
     assert.equal(safeLibraryLink(url, {origin: true}), '');
   }
 });
+
+test('recent files use a rolling week and combine with course, source and text filters', () => {
+  const now = 1800000000;
+  const week = 7 * 86400;
+  const updated = [now, now-week+1, now-1, now-week, now+1, undefined].map((updated_ts, i) =>
+    ({...items[i%3], updated_ts, id: String(i)}));
+  const options = {now, recent:true};
+  assert.deepEqual(filterFiles(updated, options).map(x => x.id).sort(), ['0', '1', '2']);
+  assert.deepEqual(filterFiles(updated, {...options, course:'42', source:'course', query:'slides'}).map(x => x.id), ['1']);
+  assert.equal(filterFiles(updated).length, 6);
+});

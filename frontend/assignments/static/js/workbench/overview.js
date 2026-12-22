@@ -188,6 +188,16 @@ export function initialize(ctx) {
     inspect(calendarAssignments([source], { includeHidden: true })[0]);
   });
   function openLinkedAssignment(hash = location.hash) {
+    const course = hash.match(/^#course-([1-9]\d{0,9})-(tasks|grades|quizzes|materials)$/);
+    if (course && root.dataset.studentApi) {
+      const card = [...document.querySelectorAll("#viewCourse .course-card[data-course-id]")]
+        .find(el => el.dataset.courseId === course[1] && el.dataset.semester === ctx.currentSemesterFilters[0]);
+      if (hash === location.hash) history.replaceState(history.state, "", location.pathname + location.search);
+      if (!card) return ctx.showToast("找不到這門課，請先更新學期。", "info");
+      const panel = course[2];
+      const available = document.querySelector('#deskCourse [data-panel="' + panel + '"]');
+      return live.openCourse(card, available ? panel : "tasks");
+    }
     const match = hash.match(/^#assignment-([1-9]\d{0,9})$/);
     if (!match || !root.dataset.studentApi) return;
     const task = calendarAssignments(document.querySelectorAll("#flatTable tbody tr[data-uid]"), { includeHidden: true })

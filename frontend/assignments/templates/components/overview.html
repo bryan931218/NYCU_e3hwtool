@@ -1,4 +1,4 @@
-<section id="viewOverview" class="overview{% if initial_view != 'overview' %} hidden{% endif %}" aria-label="作業總覽"
+<section id="viewOverview" data-current-semester="{{ current_semester }}" class="overview{% if initial_view != 'overview' %} hidden{% endif %}" aria-label="作業總覽"
     {% if user and not guest_mode and not is_admin_view %}data-student-api="{{ url_for('student_desk') }}" data-submit-api="{{ url_for('student_submission') }}" data-task-context="{{ url_for('student_context') }}" data-mobile-api="{{ 1 if user.moodle_token else 0 }}"{% endif %}>
     <nav class="desk-mobile-nav" aria-label="總覽捷徑">
         <a href="#agendaHeading">作業與考試</a>
@@ -48,7 +48,7 @@
         </section>
         {% if not guest_mode and not is_admin_view %}
         <section class="desk-panel" id="deskToday" data-tile="today">
-            <div class="desk-heading"><h2><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>今日課表</h2><a data-course-semester-link href="{{ url_for('timetable', semester=selected_semester) }}">整週課表 →</a></div>
+            <div class="desk-heading"><h2><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="dailyTitle">今日課表</span></h2><a data-course-semester-link href="{{ url_for('timetable', semester=selected_semester) }}">整週課表 →</a></div>
             <div id="dailySlots"></div>
             <small id="weekStatus" hidden></small>
         </section>

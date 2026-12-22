@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-insights.css') }}">
 <script type="module" nonce="{{ csp_nonce() }}" src="{{ url_for('frontend_asset', filename='assignments/js/course-insights.js') }}"></script>
 {% endblock %}
-{% block page_attributes %}id="courseOverviewPage" data-semester="{{ semester }}" data-course="{{ selected_course }}" data-historical="{{ 1 if historical else 0 }}"
+{% block page_attributes %}id="courseOverviewPage" data-key="{{ desk_key }}" data-current-term="{{ 1 if current_term else 0 }}" data-mobile-api="{{ 1 if mobile_api else 0 }}" data-semester="{{ semester }}" data-course="{{ selected_course }}" data-historical="{{ 1 if historical else 0 }}"
       data-data-url="{{ url_for('course_overview_data') }}"
       data-refresh-url="{{ url_for('course_overview_refresh') }}" data-login-url="{{ url_for('login') }}"
       data-overview-version="{{ overview_version }}"
@@ -80,7 +80,9 @@
                     <h2 id="insightScopeTitle">{{ selected_name }}</h2>
                     <a id="insightOpenE3" class="btn" href="{{ e3_course_base ~ selected_course if selected_course else '#' }}" target="_blank" rel="noopener noreferrer" {% if not selected_course %}hidden{% endif %}>開啟 E3 課程 <span aria-hidden="true">↗</span></a>
                 </header>
+                <div id="courseActions" hidden></div>
                 <div id="overviewCards" data-scoped="{{ 'true' if selected_course else 'false' }}">{% include 'assignments/components/course-overview-cards.html' %}</div>
+                <div id="courseDirectory" aria-label="各課常用功能" hidden></div>
             </section>
         </div>
     </div>

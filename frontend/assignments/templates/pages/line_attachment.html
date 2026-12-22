@@ -8,24 +8,32 @@
   <title>課程附件 · E3</title>
   <style>
     * { box-sizing:border-box }
-    body { margin:0; background:#eff3f5; color:#203243; font:16px/1.65 system-ui,sans-serif }
-    header, nav { display:flex; align-items:center; justify-content:space-between; gap:10px; background:#fff; padding:12px 16px; border-bottom:1px solid #dbe4eb }
-    h1 { margin:0; font-size:16px; overflow-wrap:anywhere }
-    main { max-width:1100px; margin:auto; padding:12px 8px 90px }
-    #status { margin:12px; color:#43596b; text-align:center }
-    form, #options { max-width:360px; margin:20px auto; display:grid; gap:12px; padding:20px; background:white; border-radius:16px }
+    :root { color-scheme:light dark; --bg:#f4f6f8; --fg:#1c2939; --muted:#546578; --card:white; --line:#dce4ea; --accent:#08766b; --soft:#e5f3ef }
+    @media(prefers-color-scheme:dark) {
+      :root { --bg:#121619; --fg:#eff5f9; --muted:#afbdca; --card:#1c2329; --line:#36424b; --accent:#6fd8c6; --soft:#233b3a }
+    }
+    body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.65 system-ui,sans-serif }
+    header, nav { display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--card); padding:12px 16px; border-bottom:1px solid var(--line) }
+    header::before { content:"E3"; background:var(--accent); color:var(--card); border-radius:10px 10px 10px 3px; padding:6px 9px; font-weight:750 }
+    h1 { flex:1; margin:0; font-size:16px; overflow-wrap:anywhere }
+    main { max-width:1100px; margin:auto; padding:12px 12px calc(95px + env(safe-area-inset-bottom)) }
+    #status { margin:16px; color:var(--muted); text-align:center }
+    form, #options, pre { border:1px solid var(--line); background:var(--card); box-shadow:0 6px 22px #10273e08; border-radius:18px }
+    form, #options { max-width:390px; margin:20px auto; display:grid; gap:14px; padding:22px; grid-template-columns:minmax(0,1fr) }
     #options { margin-top:0 }
     #options p { margin:0 }
+    #pinLabel { font-weight:650 }
     #copyText { font:14px system-ui; letter-spacing:0; text-align:left }
-    #copy { background:#e5f3ef;color:#075e56 }
+    #copy { background:var(--soft); color:var(--accent) }
     #save { font-size:15px }
-    input { width:100%; padding:10px; letter-spacing:6px; text-align:center; font-size:21px; border:1px solid #bccad4; border-radius:9px }
-    button, a { border:0; background:#076e65; color:white; border-radius:9px; font:inherit; padding:8px 15px; text-decoration:none; white-space:nowrap }
-    button:disabled { opacity:.42 }
-    pre { margin:0; padding:18px; background:#fff; white-space:pre-wrap; overflow-wrap:anywhere; font:inherit }
+    input { width:100%; padding:12px; letter-spacing:7px; text-align:center; font:650 22px system-ui; border:1px solid var(--line); border-radius:12px; color:var(--fg); background:var(--bg) }
+    :focus-visible { outline:2px solid var(--accent); outline-offset:3px }
+    button, a { border:0; background:var(--accent); color:var(--card); border-radius:11px; font:inherit; font-weight:650; padding:10px 14px; text-align:center; text-decoration:none; cursor:pointer }
+    button:disabled { opacity:.42; cursor:default }
+    pre { margin:0; padding:clamp(16px,4vw,32px); white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; line-height:1.85 }
     img, canvas { display:block; width:100%; height:auto; margin:auto; background:#fff }
-    nav { position:fixed; bottom:0; left:0; right:0; padding-bottom:calc(10px + env(safe-area-inset-bottom)); justify-content:center; box-shadow:0 -2px 12px #182a3b11 }
-    small { color:#526879 }
+    nav { position:fixed; bottom:0; left:0; right:0; padding:10px 6px calc(10px + env(safe-area-inset-bottom)); justify-content:center; box-shadow:0 -2px 12px #182a3b11; font-size:14px; font-variant-numeric:tabular-nums }
+    small { color:var(--muted) }
     [hidden] { display:none!important }
   </style>
   <script type="module" nonce="{{ csp_nonce() }}" src="{{ url_for('frontend_asset', filename='assignments/js/line-attachment.js') }}"></script>

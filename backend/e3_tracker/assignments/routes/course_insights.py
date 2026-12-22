@@ -5,6 +5,7 @@ import time
 import requests
 from flask import abort, flash, redirect, render_template, request, url_for
 from ..services.file_preview import preview_ticket, with_preview
+from .student_desk import desk_storage_key
 
 from e3_tracker.assignments.domain.course_files import course_display_name
 from e3_tracker.assignments.domain.course_insights import grading_fields
@@ -68,7 +69,9 @@ def register_course_insight_routes(app, current_user, login_required, service):
         historical = term['key'] != 'other' and term['sort_key'] < _semester_from_key(current_semester_key())['sort_key']
         e3_course_base = service.files.base_url + '/course/view.php?id='
         return render_template('assignments/pages/course_overviews.html', semester=semester,
-            semesters=semesters, courses=courses, selected_course=course if selected else '',
+            semesters=semesters, courses=courses, mobile_api=bool(current_user().get('moodle_token')),
+            desk_key=desk_storage_key(app, name), current_term=semester == current_semester_key(),
+            selected_course=course if selected else '',
             selected_name=course_display_name(selected['title']) if selected else '全部課程', configured=bool(settings),
             snapshots=snapshots, source_ticket=source_ticket, course_name=course_display_name, grading_fields=grading_fields,
             verification_revision=VERIFIED_GRADING_REVISION,

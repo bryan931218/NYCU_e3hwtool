@@ -1,16 +1,10 @@
 import { button, link, node } from "./student-desk.js";
-import { weekDays, schoolDay } from "./week-grid.js";
+import { weekDays, schoolDay, validSlot, classCountdown } from "./week-grid.js";
+export { validSlot } from "./week-grid.js";
 import { courseName, taipeiDeadline } from "./deadline-calendar.js";
 
 const byId = id => document.getElementById(id);
 const days = "日一二三四五六";
-const validTime = s => typeof s === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s);
-export function validSlot(slot) {
-  return !!slot && typeof slot.course === "string" && /^\d+$/.test(slot.course)
-    && Number.isInteger(slot.day) && slot.day >= 0 && slot.day <= 6
-    && validTime(slot.start) && validTime(slot.end) && slot.end > slot.start
-    && typeof slot.room === "string" && slot.room.length <= 40;
-}
 const identity = slot => [slot.course, slot.day, slot.start, slot.end].join("|");
 const overlaps = (a, b) => a.course === b.course && a.day === b.day && a.start < b.end && a.end > b.start;
 
@@ -31,6 +25,34 @@ function clock(ts) {
   return { day: new Date(day + "T12:00:00Z").getUTCDay(), time };
 }
 
+// Update just the time label so keyboard focus and open panels stay in place.
+export function watchLessons(container) {
+  let timer;
+  const update = () => {
+    clearTimeout(timer);
+    if (document.hidden || !container.getClientRects().length) return;
+    const now = clock(Date.now() / 1000);
+    const labels = container.querySelectorAll("[data-class-start]");
+    for (const label of labels) {
+      const { classStart, classEnd, classDay } = label.dataset;
+      const text = classCountdown({ day: Number(classDay), start: classStart, end: classEnd }, now);
+      label.hidden = !text;
+      label.textContent = text;
+    }
+    if (labels.length) timer = setTimeout(update, 60050 - Date.now() % 60000);
+  };
+  document.addEventListener("visibilitychange", update);
+  window.addEventListener("pageshow", update);
+  return update;
+}
+
+export function lessonLabel(slot) {
+  const label = node("small", "", "lesson-countdown");
+  Object.assign(label.dataset, { classStart:slot.start, classEnd:slot.end, classDay:slot.day });
+  label.hidden = true;
+  return label;
+}
+
 export function courseOrder(ids, pins, slots, ts) {
   const now = clock(ts);
   const upcoming = slots.filter(s => weekDays.includes(s.day) && s.day === now.day && s.end > now.time)
@@ -48,6 +70,7 @@ export function courseOrder(ids, pins, slots, ts) {
 
 export function courseShortcuts(ctx, root, live) {
   const list = byId("deskCourses");
+  const refreshLabels = watchLessons(root);
   const dialog = byId("deskWeekly");
   const form = byId("editSlot");
   const mobileApi = root.dataset.mobileApi === "1";
@@ -55,7 +78,7 @@ export function courseShortcuts(ctx, root, live) {
   const cards = new Map();
   const title = id => courseName(cards.get(id).dataset.courseTitle);
   const mainPanel = mobileApi ? "materials" : "grades";
-  let expanded = false;
+  let expanded = false, currentTerm = false;
   let pins = [], slots = [], hidden = [], key, selectedDay, editing, timer;
   let sync, retry, lastCatalog, semester, refreshAfter = 0;
   const status = byId("weekStatus");
@@ -190,30 +213,34 @@ export function courseShortcuts(ctx, root, live) {
     // Only filter the view. Keep weekend entries intact when editing or syncing.
     const meetings = slots.filter(s => weekDays.includes(s.day) && cards.has(s.course)).sort((a, b) => a.start.localeCompare(b.start));
     if (live.drawTable) {
-      live.drawTable({ cards, meetings, now, title, openEditor });
+      live.drawTable({ cards, meetings, now: currentTerm ? now : {}, title, openEditor });
     } else {
       const daily = byId("dailySlots");
       if (daily) {
-        const today = meetings.filter(s => s.day === now.day);
+        const weekday = currentTerm ? now.day : schoolDay(now.day);
+        byId("dailyTitle").textContent = currentTerm ? "今日課表" : "週" + days[weekday] + "課表";
+        const today = meetings.filter(s => s.day === weekday);
         const lessons = today.map(slot => {
           const row = button("", () => live.openCourse(cards.get(slot.course), mainPanel));
           row.style.setProperty("--accent", ctx.courseAccent("e3:" + slot.course));
-          const active = slot.start <= now.time && slot.end > now.time;
+          const active = currentTerm && slot.start <= now.time && slot.end > now.time;
           const time = node("span", "", "lesson-time");
           time.append(node("time", slot.start), node("time", slot.end));
           const info = node("span", "", "lesson-info");
           info.append(node("strong", title(slot.course)));
           const note = [active ? "上課中" : "", slot.room].filter(Boolean).join(" · ");
           if (note) info.append(node("small", note));
+          if (currentTerm) info.append(lessonLabel(slot));
           row.append(time, info);
           if (active) row.className = "is-active";
           return row;
         });
         daily.replaceChildren(...(lessons.length ? lessons : [node("p", meetings.length
-          ? "今天沒有排課。" : "尚無時段，可到週課表確認。")]));
+          ? (currentTerm ? "今天沒有排課。" : "這天沒有排課。") : "尚無時段，可到週課表確認。")]));
       }
       renderCourses(ts);
     }
+    refreshLabels();
     if (!meetings.length || document.hidden || ctx.currentViewMode !== "overview") return;
     // Update only at the next class boundary or Taipei midnight.
     const next = meetings.filter(s => s.day === now.day).flatMap(s => [s.start, s.end])
@@ -223,7 +250,7 @@ export function courseShortcuts(ctx, root, live) {
   }
 
   function renderCourses(ts) {
-    const rows = courseOrder([...cards.keys()], pins, slots, ts);
+    const rows = courseOrder([...cards.keys()], pins, currentTerm ? slots : [], ts);
     const count = Math.max(3, rows.filter(row => row.slot || row.pinned).length);
     // Measure up to four more courses for spare desktop space. Keep at least
     // one behind the expand action so it always has something to reveal.
@@ -349,6 +376,7 @@ export function courseShortcuts(ctx, root, live) {
   }
 
   return term => {
+    currentTerm = term === root.dataset.currentSemester;
     cards.clear();
     for (const card of document.querySelectorAll(live.drawTable ? "#weeklyPage [data-course-id]" : "#viewCourse .course-card[data-course-id]")) {
       if (card.dataset.semester === term && card.dataset.courseId !== "custom") cards.set(card.dataset.courseId, card);
