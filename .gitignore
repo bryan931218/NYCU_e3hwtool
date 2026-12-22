@@ -30,3 +30,6 @@ guest_payload.json
 .coverage.*
 coverage.xml
 .hypothesis/
+/frontend/node_modules/
+/frontend/assignments/static/js/workbench/instant.js*
+/frontend/assignments/static/css/instant.css*

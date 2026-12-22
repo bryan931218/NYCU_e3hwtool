@@ -1,5 +1,6 @@
 """Security regressions use normal clients with protections always enabled."""
 
+import gzip
 import hashlib
 import base64
 import importlib.util
@@ -169,6 +170,24 @@ class SecurityTests(unittest.TestCase):
                     self.assertIn("no-store", response.headers["Cache-Control"])
                     self.assertNotIn("public", response.headers["Cache-Control"])
 
+
+    def test_workbench_compression_negotiates_and_keeps_separate_etags(self):
+        with tempfile.TemporaryDirectory() as directory, patch("e3_tracker.platform.assets.FRONTEND_ROOT", Path(directory)):
+            asset = Path(directory) / "assignments/static/css/instant.css"
+            asset.parent.mkdir(parents=True)
+            asset.write_bytes(b"body{color:red}")
+            asset.with_suffix(".css.gz").write_bytes(gzip.compress(asset.read_bytes()))
+            url = "/assets/assignments/css/instant.css"
+            with self.client.get(url, headers={"Accept-Encoding": "gzip, br"}) as zipped:
+                self.assertEqual(zipped.headers["Content-Encoding"], "gzip")
+                self.assertEqual(zipped.mimetype, "text/css")
+                self.assertIn("Accept-Encoding", zipped.vary)
+                self.assertEqual(gzip.decompress(zipped.data), asset.read_bytes())
+                etag = zipped.headers["ETag"]
+            with self.client.get(url, headers={"Accept-Encoding": "gzip;q=0", "If-None-Match": etag}) as plain:
+                self.assertNotIn("Content-Encoding", plain.headers)
+                self.assertIn("Accept-Encoding", plain.vary)
+                self.assertEqual(plain.data, asset.read_bytes())
 
     def test_changed_public_asset_does_not_reuse_an_old_etag(self):
         with tempfile.TemporaryDirectory() as directory, patch("e3_tracker.platform.assets.FRONTEND_ROOT", Path(directory)):

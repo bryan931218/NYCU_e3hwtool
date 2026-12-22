@@ -16,6 +16,11 @@
 <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" src="{{ url_for('frontend_asset', filename='shared/js/theme-init.js') }}"></script>
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='shared/css/tokens.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='shared/css/components.css') }}">
+{% set fast_workbench = workbench_built and user and not guest_mode and not is_admin_view %}
+{% if fast_workbench %}
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/instant.css') }}">
+<script id="workbench-script" nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" type="module" fetchpriority="high" src="{{ url_for('frontend_asset', filename='assignments/js/workbench/instant.js') }}"></script>
+{% else %}
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/workbench.css') }}">
 {% if not guest_mode and not is_admin_view %}<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-insights.css') }}">{% endif %}
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-picker.css') }}">
@@ -28,10 +33,13 @@
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/campus.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/overview.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/home-layout.css') }}">
+{% endif %}
 {% include 'assignments/components/nav-assets.html' %}
+{% if not fast_workbench %}
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/delivery-review.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-resources.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/assignment-views.css') }}">
+{% endif %}
 </head>
 <body class="desk" data-work-mode="{{ preferences.view_mode|default('due') }}" data-traffic-stats-url="{{ url_for('traffic_stats') }}" data-has-cache="{{ 1 if result else 0 }}" data-cache-ts="{{ cache_ts or 0 }}" data-readonly-view="{{ 1 if is_admin_view else 0 }}" data-view-user="{{ viewed_username or '' }}">
 {% set server_now_ts = now_ts if now_ts is defined else none %}

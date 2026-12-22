@@ -5,10 +5,12 @@ try {
     if (localStorage.getItem('e3_nav_collapsed') === '1') document.documentElement.dataset.rail = 'compact';
 } catch {}
 </script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" type="module" src="{{ url_for('frontend_asset', filename='assignments/js/file-preview.js') }}"></script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" type="module" src="{{ url_for('frontend_asset', filename='assignments/js/workspace-nav.js') }}"></script>
+{% if not fast_workbench %}
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/workspace-nav.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/file-preview.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/reading-surfaces.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/campus-workspace.css') }}">
-<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" type="module" src="{{ url_for('frontend_asset', filename='assignments/js/file-preview.js') }}"></script>
-<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" type="module" src="{{ url_for('frontend_asset', filename='assignments/js/workspace-nav.js') }}"></script>
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-reader.css') }}">
+{% endif %}

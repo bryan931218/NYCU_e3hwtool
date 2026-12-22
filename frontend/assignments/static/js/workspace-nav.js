@@ -13,6 +13,7 @@ const assets = {
 const warmed = new Set([...document.querySelectorAll('link[rel="stylesheet"],link[rel="modulepreload"],script[src]')]
   .map(asset => asset.href || asset.src));
 const nav = document.querySelector(".workspace-nav");
+if (nav?.hasAttribute("data-bundled")) assets.tasks = ["css/instant.css", "js/workbench/instant.js"];
 if (nav?.dataset.badges) {
   const semester = document.querySelector("[data-course-semester]");
   const update = createUnreadUpdater(nav.dataset.badges, () => semester?.value || nav.dataset.semester || "", data => {

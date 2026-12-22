@@ -1,4 +1,12 @@
 FROM node:22-bookworm-slim AS node_runtime
+FROM node_runtime AS workbench_build
+WORKDIR /ui
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY frontend/build-workbench.mjs ./
+COPY frontend/assignments/ ./assignments/
+RUN node build-workbench.mjs
+
 FROM python:3.12-bookworm
 
 ENV PYTHONUNBUFFERED=1 \
@@ -25,4 +33,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --no-create-home --shell /usr/sbin/nologin e3preview
 COPY . .
+COPY --from=workbench_build /ui/assignments/static/js/workbench/instant.js* frontend/assignments/static/js/workbench/
+COPY --from=workbench_build /ui/assignments/static/css/instant.css* frontend/assignments/static/css/
 CMD ["sh", "-c", "exec gunicorn --chdir backend --bind 0.0.0.0:${PORT:-8000} --workers 1 --threads 8 --timeout 240 wsgi:app"]

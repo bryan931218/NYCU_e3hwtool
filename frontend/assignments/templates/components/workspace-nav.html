@@ -24,7 +24,7 @@
         </button>
         <button type="button" class="rail-close" aria-label="關閉導覽列">×</button>
     </div>
-    <nav id="workspaceNav" class="workspace-nav" data-semester="{{ term or '' }}"
+    <nav id="workspaceNav" class="workspace-nav" {% if workbench_built %}data-bundled{% endif %} data-semester="{{ term or '' }}"
         {% if current not in ('tasks', 'announcements', 'mail') and show_course_center|default(true) %}data-badges="{{ url_for('course_messages_unread') }}"{% endif %} aria-label="主要導覽">
     {{ destination('tasks', '作業追蹤', url_for('index', semester=term if current != 'tasks' else none), 'M8 5h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m0-2h8v4H8zM8 14l3 3 5-6', term_link=current != 'tasks') }}
     {% if show_course_center|default(true) %}

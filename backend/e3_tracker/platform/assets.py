@@ -2,7 +2,7 @@
 
 import hashlib
 
-from flask import abort, send_from_directory
+from flask import abort, request, send_from_directory
 
 from .security import production_mode
 from jinja2 import FileSystemLoader, PrefixLoader
@@ -42,6 +42,9 @@ def public_bundle():
 def register_frontend_assets(app):
     version, public_files = public_bundle() if production_mode() else (None, set())
 
+    packed = {"assignments/css/instant.css", "assignments/js/workbench/instant.js"}
+    app.jinja_env.globals["workbench_built"] = packed <= public_files
+
     @app.url_defaults
     def version_public_assets(endpoint, values):
         if endpoint == "frontend_asset" and values.get("filename") in public_files:
@@ -53,7 +56,16 @@ def register_frontend_assets(app):
         owner, separator, asset = filename.partition("/")
         if not separator or owner not in FRONTEND_OWNERS:
             abort(404)
-        response = send_from_directory(FRONTEND_ROOT / owner / "static", asset, max_age=0)
+        root = FRONTEND_ROOT / owner / "static"
+        compressed = filename in packed and (root / (asset + ".gz")).is_file()
+        if compressed and request.accept_encodings.best_match(["gzip", "identity"]) == "gzip":
+            mime = "text/css" if asset.endswith(".css") else "text/javascript"
+            response = send_from_directory(root, asset + ".gz", mimetype=mime, max_age=0)
+            response.headers["Content-Encoding"] = "gzip"
+        else:
+            response = send_from_directory(root, asset, max_age=0)
+        if compressed:
+            response.vary.add("Accept-Encoding")
         # Old links and requests spanning a rolling deploy must revalidate.
         if asset_version and asset_version == version and filename in public_files:
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
