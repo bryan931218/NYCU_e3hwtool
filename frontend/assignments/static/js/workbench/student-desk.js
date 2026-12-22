@@ -293,7 +293,9 @@ export function initStudentDesk(ctx, root) {
     requests.get(box)?.abort();
     const controller = new AbortController();
     requests.set(box, controller);
-    byId("detailGrade").hidden = true;
+    // Keep the labelled last sync visible until a fresh E3 response replaces it.
+    const snapshot = byId("detailGrade");
+    snapshot.hidden = !snapshot.textContent;
     state.hidden = sync.hidden = false;
     recheck.disabled = true;
     checked.textContent = "正在向 E3 核對…";
@@ -303,6 +305,7 @@ export function initStudentDesk(ctx, root) {
     try {
       const data = await request({ panel: "assignment", course, module }, controller.signal, item.row.dataset.semester);
       if (controller.signal.aborted) return;
+      snapshot.hidden = true;
       const team = !!data.personal;
       const groupStatus = data.status.replace(/^小組\s*·\s*/, "");
       byId("detailStateLabel").textContent = team ? "個人繳交" : "繳交狀態";
@@ -427,7 +430,6 @@ export function initStudentDesk(ctx, root) {
       if (controller.signal.aborted) return;
       status.textContent = "尚未確認";
       checked.textContent = error instanceof TypeError || error instanceof SyntaxError ? "無法連線至 E3。" : error.message;
-      const snapshot = byId("detailGrade");
       snapshot.hidden = !snapshot.textContent;
     } finally {
       if (!controller.signal.aborted) recheck.disabled = false;

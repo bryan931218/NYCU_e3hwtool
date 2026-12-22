@@ -171,6 +171,48 @@ class SecurityTests(unittest.TestCase):
                     self.assertNotIn("public", response.headers["Cache-Control"])
 
 
+    def test_dashboard_snapshot_is_private_scoped_and_has_no_page_scripts(self):
+        url = "/api/assignments/snapshot"
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.login()
+        for name, title in (("student", "My assignment"), ("other", "Another account")):
+            self.storage.save_user_cache(name, {
+                "ts": 123, "excel_data": "YWJj",
+                "result": {"courses": [{"id": 52, "title": "1151. Algebra", "semester_key": "115-1",
+                                        "assignments": [{"title": title, "completed": False}]}]},
+            })
+        for path in ("/", url + "?view_user=other"):
+            response = self.client.get(path, headers={"Accept-Encoding": "gzip"})
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("no-store", response.headers["Cache-Control"])
+            self.assertIn("Accept-Encoding", response.vary)
+            self.assertEqual(response.headers["Content-Encoding"], "gzip")
+            page = BeautifulSoup(gzip.decompress(response.data), "html.parser")
+            self.assertEqual(page.body["data-view-user"], "student")
+            self.assertIn("My assignment", page.get_text())
+            self.assertNotIn("Another account", page.get_text())
+            self.assertTrue(page.select_one("#workbookExport a[download]"))
+            self.assertEqual(bool(page.select_one("script")), path == "/")
+            self.assertEqual(bool(page.select_one('meta[name="csrf-token"]')), path == "/")
+        plain = self.client.get(url, headers={"Accept-Encoding": "gzip;q=0"})
+        self.assertNotIn("Content-Encoding", plain.headers)
+        self.assertIn(b"viewCourse", plain.data)
+
+    def test_poll_and_course_navigation_do_not_load_the_full_assignment_cache(self):
+        self.login()
+        self.storage.save_user_cache("student", {
+            "ts": 123, "result": {"courses": [{"id": 52, "title": "1151. Algebra", "semester_key": "115-1"}]},
+        })
+        with patch.object(self.storage, "load_user_cache", side_effect=AssertionError("loaded full snapshot")):
+            status = self.client.get("/api/cache?view_user=other").get_json()
+            self.assertEqual(status["ts"], 123)
+            self.assertTrue(status["has_result"])
+            self.assertNotIn("cache", status)
+            for path in ("/courses/files", "/courses/messages", "/timetable", "/api/course-messages/unread",
+                         "/api/course-files?semester=115-1", "/api/course-announcements?semester=115-1"):
+                self.assertEqual(self.client.get(path).status_code, 200, path)
+        self.assertEqual(self.client.get("/api/cache?include_cache=1").get_json()["cache"]["ts"], 123)
+
     def test_workbench_compression_negotiates_and_keeps_separate_etags(self):
         with tempfile.TemporaryDirectory() as directory, patch("e3_tracker.platform.assets.FRONTEND_ROOT", Path(directory)):
             asset = Path(directory) / "assignments/static/css/instant.css"

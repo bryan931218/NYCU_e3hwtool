@@ -44,6 +44,9 @@ def register_frontend_assets(app):
 
     packed = {"assignments/css/instant.css", "assignments/js/workbench/instant.js"}
     app.jinja_env.globals["workbench_built"] = packed <= public_files
+    page_bundles = {"assignments/js/instant-" + name + ".js"
+                    for name in ("course-files", "course-announcements", "timetable")}
+    app.jinja_env.globals["course_pages_built"] = page_bundles <= public_files
 
     @app.url_defaults
     def version_public_assets(endpoint, values):
@@ -57,9 +60,9 @@ def register_frontend_assets(app):
         if not separator or owner not in FRONTEND_OWNERS:
             abort(404)
         root = FRONTEND_ROOT / owner / "static"
-        compressed = filename in packed and (root / (asset + ".gz")).is_file()
+        compressed = (filename in packed or filename in public_files) and (root / (asset + ".gz")).is_file()
         if compressed and request.accept_encodings.best_match(["gzip", "identity"]) == "gzip":
-            mime = "text/css" if asset.endswith(".css") else "text/javascript"
+            mime = {".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml"}[(root / asset).suffix]
             response = send_from_directory(root, asset + ".gz", mimetype=mime, max_age=0)
             response.headers["Content-Encoding"] = "gzip"
         else:

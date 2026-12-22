@@ -2,7 +2,7 @@
 {% block page_assets %}
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/overview.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/timetable.css') }}">
-<script nonce="{{ csp_nonce() }}" type="module" src="{{ url_for('frontend_asset', filename='assignments/js/timetable.js') }}"></script>
+<script nonce="{{ csp_nonce() }}" type="module" src="{{ url_for('frontend_asset', filename='assignments/js/instant-timetable.js' if course_pages_built else 'assignments/js/timetable.js') }}"></script>
 {% endblock %}
 {% block page_content %}
 <div id="weeklyPage" data-current-semester="{{ current_semester }}" data-mobile-api="{{ 1 if mobile_api else 0 }}" class="overview" data-periods='{{ periods|tojson }}' data-key="{{ onboarding_key }}" data-student-api="{{ url_for('student_desk') }}">

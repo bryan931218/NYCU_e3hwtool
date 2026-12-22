@@ -38,7 +38,8 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
             abort(403)
         username = user["username"]
         try:
-            term, courses, semesters = catalog.scope(username, request.args.get("semester") or None)
+            term, courses, semesters = catalog.scope(username, request.args.get("semester") or None,
+                                                     result=storage.load_course_index(username))
         except ValueError:
             term, courses, semesters = "", [], []
         return render_template(

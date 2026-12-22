@@ -87,6 +87,7 @@ export function initialize(ctx) {
         if (!resp.ok) return;
         const payload = await resp.json();
         if (!payload.ok) return;
+        if (payload.viewed_username && payload.viewed_username !== document.body.dataset.viewUser) return;
         const nextTs = Number(payload.ts || "0");
         const requestedRefresh = String(
           payload.assignment_refresh_version || "",
@@ -113,7 +114,6 @@ export function initialize(ctx) {
           }
         }
         if (!Number.isNaN(nextTs) && nextTs > ctx.currentCacheTs) {
-          ctx.currentCacheTs = nextTs;
           await ctx.fetchAndSwapContent();
         }
         if (payload.preferences && !saving && revision === ctx.preferenceRevision) {

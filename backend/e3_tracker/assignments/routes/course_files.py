@@ -21,7 +21,7 @@ def register_course_file_routes(app, storage, current_user, login_required, serv
     @login_required
     def course_files_page():
         user = current_user()
-        result = service.catalog(user['username'])
+        result = service.navigation_catalog(user['username'])
         selected = request.args.get('semester')
         if selected not in {semester['key'] for semester in result.get('available_semesters', [])}:
             selected = (result.get('selected_semesters') or [''])[0]
@@ -66,7 +66,7 @@ def register_course_file_routes(app, storage, current_user, login_required, serv
             return response({'error': '附件連結已失效，請重新整理頁面。'}, 403)
         if not storage.consume_security_limit(f"file-preview:{user['username']}", 60, 300):
             return response({'error': '開啟次數過多，請稍後再試。'}, 429)
-        if not any(int(c['id']) == item['course_id'] for c in service.catalog(user['username']).get('courses', [])):
+        if not any(int(c['id']) == item['course_id'] for c in service.navigation_catalog(user['username']).get('courses', [])):
             return response({'error': '這門課已不在你的課程清單。'}, 403)
         if not (user.get('moodle_session') or user.get('moodle_token')):
             return response({'error': '請重新登入後再開啟附件。'}, 409)

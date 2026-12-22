@@ -1,47 +1,4 @@
-<!doctype html>
-<html lang="zh-Hant" data-theme>
-<head>
-{% include 'shared/components/security.html' %}
-{% include 'shared/components/page-transitions.html' %}
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="manifest" href="/assignment.webmanifest">
-{% set site_description = "E3作業追蹤系統可以幫助交大學生統整 E3 平台上的所有作業。系統會列出所有課程作業、狀態、截止日期，也能導出 Excel 或同步到 Google 日曆。" %}
-<meta name="description" content="{{ site_description }}" />
-<meta property="og:title" content="E3作業追蹤系統" />
-<meta property="og:description" content="{{ site_description }}" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23102a43'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='16' font-family='sans-serif' font-weight='700' fill='white'%3EE3%3C/text%3E%3C/svg%3E">
-<meta name="theme-color" content="#08786b" />
-<title>E3作業追蹤系統</title>
-<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" src="{{ url_for('frontend_asset', filename='shared/js/theme-init.js') }}"></script>
-<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='shared/css/tokens.css') }}">
-<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='shared/css/components.css') }}">
 {% set fast_workbench = workbench_built and user and not guest_mode and not is_admin_view %}
-{% if fast_workbench %}
-<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/instant.css') }}">
-<script id="workbench-script" nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" type="module" fetchpriority="high" src="{{ url_for('frontend_asset', filename='assignments/js/workbench/instant.js') }}"></script>
-{% else %}
-<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/workbench.css') }}">
-{% if not guest_mode and not is_admin_view %}<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-insights.css') }}">{% endif %}
-<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-picker.css') }}">
-<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/deadline-calendar.css') }}">
-{% if user and not is_admin_view %}<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/onboarding.css') }}">{% endif %}
-{% for module in ['workbench/feedback', 'workbench/cache', 'workbench/filter-state', 'workbench/course-filter', 'workbench/course-colors', 'workbench/search', 'workbench/local-assignments', 'workbench/custom-todo-notifications', 'workbench/student-desk', 'workbench/course-shortcuts', 'workbench/overview', 'workbench/filters', 'workbench/calendar', 'workbench/deadline-calendar', 'workbench/interactions', 'workbench/cache-events', 'workbench/calendar-events', 'workbench/startup', 'workbench/announcements', 'workbench/profile', 'workbench/usage-events', 'workbench/course-messages', 'content-motion', 'course-message-unread', 'desk-find', 'course-resources', 'rich-text'] %}
-<link rel="modulepreload" nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" href="{{ url_for('frontend_asset', filename='assignments/js/' ~ module ~ '.js') }}">
-{% endfor %}
-<script id="workbench-script" nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" type="module" src="{{ url_for('frontend_asset', filename='assignments/js/workbench/index.js') }}"></script>
-<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/campus.css') }}">
-<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/overview.css') }}">
-<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/home-layout.css') }}">
-{% endif %}
-{% include 'assignments/components/nav-assets.html' %}
-{% if not fast_workbench %}
-<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/delivery-review.css') }}">
-<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-resources.css') }}">
-<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/assignment-views.css') }}">
-{% endif %}
-</head>
-<body class="desk" data-work-mode="{{ preferences.view_mode|default('due') }}" data-traffic-stats-url="{{ url_for('traffic_stats') }}" data-has-cache="{{ 1 if result else 0 }}" data-cache-ts="{{ cache_ts or 0 }}" data-readonly-view="{{ 1 if is_admin_view else 0 }}" data-view-user="{{ viewed_username or '' }}">
 {% set server_now_ts = now_ts if now_ts is defined else none %}
 {% set status_filter_labels = {
     'pending': '待處理',
@@ -72,6 +29,59 @@
 {% set ignored_assignment_uids = preferences.ignored_assignment_uids if preferences.ignored_assignment_uids is defined else (preferences.ignored_overdue_uids if preferences.ignored_overdue_uids is defined else []) %}
 {% set initial_view = preferences.view_mode if preferences.view_mode in ['overview', 'due', 'course', 'calendar'] else 'due' %}
 {% from 'assignments/components/assignments.html' import render_assignment_row with context %}
+{% if snapshot_only %}
+<body data-cache-ts="{{ cache_ts or 0 }}" data-view-user="{{ viewed_username }}" data-readonly-view="{{ 1 if is_admin_view else 0 }}">
+    {% include 'assignments/pages/web/semesters.html' %}
+    {% include 'assignments/pages/web/export.html' %}
+    {% include 'assignments/pages/web/tables.html' %}
+    {% if not result %}<section id="workspaceEmpty"></section>{% endif %}
+    <strong id="ignoredCount">{{ ignored_semester_count }}</strong>
+    <strong id="siteLastUpdated">{{ last_updated_label or "尚未更新" }}</strong>
+</body>
+{% else %}
+<!doctype html>
+<html lang="zh-Hant" data-theme>
+<head>
+{% include 'shared/components/security.html' %}
+{% include 'shared/components/page-transitions.html' %}
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="manifest" href="/assignment.webmanifest">
+{% set site_description = "E3作業追蹤系統可以幫助交大學生統整 E3 平台上的所有作業。系統會列出所有課程作業、狀態、截止日期，也能導出 Excel 或同步到 Google 日曆。" %}
+<meta name="description" content="{{ site_description }}" />
+<meta property="og:title" content="E3作業追蹤系統" />
+<meta property="og:description" content="{{ site_description }}" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23102a43'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='16' font-family='sans-serif' font-weight='700' fill='white'%3EE3%3C/text%3E%3C/svg%3E">
+<meta name="theme-color" content="#08786b" />
+<title>E3作業追蹤系統</title>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" src="{{ url_for('frontend_asset', filename='shared/js/theme-init.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='shared/css/tokens.css') }}">
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='shared/css/components.css') }}">
+{% if fast_workbench %}
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/instant.css') }}">
+<script id="workbench-script" nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" type="module" fetchpriority="high" src="{{ url_for('frontend_asset', filename='assignments/js/workbench/instant.js') }}"></script>
+{% else %}
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/workbench.css') }}">
+{% if not guest_mode and not is_admin_view %}<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-insights.css') }}">{% endif %}
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-picker.css') }}">
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/deadline-calendar.css') }}">
+{% if user and not is_admin_view %}<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/onboarding.css') }}">{% endif %}
+{% for module in ['workbench/feedback', 'workbench/cache', 'workbench/filter-state', 'workbench/course-filter', 'workbench/course-colors', 'workbench/search', 'workbench/local-assignments', 'workbench/custom-todo-notifications', 'workbench/student-desk', 'workbench/course-shortcuts', 'workbench/overview', 'workbench/filters', 'workbench/calendar', 'workbench/deadline-calendar', 'workbench/interactions', 'workbench/cache-events', 'workbench/calendar-events', 'workbench/startup', 'workbench/announcements', 'workbench/profile', 'workbench/usage-events', 'workbench/course-messages', 'content-motion', 'course-message-unread', 'desk-find', 'course-resources', 'rich-text'] %}
+<link rel="modulepreload" nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" href="{{ url_for('frontend_asset', filename='assignments/js/' ~ module ~ '.js') }}">
+{% endfor %}
+<script id="workbench-script" nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" type="module" src="{{ url_for('frontend_asset', filename='assignments/js/workbench/index.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/campus.css') }}">
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/overview.css') }}">
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/home-layout.css') }}">
+{% endif %}
+{% include 'assignments/components/nav-assets.html' %}
+{% if not fast_workbench %}
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/delivery-review.css') }}">
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-resources.css') }}">
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/assignment-views.css') }}">
+{% endif %}
+</head>
+<body class="desk" data-work-mode="{{ preferences.view_mode|default('due') }}" data-traffic-stats-url="{{ url_for('traffic_stats') }}" data-has-cache="{{ 1 if result else 0 }}" data-cache-ts="{{ cache_ts or 0 }}" data-readonly-view="{{ 1 if is_admin_view else 0 }}" data-view-user="{{ viewed_username or '' }}">
 <div class="loader-wrap" id="loader">
     <div class="loader-content">
         <div class="loader" aria-label="載入中"></div>
@@ -208,29 +218,7 @@
             <div class="seg desk-modes" role="group" aria-label="作業檢視">
                 <button type="button" id="viewOverviewBtn" class="seg-btn" data-view="overview"><svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="7" height="7" rx="2"/><rect x="11" y="2" width="7" height="7" rx="2"/><rect x="2" y="11" width="7" height="7" rx="2"/><rect x="11" y="11" width="7" height="7" rx="2"/></svg>總覽</button>
                 <button type="button" id="viewDueBtn" class="seg-btn" data-view="due"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>到期日</button><button type="button" id="viewCourseBtn" class="seg-btn" data-view="course"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M3 5q4-2 9 1 5-3 9-1v14q-4-2-9 1-5-3-9-1ZM12 6v14"/></svg>依課程</button><button type="button" id="viewCalendarBtn" class="seg-btn" data-view="calendar"><span class="calendar-icon" data-icon="calendar-days" aria-hidden="true"></span>日曆</button></div>
-            {% if result and available_semesters %}
-            <details class="card semester-selector" id="semesterSelector">
-                <summary class="semester-selector-summary" aria-label="選擇顯示學期">
-                    {% for semester in available_semesters %}{% if semester.key == selected_semester %}
-                    <strong class="semester-selected-label" id="semesterSelectedLabel">{{ semester.label }}</strong>
-                    <span class="semester-selected-count" id="semesterSelectedCount">{{ semester.course_count }} 門課</span>
-                    {% endif %}{% endfor %}
-                    <span class="semester-selector-chevron" aria-hidden="true"></span>
-                </summary>
-                <div class="semester-selector-body">
-                    <div class="semester-filter-group" id="semesterFilterGroup" aria-label="顯示學期">
-                        {% for semester in available_semesters %}
-                        <label class="semester-filter-option">
-                            <input type="radio" name="semester_filter" value="{{ semester.key }}" data-semester-filter data-semester-label="{{ semester.label }}" data-course-count="{{ semester.course_count }}"{% if semester.key == selected_semester %} checked{% endif %}{% if is_admin_view %} disabled{% endif %}>
-                            <span class="semester-option-label">{{ semester.label }}</span><small>{{ semester.course_count }} 門課</small>
-                            {% if semester.is_current %}<span class="semester-current">本學期</span>{% endif %}
-                        </label>
-                        {% endfor %}
-                    </div>
-                    {% if not guest_mode and not is_admin_view %}<button class="btn semester-archive-refresh" type="button" id="archiveRefreshBtn" title="重新從 E3 載入舊學期課程">載入舊學期</button>{% endif %}
-                </div>
-            </details>
-            {% endif %}
+            {% include 'assignments/pages/web/semesters.html' %}
             <div class="workspace-commands">
             {% if not is_admin_view %}
             <button type="button" class="btn" id="arrangeHome" title="編排首頁" aria-label="編排首頁" aria-haspopup="dialog">
@@ -254,12 +242,7 @@
                 <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
             </summary>
             <div class="more-panel" id="moreOperationsPanel">
-                {% if result and excel_data %}
-                <section class="more-group" aria-labelledby="moreExportHeading">
-                    <h3 id="moreExportHeading">作業資料</h3>
-                    <a class="more-action" data-log-action="download_excel" download="待繳作業.xlsx" href="data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,{{ excel_data }}"><span class="more-icon" data-icon="download" aria-hidden="true"></span><span>匯出 Excel</span></a>
-                </section>
-                {% endif %}
+                {% include 'assignments/pages/web/export.html' %}
                 <section class="more-group" aria-labelledby="moreCalendarHeading">
                     <div class="more-group-heading"><h3 id="moreCalendarHeading">Google 日曆</h3>{% if google_ready and google_linked and not is_admin_view %}<span class="more-connection">已連結</span>{% endif %}</div>
                     {% if is_admin_view %}<p class="more-unavailable">唯讀模式無法同步</p>
@@ -359,74 +342,7 @@
         <p id="deadlineFilterEmpty" class="muted" role="status" hidden>沒有符合目前日期與篩選條件的作業。</p>
         {% include 'assignments/components/deadline-calendar.html' %}
 
-        <section id="viewDue" class="assignment-workspace{% if initial_view != 'due' %} hidden{% endif %}">
-        <div class="table-shell">
-        <table id="flatTable" class="assignment-table">
-            <colgroup>
-                <col class="assignment-col-title">
-                <col class="assignment-col-due">
-                <col class="assignment-col-stats">
-                <col class="assignment-col-status">
-                <col class="assignment-col-link">
-            </colgroup>
-            <thead>
-            <tr>
-                <th scope="col">作業名稱／課程</th>
-                <th scope="col">截止時間</th>
-                <th scope="col" class="assignment-center">已繳交／總人數</th>
-                <th scope="col" class="assignment-center">狀態</th>
-                <th scope="col" class="assignment-center">操作</th>
-            </tr>
-            </thead>
-            <tbody>
-            {% for item in result.all_assignments %}
-                {{ render_assignment_row(item, item.course_title, item.semester_key, true) }}
-            {% endfor %}
-            </tbody>
-        </table>
-        </div>
-        </section>
-
-        <section id="viewCourse"{% if initial_view != 'course' %} class="hidden"{% endif %}>
-        {% for course in result.courses %}
-            <section class="card course-card{% if (course.semester_key or 'other') != selected_semester %} hidden{% endif %}" data-course-id="{{ course.id }}" data-semester="{{ course.semester_key or 'other' }}" data-assignment-count="{{ course.assignments|length }}" data-course-title="{{ course.title }}">
-            <div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-                <div>
-                <h2 title="{{ course.title }} · #{{ course.id }}">{{ course.title }}</h2>
-                </div>
-                {% if course.url %}
-                    {% if user and not guest_mode and not is_admin_view %}
-                    <button type="button" class="btn" data-open-course aria-haspopup="dialog">課程內容</button>
-                    {% endif %}
-                    <a class="btn" {% if user and not guest_mode and not is_admin_view %}hidden{% endif %} href="{{ course.url|safe_link }}" target="_blank" rel="noopener">前往課程</a>
-                {% endif %}
-            </div>
-            <div class="panel">
-                <div class="table-shell">
-                <table class="courseTable assignment-table">
-                <colgroup>
-                    <col class="course-col-title">
-                    <col class="course-col-due">
-                    <col class="course-col-stats">
-                    <col class="course-col-status">
-                    <col class="course-col-link">
-                </colgroup>
-                <thead><tr><th scope="col">作業名稱</th><th scope="col">截止時間</th><th scope="col" class="assignment-center">已繳交／總人數</th><th scope="col" class="assignment-center">狀態</th><th scope="col" class="assignment-center">操作</th></tr></thead>
-                {% set render_course_rows = initial_view == 'course' and (course.semester_key or 'other') == selected_semester %}
-                <tbody{% if not render_course_rows %} data-lazy-course-rows{% endif %}>
-                    {% if render_course_rows %}{% for item in course.assignments %}
-                    {{ render_assignment_row(item, course.title, item.semester_key or course.semester_key) }}
-                    {% endfor %}{% endif %}
-                </tbody>
-                </table>
-                </div>
-                <div class="course-empty-state hidden" data-course-empty>
-                    這門課目前沒有符合篩選條件的作業。
-                </div>
-            </div>
-            </section>
-        {% endfor %}
-        </section>
+        {% include 'assignments/pages/web/tables.html' %}
     {% if not result %}<section id="workspaceEmpty" class="panel"><div class="muted">尚未取得課程資訊</div></section>{% endif %}
     {% endif %}
 {% if google_ready and google_linked %}
@@ -592,3 +508,4 @@
 <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" src="{{ url_for('frontend_asset', filename='shared/js/traffic-stats.js') }}" defer></script>
 </body>
 </html>
+{% endif %}

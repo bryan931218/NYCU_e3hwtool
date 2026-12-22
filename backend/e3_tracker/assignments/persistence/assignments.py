@@ -382,6 +382,39 @@ class AssignmentsStorage:
             ).fetchall()
         return {str(row.assignment_uid): int(row.first_seen_ts) for row in rows}
 
+    def assignment_cache_timestamp(self, username: str) -> Optional[int]:
+        """Polling needs only the snapshot version, never the workbook or rows."""
+        if not username:
+            return None
+        with self._lock, self._engine.connect() as conn:
+            return conn.scalar(
+                select(user_fetch_state_table.c.fetched_ts)
+                .join(users_table, users_table.c.id == user_fetch_state_table.c.user_id)
+                .where(users_table.c.username == username)
+            )
+
+    def load_course_index(self, username: str) -> Dict[str, Any]:
+        """Read navigation metadata without fetching submissions, grades or Excel."""
+        with self._lock, self._engine.connect() as conn:
+            rows = conn.execute(
+                select(courses_table.c.course_code.label("id"), courses_table.c.title,
+                       courses_table.c.url, courses_table.c.semester_key, courses_table.c.semester_label,
+                       user_fetch_state_table.c.selected_semesters)
+                .select_from(users_table)
+                .join(user_fetch_state_table, user_fetch_state_table.c.user_id == users_table.c.id)
+                .outerjoin(courses_table, courses_table.c.user_id == users_table.c.id)
+                .where(users_table.c.username == username)
+            ).mappings().all()
+        try:
+            selected = json.loads(rows[0]["selected_semesters"] or "[]") if rows else []
+        except (ValueError, TypeError):
+            selected = []
+        return {
+            "selected_semesters": selected if isinstance(selected, list) else [],
+            "courses": [{k: v for k, v in row.items() if k != "selected_semesters"}
+                        for row in rows if row["id"] is not None],
+        }
+
     def load_user_cache(self, username: str) -> Optional[Dict[str, Any]]:
         if not username:
             return None

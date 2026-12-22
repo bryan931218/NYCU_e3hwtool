@@ -26,6 +26,7 @@ function ignoredRowsForSelectedSemester(ctx) {
 
 export function register(ctx) {
   let preferenceSave = null;
+  const searchIndex = new WeakMap();
   ctx.preferenceRevision = 0;
   ctx.isSavingPreferences = () => !!preferenceSave;
   ctx.getIgnoredAssignmentUidSet = function getIgnoredAssignmentUidSet() {
@@ -85,9 +86,11 @@ export function register(ctx) {
     if (ctx.currentCourseFilter && courseKey !== ctx.currentCourseFilter)
       return false;
     if (!ctx.currentAssignmentQuery) return true;
-    const searchable = `${row.dataset.title || ""} ${course}`.toLocaleLowerCase(
-      "zh-Hant",
-    );
+    let searchable = searchIndex.get(row);
+    if (searchable === undefined) {
+      searchable = `${row.dataset.title || ""} ${course}`.toLocaleLowerCase("zh-Hant");
+      searchIndex.set(row, searchable);
+    }
     return searchable.includes(ctx.currentAssignmentQuery);
   };
 
@@ -182,13 +185,14 @@ export function register(ctx) {
       tr.classList.toggle("hidden", !visible);
     };
     document.querySelectorAll("#flatTable tbody tr[data-uid]").forEach(updateVisibility);
-    document.querySelectorAll(".courseTable tbody tr[data-uid]").forEach(updateVisibility);
+    const courseView = ctx.currentViewMode === "course";
+    if (courseView || !selectionOnly) document.querySelectorAll(".courseTable tbody tr[data-uid]").forEach(updateVisibility);
 
     if (!selectionOnly) {
       ctx.sortAssignmentTable(document.querySelector("#flatTable tbody"));
-      document.querySelectorAll(".courseTable tbody").forEach(ctx.sortAssignmentTable);
+      if (courseView) document.querySelectorAll(".courseTable tbody").forEach(ctx.sortAssignmentTable);
     }
-    document.querySelectorAll("#viewCourse .course-card").forEach((card) => {
+    if (courseView) document.querySelectorAll("#viewCourse .course-card").forEach((card) => {
       const courseSemester = card.dataset.semester || "other";
       const semesterVisible =
         courseSemester === "custom" || selectedSemesters.has(courseSemester);

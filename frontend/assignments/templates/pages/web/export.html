@@ -1,0 +1,6 @@
+{% if result and excel_data %}
+<section id="workbookExport" class="more-group" aria-labelledby="moreExportHeading">
+    <h3 id="moreExportHeading">作業資料</h3>
+    <a class="more-action" data-log-action="download_excel" download="待繳作業.xlsx" href="data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,{{ excel_data }}"><span class="more-icon" data-icon="download" aria-hidden="true"></span><span>匯出 Excel</span></a>
+</section>
+{% endif %}

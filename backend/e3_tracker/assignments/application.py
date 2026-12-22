@@ -630,9 +630,10 @@ def register_assignment_site(
         lines.append("END:VCALENDAR")
         return "\r\n".join(lines)
 
-    def _build_dashboard_context(user: Dict[str, Any]) -> Dict[str, Any]:
-        user = dict(user, surname=storage.load_user_surname(user["username"]),
-                    student_number=storage.load_student_number(user["username"]))
+    def _build_dashboard_context(user: Dict[str, Any], *, snapshot=False) -> Dict[str, Any]:
+        if not snapshot:
+            user = dict(user, surname=storage.load_user_surname(user["username"]),
+                        student_number=storage.load_student_number(user["username"]))
         viewed_username = user["username"]
         if user.get("is_admin"):
             requested_view_username = (_request_view_username() or "").strip()
@@ -648,7 +649,12 @@ def register_assignment_site(
         cache = get_assign_cache(viewed_username, actor=user)
         result = cache.get("result") if cache else None
         excel_data = cache.get("excel_data") if cache else None
-        preferences = get_user_preferences(viewed_username, actor=user)
+        # load_user_cache already read this account's preferences.
+        if cache:
+            preferences = {**DEFAULT_PREFERENCES, **_sanitize_preferences(cache.get("preferences"))}
+            preferences["ignored_overdue_uids"] = preferences["ignored_assignment_uids"]
+        else:
+            preferences = get_user_preferences(viewed_username, actor=user)
         if result:
             preferred_semesters = preferences.get("semester_filter") or None
             annotate_result_semesters(result, selected_keys=preferred_semesters)
@@ -659,14 +665,8 @@ def register_assignment_site(
                 set_assign_cache_for_user(viewed_username, result, excel_data)
         if result:
             result = effective_result(result, storage.personal_deadline_overrides(viewed_username), storage.assignment_uid)
-        if not result and not guest_mode and not is_admin_view:
+        if not snapshot and not result and not guest_mode and not is_admin_view:
             flash("正在載入資料，請稍候...", "info")
-        google_linked = bool(not is_admin_view and load_google_tokens(user["username"]))
-        stats = usage_stats()
-        stats_version_value = current_stats_version()
-        announcements_list = load_announcements(
-            None if is_admin_view else user["username"]
-        )
         cache_ts_val = cache.get("ts") if cache else None
         now_ts = int(datetime.now(TAIPEI_TZ).timestamp())
         _annotate_new_assignments(
@@ -692,31 +692,37 @@ def register_assignment_site(
                 for item in result.get("all_assignments", [])
                 if item.get("semester_key", "other") in selected_semesters
             ))
-        return {
+        context = {
             "result": result,
             "excel_data": excel_data,
             "user": user,
-            "server_sso_enabled": bool(not is_admin_view and server_sso.enabled(user["username"])),
-            "google_ready": _google_ready(),
-            "google_linked": google_linked,
             "guest_mode": guest_mode,
-            "stats": stats,
-            "stats_version": stats_version_value,
             "now_ts": now_ts,
             "preferences": preferences,
-            "current_semester": current_semester_key(),
-            "onboarding_key": "guest" if guest_mode else desk_storage_key(app, user["username"]),
             "ignored_semester_count": ignored_semester_count,
             "cache_ts": cache_ts_val,
             "last_updated_ts": cache_ts_val,
             "last_updated_label": last_updated_label,
+            "viewed_username": viewed_username,
+            "is_admin_view": is_admin_view,
+        }
+        if snapshot:
+            return context
+        announcements_list = load_announcements(None if is_admin_view else user["username"])
+        return {
+            **context,
+            "server_sso_enabled": bool(not is_admin_view and server_sso.enabled(user["username"])),
+            "google_ready": _google_ready(),
+            "google_linked": bool(not is_admin_view and load_google_tokens(user["username"])),
+            "stats": usage_stats(),
+            "stats_version": current_stats_version(),
+            "current_semester": current_semester_key(),
+            "onboarding_key": "guest" if guest_mode else desk_storage_key(app, user["username"]),
             "announcements": announcements_list,
             "announcement_version": (
                 announcements_list[0]["id"] if announcements_list else None
             ),
-            "viewed_username": viewed_username,
-            "viewed_student_number": storage.load_student_number(viewed_username),
-            "is_admin_view": is_admin_view,
+            "viewed_student_number": storage.load_student_number(viewed_username) if is_admin_view else user["student_number"],
         }
 
     def fetch_assignments_for(
@@ -887,10 +893,10 @@ def register_assignment_site(
     app.extensions['e3_course_files'] = course_files
     message_translation = MessageTranslation(storage, admin_user_id)
     register_course_announcement_routes(app, storage, current_user, login_required,
-        course_files.catalog, course_news, record_activity, translation=message_translation)
+        course_files.navigation_catalog, course_news, record_activity, translation=message_translation)
     register_course_announcement_routes(app, storage, current_user, login_required,
-        course_files.catalog, course_mail, record_activity, kind='mail', translation=message_translation)
-    register_course_message_entry(app, login_required, current_user, course_files.catalog,
+        course_files.navigation_catalog, course_mail, record_activity, kind='mail', translation=message_translation)
+    register_course_message_entry(app, login_required, current_user, course_files.navigation_catalog,
         notification_service.course_message_services)
     register_student_desk(app, storage, current_user, login_required, course_files)
     register_course_file_routes(app, storage, current_user, login_required, course_files, record_activity)

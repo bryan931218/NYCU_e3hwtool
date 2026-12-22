@@ -24,5 +24,10 @@ export function register(ctx) {
 }
 
 export function initialize(ctx) {
-  void ctx.refreshUserAvatar();
+  // The server already supplied the avatar on normal return visits. Session
+  // accounts may still need to resolve a student number separately.
+  const avatar = document.getElementById("userAvatar");
+  if (!Number(avatar?.dataset.avatarLength) || document.body.dataset.viewUser?.startsWith("Session-")) {
+    void ctx.refreshUserAvatar();
+  }
 }

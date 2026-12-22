@@ -21,6 +21,13 @@ await build({
   }}],
 });
 
+// A separate entry per destination lets each page start without waiting for
+// several rounds of nested imports. Keep the normal development modules.
+await build({
+  ...options, format: 'esm', outdir: 'js', entryNames: 'instant-[name]',
+  entryPoints: ['js/course-files.js', 'js/course-announcements.js', 'js/timetable.js'],
+});
+
 // Keep cascade order in sync with the unbundled template, including navigation.
 const css = 'css/instant.css';
 const template = await readFile(root + '../templates/web.html', 'utf8');

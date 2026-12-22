@@ -1,13 +1,30 @@
 """E3 assignment dashboard entry route."""
 
 import posixpath
+import re
+import zlib
 from functools import lru_cache
 
-from flask import abort, render_template, request, send_file
+from flask import abort, g, render_template, request, send_file
 from e3_tracker.assignments.services.google_calendar import GOOGLE_CALENDAR_SCOPE
 from e3_tracker.assignments.services.e3_navigation_extension import (
     EXTENSION_FILES, build_extension_archive, extension_details, official_store_url,
 )
+
+
+def _gzip_dashboard(data):
+    # Never share a compression dictionary between a request secret and page
+    # content. Reset both before and after each nonce / signed form token.
+    secrets = [re.escape(value.encode()) for value in
+               (g.get("csp_nonce"), g.get("csrf_token")) if value]
+    parts = re.split(b"(" + b"|".join(secrets) + b")", data) if secrets else [data]
+    stream = zlib.compressobj(level=3, wbits=31)
+    chunks = []
+    for part in parts:
+        if chunks:
+            chunks.append(stream.flush(zlib.Z_FULL_FLUSH))
+        chunks.append(stream.compress(part))
+    return b"".join(chunks) + stream.flush()
 
 
 def register_dashboard_routes(
@@ -54,6 +71,23 @@ def register_dashboard_routes(
             response.headers['Cache-Control'] = 'private, no-store'
         return response
 
+    @app.after_request
+    def encode_dashboard(response):
+        # Runs after analytics injection. Keep private pages out of every cache.
+        if (request.endpoint not in {"index", "assignment_snapshot"} or response.status_code != 200
+                or response.mimetype != "text/html" or response.is_streamed
+                or "Content-Encoding" in response.headers):
+            return response
+        response.vary.add("Accept-Encoding")
+        if (request.accept_encodings.best_match(["gzip", "identity"]) == "gzip"
+                and (response.content_length or 0) > 2048):
+            data = response.get_data()
+            packed = _gzip_dashboard(data)
+            if len(packed) < len(data):
+                response.set_data(packed)
+                response.headers["Content-Encoding"] = "gzip"
+        return response
+
     @app.get("/e3-auto-navigation")
     def e3_navigation_extension():
         return render_template("assignments/pages/e3_navigation_extension.html",
@@ -72,6 +106,14 @@ def register_dashboard_routes(
     def e3_navigation_extension_download():
         return send_file(build_extension_archive(), mimetype="application/zip", as_attachment=True,
                          download_name="e3-auto-navigation.zip", max_age=0)
+
+    @app.get("/api/assignments/snapshot")
+    def assignment_snapshot():
+        user = current_user()
+        if not user:
+            abort(401)
+        context = _build_dashboard_context(user, snapshot=True)
+        return render_template(compiled_dashboard(WEB_TEMPLATE), **context, snapshot_only=True)
 
     @app.route("/", methods=["GET"])
     def index():

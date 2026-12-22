@@ -367,14 +367,15 @@ def register_assignments_routes(*,
     def api_cache():
         user = current_user()
         viewed_username = get_viewed_username(actor=user)
-        cache = get_assign_cache(viewed_username) or {}
-        preferences = get_user_preferences(viewed_username)
         include_cache = str(request.args.get("include_cache") or "").lower() in {"1", "true", "yes"}
+        cache = (get_assign_cache(viewed_username, actor=user) or {}) if include_cache else {}
+        fetched = cache.get("ts") if include_cache else storage.assignment_cache_timestamp(viewed_username)
+        preferences = get_user_preferences(viewed_username, actor=user)
         refresh_state = _refresh_job_state(viewed_username)
         payload = {
             "ok": True,
-            "ts": cache.get("ts"),
-            "has_result": bool(cache.get("result")) if cache else False,
+            "ts": fetched,
+            "has_result": fetched is not None,
             "preferences": preferences,
             "viewed_username": viewed_username,
             "readonly_view": is_admin_viewing_other_user(actor=user, viewed_username=viewed_username),
@@ -717,8 +718,7 @@ def register_assignments_routes(*,
             if not requested_semesters:
                 return {"ok": False, "error": "請至少選擇一個學期"}, 400
             update_user_preferences({"semester_filter": requested_semesters})
-        prev_cache = get_assign_cache() or {}
-        prev_ts = prev_cache.get("ts") or 0
+        prev_ts = storage.assignment_cache_timestamp(username) or 0
         if not _mark_refresh_job_started(username):
             return {
                 "ok": True,

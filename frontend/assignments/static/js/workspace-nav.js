@@ -13,6 +13,11 @@ const warmed = new Set([...document.querySelectorAll('link[rel="stylesheet"],lin
   .map(asset => asset.href || asset.src));
 const nav = document.querySelector(".workspace-nav");
 if (nav?.hasAttribute("data-bundled")) assets.tasks = ["css/instant.css", "js/workbench/instant.js"];
+if (nav?.hasAttribute("data-course-bundles")) {
+  for (const key of ["announcements", "mail", "files", "timetable"]) {
+    assets[key] = assets[key].map(file => file.replace(/^js\//, "js/instant-"));
+  }
+}
 if (nav?.dataset.badges) {
   const semester = document.querySelector("[data-course-semester]");
   const update = createUnreadUpdater(nav.dataset.badges, () => semester?.value || nav.dataset.semester || "", data => {
@@ -69,6 +74,8 @@ if (rail) {
     if (!link) continue;
     const item = document.createElement("a");
     item.append(link.querySelector("svg").cloneNode(true), label);
+    item.addEventListener("pointerdown", () => warm(link), { passive: true });
+    item.addEventListener("focus", () => warm(link));
     if (link.hasAttribute("aria-current")) item.setAttribute("aria-current", "page");
     if (key === "tasks" && link.hasAttribute("aria-current")) {
       item.addEventListener("click", event => {

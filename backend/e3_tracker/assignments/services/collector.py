@@ -254,6 +254,7 @@ def annotate_result_semesters(
             course["assignments"] = []
     courses = valid_courses
     valid_all_assignments: List[Dict[str, Any]] = []
+    signatures_by_course = {}
     for item in result.get("all_assignments") or []:
         if not isinstance(item, dict):
             continue
@@ -280,13 +281,16 @@ def annotate_result_semesters(
             course_by_id[course_id] = course
         assignments = course["assignments"]
         signature = (str(item.get("url") or ""), str(item.get("title") or ""), item.get("due_ts"))
-        existing_signatures = {
-            (str(saved.get("url") or ""), str(saved.get("title") or ""), saved.get("due_ts"))
-            for saved in assignments
-            if isinstance(saved, dict)
-        }
+        if course_id not in signatures_by_course:
+            signatures_by_course[course_id] = {
+                (str(saved.get("url") or ""), str(saved.get("title") or ""), saved.get("due_ts"))
+                for saved in assignments
+                if isinstance(saved, dict)
+            }
+        existing_signatures = signatures_by_course[course_id]
         if signature not in existing_signatures:
             assignments.append(deepcopy(item))
+            existing_signatures.add(signature)
     result["courses"] = courses
     result["all_assignments"] = valid_all_assignments
     cleaned_errors: List[Dict[str, Any]] = []

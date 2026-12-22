@@ -23,6 +23,9 @@ class CourseFileService:
         self.catalog_slots = threading.BoundedSemaphore(2)
         self.message_services = message_services or {'announcements': news_service}
 
+    def navigation_catalog(self, username):
+        return self.catalog(username, self.storage.owner.load_course_index(username))
+
     def catalog(self, username, result=None):
         result = result if result is not None else (self.storage.owner.load_user_cache(username) or {}).get('result') or {}
         combined = {int(course['id']): course for course in result.get('courses', [])}
@@ -91,6 +94,8 @@ class CourseFileService:
         return self.message_snapshot(username, semester, courses)[0]
 
     def library(self, username, semester=None, *, result=None, prefer_current=False):
+        if result is None:
+            result = self.storage.owner.load_course_index(username)
         semester, courses, semesters = self.scope(username, semester, result=result, prefer_current=prefer_current)
         cache = self.storage.load(username, semester)
         running = cache['status'] == 'running' and time.time() - cache['attempt'] < 90

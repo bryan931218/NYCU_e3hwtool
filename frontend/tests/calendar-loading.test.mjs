@@ -50,7 +50,9 @@ test('workbench starts its module in the head without a blocking calendar script
   assert.match(template.split('</head>')[0], /id="workbench-script"[^>]*type="module"/);
   assert.doesNotMatch(template, /<script[^>]*fullcalendar/);
   assert.match(read('../assignments/templates/pages/web/config.html'), /calendarScriptUrl/);
-  for(const mode of ['due','course']) assert.match(template,new RegExp(`initial_view != '${mode}'`));
+  assert.match(template, /include 'assignments\/pages\/web\/tables\.html'/);
+  const tables = read('../assignments/templates/pages/web/tables.html');
+  for(const mode of ['due','course']) assert.match(tables,new RegExp(`initial_view != '${mode}'`));
   assert.match(read('../assignments/templates/components/deadline-calendar.html'), /initial_view != 'calendar'/);
 });
 

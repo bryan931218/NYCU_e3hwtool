@@ -1,0 +1,68 @@
+<section id="viewDue" class="assignment-workspace{% if initial_view != 'due' %} hidden{% endif %}">
+<div class="table-shell">
+<table id="flatTable" class="assignment-table">
+    <colgroup>
+        <col class="assignment-col-title">
+        <col class="assignment-col-due">
+        <col class="assignment-col-stats">
+        <col class="assignment-col-status">
+        <col class="assignment-col-link">
+    </colgroup>
+    <thead>
+    <tr>
+        <th scope="col">作業名稱／課程</th>
+        <th scope="col">截止時間</th>
+        <th scope="col" class="assignment-center">已繳交／總人數</th>
+        <th scope="col" class="assignment-center">狀態</th>
+        <th scope="col" class="assignment-center">操作</th>
+    </tr>
+    </thead>
+    <tbody>
+    {% for item in result.all_assignments %}
+        {{ render_assignment_row(item, item.course_title, item.semester_key, true) }}
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+</section>
+
+<section id="viewCourse"{% if initial_view != 'course' %} class="hidden"{% endif %}>
+{% for course in result.courses %}
+    <section class="card course-card{% if (course.semester_key or 'other') != selected_semester %} hidden{% endif %}" data-course-id="{{ course.id }}" data-semester="{{ course.semester_key or 'other' }}" data-assignment-count="{{ course.assignments|length }}" data-course-title="{{ course.title }}">
+    <div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+        <div>
+        <h2 title="{{ course.title }} · #{{ course.id }}">{{ course.title }}</h2>
+        </div>
+        {% if course.url %}
+            {% if user and not guest_mode and not is_admin_view %}
+            <button type="button" class="btn" data-open-course aria-haspopup="dialog">課程內容</button>
+            {% endif %}
+            <a class="btn" {% if user and not guest_mode and not is_admin_view %}hidden{% endif %} href="{{ course.url|safe_link }}" target="_blank" rel="noopener">前往課程</a>
+        {% endif %}
+    </div>
+    <div class="panel">
+        <div class="table-shell">
+        <table class="courseTable assignment-table">
+        <colgroup>
+            <col class="course-col-title">
+            <col class="course-col-due">
+            <col class="course-col-stats">
+            <col class="course-col-status">
+            <col class="course-col-link">
+        </colgroup>
+        <thead><tr><th scope="col">作業名稱</th><th scope="col">截止時間</th><th scope="col" class="assignment-center">已繳交／總人數</th><th scope="col" class="assignment-center">狀態</th><th scope="col" class="assignment-center">操作</th></tr></thead>
+        {% set render_course_rows = not fast_workbench and not snapshot_only and initial_view == 'course' and (course.semester_key or 'other') == selected_semester %}
+        <tbody{% if not render_course_rows %} data-lazy-course-rows{% endif %}>
+            {% if render_course_rows %}{% for item in course.assignments %}
+            {{ render_assignment_row(item, course.title, item.semester_key or course.semester_key) }}
+            {% endfor %}{% endif %}
+        </tbody>
+        </table>
+        </div>
+        <div class="course-empty-state hidden" data-course-empty>
+            這門課目前沒有符合篩選條件的作業。
+        </div>
+    </div>
+    </section>
+{% endfor %}
+</section>

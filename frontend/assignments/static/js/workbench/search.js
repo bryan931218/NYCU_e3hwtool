@@ -13,9 +13,13 @@ export function register(ctx) {}
 export function initialize(ctx) {
   const input = ctx.assignmentSearch;
   if (!input) return;
-  let timer;
+  let frame;
+  const cancel = () => {
+    if (window.cancelAnimationFrame) window.cancelAnimationFrame(frame);
+    else clearTimeout(frame);
+  };
   const syncQuery = () => {
-    clearTimeout(timer);
+    cancel();
     // Only browser-filled values are discarded; typed and pasted text stays intact.
     if (isBrowserAutofilled(input)) input.value = "";
     const query = input.value.trim().toLocaleLowerCase("zh-Hant");
@@ -28,8 +32,8 @@ export function initialize(ctx) {
     syncQuery();
   });
   input.addEventListener("input", () => {
-    clearTimeout(timer);
-    timer = setTimeout(syncQuery, 120);
+    cancel();
+    frame = window.requestAnimationFrame ? window.requestAnimationFrame(syncQuery) : setTimeout(syncQuery, 16);
   });
   input.addEventListener("change", syncQuery);
   input.addEventListener("animationstart", (event) => {

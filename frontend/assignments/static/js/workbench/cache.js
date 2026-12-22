@@ -1,6 +1,8 @@
 export function register(ctx) {
   ctx.fetchAndSwapContent = async function fetchAndSwapContent() {
-    const contentResponse = await fetch(window.location.href);
+    const url = new URL("/api/assignments/snapshot", window.location.href);
+    url.search = window.location.search;
+    const contentResponse = await fetch(url, { cache: "no-store", redirect: "error" });
     if (!contentResponse.ok) {
       throw new Error("無法獲取更新後的內容");
     }
@@ -9,35 +11,22 @@ export function register(ctx) {
     const parser = new DOMParser();
     const doc = parser.parseFromString(html, "text/html");
 
-    const docBody = doc.querySelector("body");
-    if (docBody) {
-      const nextTs = Number(docBody.dataset.cacheTs || "0");
-      if (!Number.isNaN(nextTs)) {
-        ctx.currentCacheTs = nextTs;
-      }
-    }
-
+    const state = doc.body.dataset;
+    const nextTs = Number(state.cacheTs);
     const newViewDue = doc.getElementById("viewDue");
-    if (newViewDue && ctx.viewDue) {
-      ctx.viewDue.innerHTML = newViewDue.innerHTML;
-    }
-
     const newViewCourse = doc.getElementById("viewCourse");
-    if (newViewCourse && ctx.viewCourse) {
-      ctx.viewCourse.innerHTML = newViewCourse.innerHTML;
+    if (state.viewUser !== document.body.dataset.viewUser ||
+        state.readonlyView !== document.body.dataset.readonlyView ||
+        !newViewDue || !newViewCourse || !Number.isFinite(nextTs)) {
+      throw new Error("頁面已變更，請重新整理");
     }
+    if (nextTs < ctx.currentCacheTs) return;
+    // Move the already parsed nodes. Serializing and parsing the whole table
+    // again blocks clicks on large multi-semester accounts.
+    ctx.viewDue.replaceChildren(...newViewDue.childNodes);
+    ctx.viewCourse.replaceChildren(...newViewCourse.childNodes);
     if (!doc.getElementById("workspaceEmpty")) {
       document.getElementById("workspaceEmpty")?.remove();
-    }
-
-    const nextCourseFilter = doc.getElementById("courseFilter");
-    if (ctx.courseFilter && nextCourseFilter) {
-      ctx.courseFilter.innerHTML = nextCourseFilter.innerHTML;
-      ctx.courseFilter.value = ctx.currentCourseFilter;
-      if (ctx.courseFilter.selectedIndex < 0) {
-        ctx.currentCourseFilter = "";
-        ctx.courseFilter.value = "";
-      }
     }
 
     const currentSemesterSelector = document.getElementById("semesterSelector");
@@ -78,33 +67,22 @@ export function register(ctx) {
       ctx.USER_PREFERENCES.semester_filter = refreshedSemesterFilters.slice();
     }
 
-    const newTotalCount = doc.getElementById("totalCount");
-    const newIgnoredCount = doc.getElementById("ignoredCount");
-
-    ["siteOnlineCount", "siteTotalCount", "siteLastUpdated"].forEach((id) => {
+    ["ignoredCount", "siteLastUpdated"].forEach((id) => {
       const current = document.getElementById(id);
       const next = doc.getElementById(id);
       if (current && next) current.textContent = next.textContent;
     });
 
-    if (newTotalCount && ctx.totalCountEl)
-      ctx.totalCountEl.textContent = newTotalCount.textContent;
-    if (newIgnoredCount && ctx.ignoredCountEl)
-      ctx.ignoredCountEl.textContent = newIgnoredCount.textContent;
-
-    const excelLink = document.querySelector(".tc-center a[download]");
-    const newExcelLink = doc.querySelector(".tc-center a[download]");
-    if (excelLink && newExcelLink) {
-      excelLink.href = newExcelLink.href;
-    } else if (newExcelLink) {
-      const tcCenter = document.querySelector(".tc-center");
-      if (tcCenter) {
-        tcCenter.innerHTML = doc.querySelector(".tc-center").innerHTML;
-      }
-    }
+    const workbook = document.getElementById("workbookExport");
+    const replacement = doc.getElementById("workbookExport");
+    if (workbook && replacement) workbook.querySelector("a").href = replacement.querySelector("a").href;
+    else if (replacement) document.getElementById("moreOperationsPanel")?.prepend(replacement);
+    else workbook?.remove();
 
     ctx.hydrateLocalAssignments();
     ctx.applyFilters();
+    ctx.currentCacheTs = nextTs;
+    document.body.dataset.cacheTs = String(nextTs);
     void ctx.refreshUserAvatar?.(true);
   };
 
@@ -209,7 +187,6 @@ export function register(ctx) {
             ctx.showToast("背景更新仍在進行，完成後會自動同步畫面。", "info");
             return;
           }
-          ctx.currentCacheTs = updateResult.ts;
         }
         await ctx.fetchAndSwapContent();
         if (!retryAfterCurrentRefresh) {
