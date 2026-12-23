@@ -42,11 +42,18 @@
 <!doctype html>
 <html lang="zh-Hant" data-theme>
 <head>
-{% include 'shared/components/security.html' %}
-{% include 'shared/components/page-transitions.html' %}
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="manifest" href="/assignment.webmanifest">
+{% set calendar_asset = url_for('frontend_asset', filename='assignments/vendor/fullcalendar-6.1.21.min.js') %}
+{% if fast_workbench %}
+<link rel="stylesheet" fetchpriority="high" href="{{ url_for('frontend_asset', filename='assignments/css/instant.css') }}">
+{% if initial_view == 'calendar' %}
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" defer fetchpriority="high" src="{{ calendar_asset }}"></script>
+{% endif %}
+<script id="workbench-script" nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" type="module" blocking="render" fetchpriority="high" src="{{ url_for('frontend_asset', filename='assignments/js/workbench/instant.js') }}"></script>
+{% endif %}
+{% include 'shared/components/security.html' %}
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" src="{{ url_for('frontend_asset', filename='shared/js/theme-init.js') }}"></script>
 {% set site_description = "E3作業追蹤系統可以幫助交大學生統整 E3 平台上的所有作業。系統會列出所有課程作業、狀態、截止日期，也能導出 Excel 或同步到 Google 日曆。" %}
 <meta name="description" content="{{ site_description }}" />
 <meta property="og:title" content="E3作業追蹤系統" />
@@ -54,13 +61,10 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23102a43'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='16' font-family='sans-serif' font-weight='700' fill='white'%3EE3%3C/text%3E%3C/svg%3E">
 <meta name="theme-color" content="#08786b" />
 <title>E3作業追蹤系統</title>
-<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" src="{{ url_for('frontend_asset', filename='shared/js/theme-init.js') }}"></script>
+{% if not fast_workbench %}
+{% include 'shared/components/page-transitions.html' %}
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='shared/css/tokens.css') }}">
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='shared/css/components.css') }}">
-{% if fast_workbench %}
-<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/instant.css') }}">
-<script id="workbench-script" nonce="{{ csp_nonce() if csp_nonce is defined else '' }}" type="module" fetchpriority="high" src="{{ url_for('frontend_asset', filename='assignments/js/workbench/instant.js') }}"></script>
-{% else %}
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/workbench.css') }}">
 {% if not guest_mode and not is_admin_view %}<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-insights.css') }}">{% endif %}
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-picker.css') }}">
@@ -81,8 +85,8 @@
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/assignment-views.css') }}">
 {% endif %}
 </head>
-<body class="desk" data-work-mode="{{ preferences.view_mode|default('due') }}" data-traffic-stats-url="{{ url_for('traffic_stats') }}" data-has-cache="{{ 1 if result else 0 }}" data-cache-ts="{{ cache_ts or 0 }}" data-readonly-view="{{ 1 if is_admin_view else 0 }}" data-view-user="{{ viewed_username or '' }}">
-<div class="loader-wrap" id="loader">
+<body class="desk" data-work-mode="{{ initial_view }}" data-traffic-stats-url="{{ url_for('traffic_stats') }}" data-has-cache="{{ 1 if result else 0 }}" data-cache-ts="{{ cache_ts or 0 }}" data-readonly-view="{{ 1 if is_admin_view else 0 }}" data-view-user="{{ viewed_username or '' }}">
+<div class="loader-wrap" id="loader" hidden>
     <div class="loader-content">
         <div class="loader" aria-label="載入中"></div>
         <p class="loader-message">載入中...</p>

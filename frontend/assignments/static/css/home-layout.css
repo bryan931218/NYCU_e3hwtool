@@ -1,3 +1,5 @@
+.desk #loader[hidden] { display:none; }
+body.desk { animation:none; }
 .desk:not([data-work-mode="overview"]) #arrangeHome, .overview .tile-off { display:none !important; }
 #viewOverview { container:home / inline-size; }
 .desk-mobile-nav:not(:has(a:not([hidden],.tile-off))) { display:none; }
@@ -6,6 +8,9 @@
 #deskCourses { position:relative; }
 #deskCourses .course-spare { display:none; }
 @container home (min-width:900px) {
+  /* Default lanes before JS applies the saved widths. */
+  .desk-grid:not(.packed) > :is([data-tile="agenda"], [data-tile="messages"]) { --width:4; }
+  .desk-grid:not(.packed) > :is([data-tile="today"], [data-tile="courses"]) { --col:5; --width:2; }
   #deskCourses .course-spare { display:grid; }
   #deskCourses .course-spare:not(.fits) { position:absolute; inset:0 0 auto; visibility:hidden; }
   .desk-grid { --desktop:1; grid-template-columns:repeat(6,minmax(0,1fr)); gap:18px; }

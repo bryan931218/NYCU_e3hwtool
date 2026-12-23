@@ -74,6 +74,8 @@
 .assignment-table tr > :is(td,th) { min-width:0; display:block; border:0; background:transparent; padding:0; text-align:left; }
 .assignment-table thead th { font-size:12px; color:var(--muted); font-weight:600; }
 .assignment-table tbody tr { content-visibility:auto; contain-intrinsic-block-size:auto 90px; transition:background-color .15s; }
+/* Measure the first screen instead of estimating its row heights. */
+.assignment-table tbody tr:nth-child(-n+12 of :not(.hidden)) { content-visibility:visible; }
 .assignment-table tbody tr:hover { background:color-mix(in srgb,var(--primary) 4%,var(--card)); }
 #flatTable tbody tr::before { content:""; position:absolute; inset:18px auto 18px 0; width:4px; border-radius:0 4px 4px 0; background:var(--course-accent); }
 .assignment-table .assignment-cell-main { display:flex; flex-direction:column; gap:5px; }

@@ -30,6 +30,7 @@ export function register(ctx) {
     if (ctx.loaderMessageEl) {
       ctx.loaderMessageEl.textContent = message;
     }
+    ctx.loader.hidden = false;
     ctx.loader.classList.add("active");
     document.body.classList.add("ui-locked");
   };
@@ -37,6 +38,7 @@ export function register(ctx) {
   ctx.hideLoader = function hideLoader() {
     if (!ctx.loader) return;
     ctx.loader.classList.remove("active");
+    ctx.loader.hidden = true;
     document.body.classList.remove("ui-locked");
     if (ctx.loaderMessageEl) {
       ctx.loaderMessageEl.textContent = "載入中...";

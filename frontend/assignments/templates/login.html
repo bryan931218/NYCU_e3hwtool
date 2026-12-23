@@ -15,6 +15,10 @@
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/login-session-guide.css') }}">
 {% include 'shared/components/e3-page-head.html' %}
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/login.css') }}">
+{% if workbench_built %}
+<link rel="prefetch" as="style" href="{{ url_for('frontend_asset', filename='assignments/css/instant.css') }}">
+<link rel="prefetch" as="script" href="{{ url_for('frontend_asset', filename='assignments/js/workbench/instant.js') }}">
+{% endif %}
 </head>
 <body class="login-page" data-traffic-stats-url="{{ url_for('traffic_stats') }}">
 <div class="toast-container" id="toastContainer"></div>

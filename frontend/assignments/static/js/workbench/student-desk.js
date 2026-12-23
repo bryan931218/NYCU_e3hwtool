@@ -75,7 +75,7 @@ export function initStudentDesk(ctx, root) {
       quizStatus.hidden = !data.partial;
       quizStatus.textContent = data.partial ? "部分課程未提供測驗資料。" : "";
       if (ctx.currentViewMode === "calendar") ctx.syncDeadlineCalendar();
-      else ctx.syncOverview();
+      else ctx.syncOverview({ agendaOnly: true });
       return data;
     }).catch(error => {
       if (generation !== quizGeneration || semester !== term()) return;

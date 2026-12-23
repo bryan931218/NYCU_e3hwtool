@@ -33,8 +33,12 @@ const css = 'css/instant.css';
 const template = await readFile(root + '../templates/web.html', 'utf8');
 const nav = await readFile(root + '../templates/components/nav-assets.html', 'utf8');
 const head = template.split('</head>')[0].replace("{% include 'assignments/components/nav-assets.html' %}", nav);
-const styles = [...head.matchAll(/filename='assignments\/(css\/[\w-]+\.css)'/g)]
+const pageStyles = [...head.matchAll(/filename='assignments\/(css\/[\w-]+\.css)'/g)]
   .map(match => match[1]).filter(file => file !== css);
+const styles = [
+  ...['page-transitions', 'tokens', 'components'].map(name => '../../shared/static/css/' + name + '.css'),
+  ...pageStyles,
+];
 if (!styles.includes('css/workbench.css') || !styles.includes('css/workspace-nav.css')) {
   throw new Error('Missing workbench styles');
 }

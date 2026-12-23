@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { initialize as startWorkbench } from '../assignments/static/js/workbench/startup.js';
+import { register as registerCache } from '../assignments/static/js/workbench/cache.js';
 import { adjacentDeadlines, loadCalendarLibrary } from '../assignments/static/js/workbench/deadline-calendar.js';
 
 test('empty days suggest matching deadlines across months, then fall back to recent dates', () => {
@@ -48,7 +50,9 @@ test('workbench starts its module in the head without a blocking calendar script
   const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
   const template=read('../assignments/templates/web.html');
   assert.match(template.split('</head>')[0], /id="workbench-script"[^>]*type="module"/);
-  assert.doesNotMatch(template, /<script[^>]*fullcalendar/);
+  assert.match(template, /{% if initial_view == 'calendar' %}\s*<script[^>]*defer[^>]*src="{{ calendar_asset }}"[^>]*><\/script>\s*{% endif %}/);
+  assert.match(template, /type="module" blocking="render"[^>]*instant\.js/);
+  assert.match(template, /id="loader" hidden/);
   assert.match(read('../assignments/templates/pages/web/config.html'), /calendarScriptUrl/);
   assert.match(template, /include 'assignments\/pages\/web\/tables\.html'/);
   const tables = read('../assignments/templates/pages/web/tables.html');
@@ -65,4 +69,45 @@ test('workbench module preloads cover its direct dependencies and preserve CSP n
     assert.ok(head.includes(`'workbench/${name}'`), `Preload ${name} without an import waterfall`);
   }
   for (const name of ['content-motion', 'course-message-unread']) assert.ok(head.includes(`'${name}'`));
+});
+
+test('entry uses the account snapshot clock and never skips a missing first sync', (t) => {
+  const requests = [], waits = [];
+  const ctx = {
+    config: { serverNow: 5000 }, currentCacheTs: 4101, hasCache: true,
+    currentSemesterFilters: ['115-1'], refreshAssignments: (...args) => requests.push(args),
+  };
+  const previous = globalThis.window;
+  globalThis.window = { addEventListener() {} };
+  t.after(() => { if (previous === undefined) delete globalThis.window; else globalThis.window = previous; });
+  t.mock.method(globalThis, 'setTimeout', (fn, delay) => { waits.push(delay); fn(); });
+  startWorkbench(ctx);
+  startWorkbench({ ...ctx, currentCacheTs: 4100 });
+  startWorkbench({ ...ctx, hasCache: false });
+  startWorkbench({ ...ctx, currentCacheTs: 0, IS_GUEST: true });
+  startWorkbench({ ...ctx, currentCacheTs: 0, IS_READONLY_VIEW: true });
+  assert.deepEqual(waits, [1000, 0]);
+  assert.deepEqual(requests, [
+    [true, ['115-1'], false, { silent: true }],
+    [true, ['115-1'], false, { silent: false }],
+  ]);
+});
+
+test('automatic refresh updates the page without the manual progress or success prompts', async (t) => {
+  const events = [];
+  const previous = globalThis.document;
+  globalThis.document = { querySelectorAll: () => [] };
+  t.after(() => { if (previous === undefined) delete globalThis.document; else globalThis.document = previous; });
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({ ok: true }) }));
+  const ctx = {
+    config: { assignmentsUrl: '/api/assignments' }, normalizeSemesterFilters: () => ['115-1'],
+    showToast: (_, kind) => events.push(kind),
+    bgRefreshIndicator: { classList: { add: () => events.push('progress'), remove() {} } },
+  };
+  registerCache(ctx);
+  ctx.fetchAndSwapContent = async () => events.push('updated');
+  await ctx.refreshAssignments(true, ['115-1'], false, { silent: true });
+  assert.deepEqual(events, ['updated']);
+  await ctx.refreshAssignments(true);
+  assert.deepEqual(events.slice(1), ['progress', 'updated', 'success']);
 });

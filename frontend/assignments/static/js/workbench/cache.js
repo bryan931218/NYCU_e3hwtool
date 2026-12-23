@@ -81,6 +81,7 @@ export function register(ctx) {
 
     ctx.hydrateLocalAssignments();
     ctx.applyFilters();
+    ctx.hasCache = !doc.getElementById("workspaceEmpty");
     ctx.currentCacheTs = nextTs;
     document.body.dataset.cacheTs = String(nextTs);
     void ctx.refreshUserAvatar?.(true);
@@ -141,6 +142,7 @@ export function register(ctx) {
     background = true,
     semesterFilters = ctx.currentSemesterFilters,
     includeArchived = false,
+    { silent = false } = {},
   ) {
     if (ctx.refreshInFlight) {
       return;
@@ -155,8 +157,7 @@ export function register(ctx) {
       });
     try {
       if (background) {
-        ctx.bgRefreshIndicator &&
-          ctx.bgRefreshIndicator.classList.add("active");
+        if (!silent) ctx.bgRefreshIndicator?.classList.add("active");
       } else {
         ctx.showLoader("資料更新中，請稍候...");
       }
@@ -184,12 +185,12 @@ export function register(ctx) {
         if (response.background) {
           const updateResult = await ctx.waitForCacheUpdate(prevTs);
           if (updateResult.pending) {
-            ctx.showToast("背景更新仍在進行，完成後會自動同步畫面。", "info");
+            if (!silent) ctx.showToast("背景更新仍在進行，完成後會自動同步畫面。", "info");
             return;
           }
         }
         await ctx.fetchAndSwapContent();
-        if (!retryAfterCurrentRefresh) {
+        if (!silent && !retryAfterCurrentRefresh) {
           ctx.showToast(
             includeArchived ? "舊學期已載入" : "資料已成功更新",
             "success",
@@ -228,6 +229,7 @@ export function register(ctx) {
               background,
               normalizedSemesters,
               includeArchived,
+              { silent },
             ),
           100,
         );

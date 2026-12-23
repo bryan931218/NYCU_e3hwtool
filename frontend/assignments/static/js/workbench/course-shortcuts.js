@@ -97,6 +97,7 @@ export function courseShortcuts(ctx, root, live) {
       localStorage.setItem(key, JSON.stringify({ pins, slots, hidden, ...changes }));
       restore();
       render();
+      ctx.packHome?.();
       return true;
     } catch {
       const error = "此裝置無法儲存，請允許瀏覽器使用本機儲存空間。";
@@ -121,8 +122,6 @@ export function courseShortcuts(ctx, root, live) {
     const current = key;
     if (syncButton) syncButton.disabled = true;
     status.textContent = "正在同步校方課表…";
-    const notice = byId("dailySlots")?.querySelector("p");
-    if (notice && !slots.length) notice.textContent = status.textContent;
     try {
       const data = await live.weekly(controller.signal);
       if (controller !== sync || current !== key || ctx.currentSemesterFilters[0] !== semester) return;
@@ -130,7 +129,8 @@ export function courseShortcuts(ctx, root, live) {
       const scheduled = [...meetings.values()].filter(times => times.some(t => weekDays.includes(t.day))).length;
       if (meetings.size) {
         restore();
-        if (!save({ slots: mergeMeetings(slots, meetings, hidden) })) {
+        const merged = mergeMeetings(slots, meetings, hidden);
+        if (JSON.stringify(merged) !== JSON.stringify(slots) && !save({ slots: merged })) {
           status.textContent = "無法儲存課表，請允許瀏覽器儲存資料。";
           return;
         }
@@ -150,9 +150,6 @@ export function courseShortcuts(ctx, root, live) {
       }
     } finally {
       if (controller === sync && syncButton) syncButton.disabled = false;
-      if (controller === sync && refreshAfter && notice?.isConnected && !slots.length) {
-        notice.textContent = "尚無時段，可到週課表確認。";
-      }
     }
   }
 

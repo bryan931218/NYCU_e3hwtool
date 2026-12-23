@@ -5,6 +5,7 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY frontend/build-workbench.mjs ./
 COPY frontend/assignments/ ./assignments/
+COPY frontend/shared/static/css/ ./shared/static/css/
 RUN node build-workbench.mjs
 
 FROM python:3.12-bookworm

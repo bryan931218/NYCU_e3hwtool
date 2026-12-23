@@ -1,24 +1,18 @@
+const freshSeconds = 15 * 60;
+
 export function register(ctx) {}
 
 export function initialize(ctx) {
   if (!ctx.IS_GUEST && !ctx.IS_READONLY_VIEW) {
-    setTimeout(() => {
-      try {
-        const lastAutoRefresh = Number(
-          localStorage.getItem("e3_last_auto_refresh_ts") || "0",
-        );
-        const now = Date.now();
-        if (
-          Number.isNaN(lastAutoRefresh) ||
-          now - lastAutoRefresh > 15 * 60 * 1000
-        ) {
-          localStorage.setItem("e3_last_auto_refresh_ts", String(now));
-          ctx.refreshAssignments(true);
-        }
-      } catch (err) {
-        ctx.refreshAssignments(true);
-      }
-    }, 1000);
+    // Use the same clock as the account snapshot. A different browser or
+    // account must not suppress a first sync, and fresh data needs no refetch.
+    const age = (ctx.config.serverNow || Date.now() / 1000) - ctx.currentCacheTs;
+    const fresh = ctx.hasCache && ctx.currentCacheTs > 0 && age >= 0 && age < freshSeconds;
+    if (!fresh) {
+      setTimeout(() => {
+        ctx.refreshAssignments(true, ctx.currentSemesterFilters, false, { silent: ctx.hasCache });
+      }, ctx.hasCache ? 1000 : 0);
+    }
   }
 
   window.addEventListener("orientationchange", function () {

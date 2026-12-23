@@ -371,10 +371,11 @@ export function initialize(ctx) {
   ctx.overviewForSync = () => shown.filter(i => i.row && i.deadline).map(i => ({
     uid: i.uid, course: i.course, title: i.title, due: i.row.dataset.due, status: ctx.STATUS_FILTER_LABELS[i.status],
   }));
-  ctx.syncOverview = () => {
+  ctx.syncOverview = ({ agendaOnly = false } = {}) => {
     if (ctx.currentViewMode !== "overview") return;
     if (term !== ctx.currentSemesterFilters[0]) {
       term = ctx.currentSemesterFilters[0];
+      agendaOnly = false;
       group = "next"; offset = 0; day = ""; limit = pageSize; search.value = "";
     }
     now = Math.floor(Date.now() / 1000);
@@ -384,7 +385,8 @@ export function initialize(ctx) {
     items = deskItems(document.querySelectorAll("#flatTable tbody tr[data-uid]"), ctx.currentSemesterFilters,
       ctx.getIgnoredAssignmentUidSet(), events, live.quizzes(), now);
     renderAgenda();
-    renderCourses(term);
+    if (!agendaOnly) renderCourses(term);
     renderWidgets(items, today, now);
+    ctx.packHome?.();
   };
 }

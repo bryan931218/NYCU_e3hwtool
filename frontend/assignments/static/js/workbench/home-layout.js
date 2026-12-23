@@ -151,10 +151,11 @@ export function initLayout(ctx, root) {
       }
     }
     for (const cell of plan) position(elements.get(cell.id), cell);
-    if ("ResizeObserver" in window) pack();
   }
+  // syncOverview packs after populating the cards, including after edits.
   apply();
   if ("ResizeObserver" in window) {
+    ctx.packHome = pack;
     let frame;
     const resize = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
