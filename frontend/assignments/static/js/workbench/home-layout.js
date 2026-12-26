@@ -7,9 +7,9 @@ const tiles = {
   courses: ["我的課程", 2],
   messages: ["公告與信件", 4],
   exams: ["近期考試", 3, "考試日期與測驗截止"],
-  progress: ["學期進度", 3, "各課作業完成比例"],
+  deadlines: ["到期日", 3, "依日期查看待交作業與代辦"],
   scores: ["作業成績", 3, "已評分作業與評語"],
-  links: ["常用連結", 3, "自訂共筆或課程網址"],
+  month: ["迷你日曆", 3, "點選日期查看作業、考試與測驗"],
 };
 const widths = new Map([[2, "1/3 寬"], [3, "半寬"], [4, "2/3 寬"], [6, "全寬"]]);
 
@@ -209,7 +209,10 @@ export function initLayout(ctx, root) {
       const label = node("label");
       const caption = node("span", name);
       if (tiles[tile.id][2]) caption.append(node("small", tiles[tile.id][2]));
-      label.append(visible, caption);
+      const art = elements.get(tile.id).querySelector(".tile-art");
+      label.append(visible);
+      if (art) label.append(art.cloneNode(true));
+      label.append(caption);
       const width = node("select");
       width.setAttribute("aria-label", name + "寬度");
       for (const [value, title] of widths) width.add(new Option(title, value, false, value === tile.span));
@@ -282,6 +285,12 @@ export function initLayout(ctx, root) {
         !window.confirm("要放棄未儲存的版面調整嗎？")) event.preventDefault();
   });
   for (const close of editor.querySelectorAll("[data-layout-close]")) close.onclick = () => editor.close();
+  editor.querySelector("#layoutDates")?.addEventListener("click", () => {
+    const order = ["banner", "deadlines", "month", "messages", "today", "courses", "agenda"];
+    draft = readLayout(ids, order.map(id => ({ id, span: tiles[id][1] })));
+    autoFill.checked = true;
+    draw();
+  });
   editor.querySelector("#layoutReset").onclick = () => { draft = readLayout(ids); autoFill.checked = true; draw(); };
   save.onclick = () => {
     try { localStorage.setItem(key, JSON.stringify({ tiles: draft, fill: autoFill.checked })); }

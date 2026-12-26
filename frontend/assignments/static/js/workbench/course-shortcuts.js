@@ -158,7 +158,9 @@ export function courseShortcuts(ctx, root, live) {
     const row = node("div", "", "course-access");
     row.style.setProperty("--accent", ctx.courseAccent("e3:" + id));
     const name = title(id);
-    const anchor = root.dataset.studentApi ? button(name, () => live.openCourse(card, mainPanel))
+    const hub = document.querySelector('#workspaceNav [data-destination="hub"]');
+    const anchor = root.dataset.studentApi && hub ? link(name, "/courses?" + new URLSearchParams({semester:card.dataset.semester, course:id}))
+      : root.dataset.studentApi ? button(name, () => live.openCourse(card, mainPanel))
       : link(name, card.querySelector("a")?.href, true);
     anchor.className = "course-name";
     anchor.title = card.dataset.courseTitle;

@@ -4,6 +4,8 @@ export function recentlyUpdated(timestamp, now = Date.now() / 1000) {
 }
 
 const paths = {
+  members: "M15 21v-2a6 6 0 0 0-12 0v2m10-14a4 4 0 1 1-8 0 4 4 0 0 1 8 0zm4-4a4 4 0 0 1 0 8m1 3q4 1 4 7",
+  list: "M4 5h1m4 0h11M4 12h1m4 0h11M4 19h1m4 0h11",
   star: "m12 2 3 6.5 7 1-5 5 1.2 7-6.2-3.4L5.8 21.5l1.2-7-5-5 7-1z",
   bell: "M5 10a7 7 0 1 1 14 0v5l2 3H3l2-3zm5 11q2 2 4 0",
   award: "M7 3h10v5a5 5 0 0 1-10 0zM7 5H3v1q0 5 5 5m9-6h4v1q0 5-5 5m-4 2v5m-5 3 1-3h8l1 3z",

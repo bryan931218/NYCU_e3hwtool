@@ -2,6 +2,7 @@ import { createUnreadUpdater, updateUnreadIndicator } from "./course-message-unr
 
 // Warm only public static files on intent. Private pages are always requested on navigation.
 const assets = {
+  hub: ["css/course-hub.css", "js/course-hub.js"],
   timetable: ["css/timetable.css", "js/timetable.js"],
   tasks: ["css/workbench.css", "css/overview.css", "js/workbench/index.js"],
   announcements: ["css/course-announcements.css", "js/course-announcements.js"],
@@ -14,7 +15,7 @@ const warmed = new Set([...document.querySelectorAll('link[rel="stylesheet"],lin
 const nav = document.querySelector(".workspace-nav");
 if (nav?.hasAttribute("data-bundled")) assets.tasks = ["css/instant.css", "js/workbench/instant.js"];
 if (nav?.hasAttribute("data-course-bundles")) {
-  for (const key of ["announcements", "mail", "files", "timetable"]) {
+  for (const key of ["announcements", "mail", "files", "timetable", "hub"]) {
     assets[key] = assets[key].map(file => file.replace(/^js\//, "js/instant-"));
   }
 }
@@ -69,7 +70,7 @@ if (rail) {
   dock.className = "campus-dock";
   dock.setAttribute("aria-label", "常用分頁");
   const shortcuts = new Map();
-  for (const [key, label] of [["tasks","作業"],["timetable","課表"],["files","附件"],["announcements","公告"]]) {
+  for (const [key, label] of [["tasks","作業"],["timetable","課表"],["files","附件"],["hub","課程"],["announcements","公告"]]) {
     const link = nav.querySelector('[data-destination="' + key + '"]');
     if (!link) continue;
     const item = document.createElement("a");
@@ -184,7 +185,7 @@ if (version) {
 
 document.addEventListener("click", event => {
   if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  const anchor = event.target.closest("dialog a[href], .course-jumps a[href], #deskInbox a[href]");
+  const anchor = event.target.closest("dialog a[href], .course-jumps a[href], #deskInbox a[href], #hubBody .hub-message");
   if (!anchor || anchor.target || anchor.hasAttribute("download")) return;
   const url = new URL(anchor.href);
   if (url.origin !== location.origin || url.hash === "#preview") return;
@@ -219,12 +220,12 @@ document.addEventListener("click", event => {
     return;
   }
   if (dialog.querySelector(".send-close:disabled") || dialog.matches("[aria-busy=true]")) return;
-  if (dialog.matches("#deskBookmarks,#deskWeekly,.course-reader") && dialog.dataset.edited === "1" &&
+  if (dialog.matches("#deskWeekly,.course-reader") && dialog.dataset.edited === "1" &&
       !window.confirm("尚有未儲存的修改，確定要關閉嗎？")) return;
   if (dialog.dispatchEvent(new Event("backdrop-dismiss", {cancelable:true}))) dialog.close();
 }, true);
 document.addEventListener("input", event => {
-  const dialog = event.target.closest("#deskBookmarks,#deskWeekly,.course-reader");
+  const dialog = event.target.closest("#deskWeekly,.course-reader");
   if (dialog) dialog.dataset.edited = "1";
 });
 document.addEventListener("close", event => {

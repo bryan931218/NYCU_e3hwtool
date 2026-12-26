@@ -436,12 +436,62 @@ class StudentDeskTests(unittest.TestCase):
         self.assertEqual(self.client.post("/preferences", json={"viewMode": "calendar"}).json["preferences"]["view_mode"], "calendar")
         self.assertEqual(self.client.post("/preferences", json={"viewMode": "overview"}).json["preferences"]["view_mode"], "overview")
 
+    def test_course_hub_private_snapshot(self):
+        result = self.client.get("/courses?semester=115-1&course=10")
+        self.assertEqual(result.status_code, 200)
+        self.assertIn("no-store", result.headers["Cache-Control"])
+        self.assertNotIn(b"synthetic-test-token", result.data)
+        soup = BeautifulSoup(result.data, "html.parser")
+        self.assertEqual(len(soup.select("#hubNav button")), 10)
+        courses = json.loads(soup.select_one("#hubData").string)
+        self.assertEqual(courses[0]["tasks"][0]["module"], 100)
+        self.api.assert_not_called()
+        self.storage.save_web_session("desk", "student", is_guest=True)
+        self.assertEqual(self.client.get("/courses").status_code, 403)
+
+    def test_hub_checks_membership_and_minimizes_roster(self):
+        for panel in ("members", "outline", "syllabus", "quizzes", "forum", "discussion"):
+            args = {"module": 7} if panel in ("forum", "discussion") else {}
+            self.assertEqual(self.read(panel, course=12, **args).status_code, 404)
+        self.assertEqual(self.read("members", course=10, page=-1).status_code, 400)
+        self.api.assert_not_called()
+        self.api.return_value = [{"fullname": "同學", "roles": [{"name": "學生"}],
+                                  "email": "hidden@example.org", "id": 43}] * 41
+        result = self.read("members", course=10, page=1).json
+        self.assertTrue(result["more"])
+        self.assertEqual(result["members"], [{"name": "同學", "roles": ["學生"]}] * 40)
+        self.assertEqual(self.api.call_args.kwargs["options[0][value]"], 40)
+
+    def test_hub_distinguishes_public_syllabus_and_visible_modules(self):
+        source = {"location": "評量方式", "lines": ["期末考 50%", "報告 50%"], "url": "https://timetable.nycu.edu.tw/"}
+        with patch("e3_tracker.assignments.services.student_desk.outline_sources", return_value=([source], False)):
+            result = self.read("syllabus", course=10).json
+        self.assertEqual(result["outline"][0]["content"].splitlines(), source["lines"])
+        self.api.return_value = [{"name": "第一週", "summary": "<p>課程說明</p>", "modules": [
+            {"id": 100, "modname": "assign", "name": "HW1"},
+            {"id": 101, "modname": "quiz", "name": "測驗"},
+            {"id": 102, "modname": "label", "description": "提醒"},
+            {"id": 103, "modname": "resource", "uservisible": False}]},
+            {"name": "尚未開放", "visible": False}]
+        data = self.read("outline", course=10).json
+        self.assertEqual([i["title"] for i in data["materials"]], ["HW1", "測驗", "提醒"])
+        self.assertEqual(data["sections"], [{"section": "第一週", "section_index": 0, "summary": "課程說明"}])
+
+    def test_hub_forum_and_discussion_scoped_to_course(self):
+        post = {"courseid": 10, "posts": [{"discussionid": 99, "message": "<p>請先閱讀</p>"}]}
+        self.api.side_effect = [[{"id": 22, "course": 10, "cmid": 31}],
+                                {"discussions": [{"discussion": 99, "name": "分組"}]}, post, dict(post, courseid=12)]
+        forum = self.read("forum", course=10, module=31).json
+        self.assertEqual(forum["threads"][0]["title"], "分組")
+        self.assertIn("請先閱讀", self.read("discussion", course=10, module=99).json["content"])
+        self.assertEqual(self.read("discussion", course=10, module=99).status_code, 502)
+
     def test_timetable_is_private_and_scoped_to_the_selected_semester(self):
         home = BeautifulSoup(self.client.get("/").data, "html.parser")
         self.assertIsNotNone(home.select_one("#arrangeHome"))
         self.assertEqual(len(home.select(".desk-grid > [data-tile]:not(.tile-off)")), 5)
         self.assertEqual({node["data-tile"] for node in home.select(".desk-grid > .tile-off")},
-                         {"exams", "scores", "progress", "links"})
+                         {"exams", "scores", "deadlines", "month"})
         self.assertIsNone(home.select_one("#openReview,#deliveryReview,#detailZip,#zipTemplate"))
         self.assertIsNotNone(home.find(id="submissionTemplate").find(class_="send-audit"))
         self.assertIsNone(home.select_one("#deskWeekly"))
@@ -473,6 +523,10 @@ class StudentDeskTests(unittest.TestCase):
         self.storage.save_user_preferences("student", {"semester_filter": ["115-1"]})
         page = BeautifulSoup(self.client.get("/courses/messages?semester=114-2&tab=mail").data, "html.parser")
         self.assertEqual(page.select_one("#workspaceNav [aria-current]")["data-destination"], "mail")
+        hub_url = page.select_one('[data-destination="hub"]')["href"]
+        self.assertIn("semester=114-2", hub_url)
+        hub = BeautifulSoup(self.client.get(hub_url).data, "html.parser")
+        self.assertEqual([c["id"] for c in json.loads(hub.select_one("#hubData").string)], [20])
         settings = page.select_one('[data-destination="notifications"]')["href"]
         self.assertIn("semester=114-2", settings)
         page = BeautifulSoup(self.client.get(settings).data, "html.parser")

@@ -6,6 +6,7 @@
     <p>在預覽拖曳可交換位置與寬度。下方清單可排序，手機依清單顯示。</p>
     <label class="layout-fill"><input id="layoutFill" type="checkbox" aria-describedby="layoutHint">自動對齊並補滿空欄</label>
     <p id="layoutHint" aria-live="polite"></p>
+    {% if user and not guest_mode %}<button type="button" id="layoutDates">套用「到期日＋迷你日曆」版面</button>{% endif %}
     <div id="layoutPreview" aria-hidden="true"></div>
     <div id="layoutList"></div>
     <p role="alert" hidden></p>

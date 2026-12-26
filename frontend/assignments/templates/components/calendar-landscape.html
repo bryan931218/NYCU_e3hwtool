@@ -1,0 +1,24 @@
+<svg class="calendar-landscape" aria-hidden="true" viewBox="0 0 248 92" fill="none">
+  <circle cx="170" cy="38" r="24" fill="var(--sun)"/>
+  <path fill="#fff" opacity=".88" d="M64 28q2-6 12-6c3-10 19-10 22 0 8 0 13 2 14 6zm130-8q4-5 10-4c3-10 16-9 19 0q10 0 11 4z"/>
+  <path stroke="var(--forest)" stroke-linecap="round" stroke-width="1.5" d="M115 16q5-1 8 4 2-6 7-7m4 13q3-1 6 3 1-5 5-5"/>
+  <path fill="var(--ridge)" d="M0 92Q55 76 89 51T143 39L170 53Q198 32 216 37L248 22V92Z"/>
+  <path fill="var(--hill)" d="M0 92Q41 56 88 60T161 62Q208 46 248 49V92Z"/>
+  <path d="M31 92Q87 66 178 76L248 67V92Z" fill="var(--forest)"/>
+  <path d="M63 92L233 72M83 92l144-16" stroke="#fff" opacity=".55" stroke-width="2"/>
+  <g transform="translate(102 53) rotate(-4)">
+    <rect x="1" y="5" width="91" height="18" rx="5" fill="#273f50"/>
+    <path d="M0 17V3q0-3 4-3h79q7 0 9 12v5Z" fill="#fff9e5"/>
+    <path d="M0 14h92v5H0z" fill="#eb7054"/>
+    <path stroke="#244655" stroke-width="6" stroke-dasharray="7 3" d="M4 8H81"/>
+    <path d="M84 5h6l2 6h-8Z" fill="#244655"/>
+    <path stroke="#294f56" stroke-width="2" d="M44 0v19"/>
+    <path d="M15 0l6-6 6 6m-11-6h10" stroke="#37535a"/>
+  </g>
+  <g fill="var(--forest)">
+    {% for x,y,k in [(80,83,0.8),(67,87,0.6),(223,85,1.1),(235,91,0.7),(209,85,0.62)] %}
+    <g transform="translate({{ x }} {{ y }}) scale({{ k }})"><path d="M-2 0v-8h-8l5-13h-3L0-48l8 27H5l5 13H2v8Z"/></g>
+    {% endfor %}
+    <path d="M173 92q44-17 75-17v17z"/>
+  </g>
+</svg>

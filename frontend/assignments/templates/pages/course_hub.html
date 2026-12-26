@@ -1,0 +1,49 @@
+{% extends "assignments/pages/course_workspace.html" %}
+{% block page_assets %}
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-resources.css') }}">
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/course-hub.css') }}">
+<script nonce="{{ csp_nonce() }}" type="module" src="{{ url_for('frontend_asset', filename='assignments/js/instant-course-hub.js' if course_pages_built else 'assignments/js/course-hub.js') }}"></script>
+{% endblock %}
+{% block page_content %}
+{% if courses %}
+<div id="courseHub" data-api="{{ url_for('student_desk') }}" data-mobile="{{ 1 if mobile_api else 0 }}">
+    <div class="hub-pickers">
+        <label>學期<select data-course-semester id="hubTerm">
+            {% for term in semesters %}<option value="{{ term.key }}" {% if term.key == workspace_semester %}selected{% endif %}>{{ term.label or term.key }}</option>{% endfor %}
+        </select></label>
+        <label>課程<select id="hubCourse">
+            {% for course in courses %}<option value="{{ course.id }}"{% if request.args.get('course') == course.id|string %} selected{% endif %}>{{ course.title }}</option>{% endfor %}
+        </select></label>
+    </div>
+    <div class="hub-surface">
+        <aside class="hub-aside">
+            <nav id="hubNav" aria-label="課程功能">
+            {% for group, items in [
+                ('課程資訊', [('syllabus','課程綱要','book'),('members','成員','members'),('announcements','公告列表','news'),('mail','我的郵件','mail')]),
+                ('學習內容', [('outline','大綱列表','list'),('materials','教材列表','folder'),('tasks','作業列表','edit'),('forums','討論區列表','discussion'),('quizzes','試卷列表','quiz')]),
+                ('評量', [('grades','成績','award')])
+            ] %}
+                <div><h2>{{ group }}</h2>
+                {% for key, label, glyph in items %}
+                <button type="button" data-section="{{ key }}" data-glyph="{{ glyph }}">{{ label }}</button>
+                {% endfor %}</div>
+            {% endfor %}
+            </nav>
+        </aside>
+        <div class="hub-main">
+            <header class="hub-title">
+                <div class="hub-course-name"><h2 id="hubName"></h2><a id="hubFiles" href="{{ url_for('course_files_page', semester=workspace_semester) }}">課程附件</a></div>
+                <div id="hubSummary"></div>
+            </header>
+            <section class="hub-panel" aria-labelledby="hubHeading">
+                <header><h3 id="hubHeading"></h3><button type="button" id="hubRefresh">重新整理</button></header>
+                <div id="hubBody" aria-live="polite"></div>
+            </section>
+        </div>
+    </div>
+    <script nonce="{{ csp_nonce() }}" type="application/json" id="hubData">{{ courses|tojson }}</script>
+</div>
+{% else %}
+<p>尚未同步課程。<a href="{{ url_for('index') }}">前往作業追蹤更新</a></p>
+{% endif %}
+{% endblock %}

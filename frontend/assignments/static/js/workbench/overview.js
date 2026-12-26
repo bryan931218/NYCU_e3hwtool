@@ -1,7 +1,7 @@
 import { adjacentCalendarDay, calendarAssignments, courseName, quizDeadlines, taipeiDeadline, withCourseSchedule } from "./deadline-calendar.js";
 import { initStudentDesk, node, button, link } from "./student-desk.js";
 import { icon } from "../course-resources.js";
-import { initWidgets } from "./home-widgets.js";
+import { deadlineDay, initWidgets } from "./home-widgets.js";
 import { initLayout } from "./home-layout.js";
 import { courseShortcuts } from "./course-shortcuts.js";
 const byId = id => document.getElementById(id);
@@ -93,13 +93,6 @@ export function initialize(ctx) {
   function updateReset() {
     reset.hidden = !day && (!offset || dates.hidden);
     reset.textContent = day ? shortDate(day) + " ×" : "回今天";
-  }
-
-  function deadlineDay(item) {
-    const when = item.deadline;
-    if (!when) return "";
-    return when.time === "00:00" && !["quiz", "exam"].includes(item.status) && item.dueTs % 60 === 0
-      ? adjacentCalendarDay(when.day, -1) : when.day;
   }
 
   function inspect(item) {

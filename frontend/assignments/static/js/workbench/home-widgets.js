@@ -1,120 +1,29 @@
 import { button, node } from "./student-desk.js";
-import { courseName } from "./deadline-calendar.js";
+import { adjacentCalendarDay, courseName } from "./deadline-calendar.js";
 import { icon } from "../course-resources.js";
 
-export function courseProgress(items) {
-  const groups = new Map();
-  for (const item of items) {
-    if (!item.row || item.row.dataset.semester === "custom") continue;
-    const key = item.courseKey;
-    if (!groups.has(key)) groups.set(key, { key, course: courseName(item.course), done: 0, total: 0 });
-    const group = groups.get(key);
-    group.total++;
-    if (["completed", "graded"].includes(item.status)) group.done++;
-  }
-  return [...groups.values()].sort((a, b) => b.total - b.done - (a.total - a.done));
-}
-
-export function bookmarkUrl(input) {
-  const text = String(input || "").trim();
-  if (!text || text.startsWith("/") || text.length > 2048 || /[\s\\]/.test(text)) return "";
-  try {
-    const url = new URL(/^https:\/\//i.test(text) ? text : "https://" + text);
-    if (url.protocol !== "https:" || url.username || url.password || !url.hostname.includes(".")) return "";
-    return url.href;
-  } catch { return ""; }
-}
-
-function initBookmarks(container, key) {
-  const editor = document.getElementById("deskBookmarks");
-  const rows = editor.querySelector("#bookmarkRows");
-  const add = editor.querySelector("#newBookmark");
-  const alert = editor.querySelector("[role=alert]");
-  const close = () => editor.close();
-  let links = [];
-  try {
-    const saved = JSON.parse(localStorage.getItem(key));
-    if (Array.isArray(saved)) links = saved.filter(item => typeof item?.name === "string" && bookmarkUrl(item.url)).slice(0, 12);
-  } catch {}
-
-  function draw() {
-    container.replaceChildren(...links.map(({ name, url }) => {
-      const a = node("a");
-      a.href = bookmarkUrl(url);
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      const text = node("span", name);
-      text.append(node("small", a.hostname));
-      a.append(icon("link"), text, icon("external"));
-      return a;
-    }));
-    if (!links.length) container.append(button("＋ 加入第一個連結", open));
-  }
-  function append({ name = "", url = "" } = {}) {
-    const row = node("div");
-    const title = node("input");
-    title.placeholder = "名稱";
-    title.setAttribute("aria-label", "連結名稱");
-    title.maxLength = 48;
-    title.value = name;
-    const address = node("input");
-    address.inputMode = "url";
-    address.placeholder = "https://";
-    address.setAttribute("aria-label", "連結網址");
-    address.maxLength = 2048;
-    address.value = url;
-    const remove = button("×", () => { row.remove(); add.disabled = false; add.focus(); });
-    remove.setAttribute("aria-label", "移除連結");
-    row.append(title, address, remove);
-    rows.append(row);
-    add.disabled = rows.childElementCount >= 12;
-    return title;
-  }
-  function open() {
-    rows.replaceChildren();
-    alert.hidden = true;
-    for (const link of links) append(link);
-    if (!links.length) append();
-    editor.showModal();
-    rows.querySelector("input").focus();
-  }
-  document.getElementById("editBookmarks").onclick = open;
-  editor.querySelector("header button").onclick = close;
-  editor.querySelector("footer button").onclick = close;
-  add.onclick = () => append().focus();
-  editor.querySelector("form").onsubmit = event => {
-    event.preventDefault();
-    const next = [];
-    for (const row of rows.children) {
-      const [title, address] = row.querySelectorAll("input");
-      if (!title.value.trim() && !address.value.trim()) continue;
-      const url = bookmarkUrl(address.value);
-      if (!url || next.some(item => item.url === url)) {
-        alert.hidden = false;
-        alert.textContent = url ? "已經有這個連結了。" : "請輸入有效的 HTTPS 網址。";
-        address.focus();
-        return;
-      }
-      next.push({ name: title.value.trim() || new URL(url).hostname, url });
-    }
-    try { localStorage.setItem(key, JSON.stringify(next)); }
-    catch {
-      alert.hidden = false;
-      alert.textContent = "瀏覽器無法儲存，請確認已允許本機儲存。";
-      return;
-    }
-    links = next;
-    draw();
-    close();
-  };
-  draw();
+export function deadlineDay(item) {
+  const when = item.deadline;
+  if (!when) return "";
+  return when.time === "00:00" && !["quiz", "exam"].includes(item.status) && item.dueTs % 60 === 0
+    ? adjacentCalendarDay(when.day, -1) : when.day;
 }
 
 export function initWidgets(ctx, root, inspect, dateLabel) {
   const target = id => root.querySelector('[data-tile="' + id + '"]:not(.tile-off) .extra-content');
-  const bookmarks = root.querySelector('[data-tile="links"] .extra-content');
-  if (!bookmarks) return () => {};
-  initBookmarks(bookmarks, "e3:bookmarks:" + ctx.config.onboardingKey);
+  let selected, scope;
+  for (const b of root.querySelectorAll("[data-full-view]")) {
+    b.addEventListener("click", () => {
+      if (b.dataset.fullView === "calendar" && selected) {
+        ctx.calendarSelectedDay = selected;
+        ctx.calendarSelectedUid = "";
+        ctx.calendarShowUndated = false;
+      }
+      ctx.setView(b.dataset.fullView);
+      if (b.dataset.fullView === "calendar" && selected && ctx.deadlineCalendar) ctx.selectCalendarDay(selected);
+      document.querySelector(".workspace-bar")?.scrollIntoView({ block: "start" });
+    });
+  }
 
   const task = (item, value) => {
     const row = button("", () => inspect(item));
@@ -126,10 +35,10 @@ export function initWidgets(ctx, root, inspect, dateLabel) {
   };
   function populate(box, rows, empty) {
     const expanded = box.dataset.expanded === "true";
-    const count = Number(box.dataset.limit || 4);
+    const count = box.closest("[data-tile=deadlines]") ? 5 : 4;
     box.replaceChildren(...(rows.length ? rows.slice(0, expanded ? rows.length : count) : [node("p", empty)]));
     if (rows.length <= count) return;
-    const unit = box.dataset.limit ? " 門課" : " 件";
+    const unit = " 件";
     const more = button(expanded ? "收合 ↑" : "查看其餘 " + (rows.length - count) + unit + " ↓", () => {
       box.dataset.expanded = String(!expanded);
       populate(box, rows, empty);
@@ -154,33 +63,102 @@ export function initWidgets(ctx, root, inspect, dateLabel) {
         i.row.querySelector(".assignment-grade-inline:not(.empty) .assignment-grade-inline-text")?.textContent.trim() || "已評分")),
         "這學期尚無已評分的作業。");
     }
-    const progress = target("progress");
-    if (progress) {
-      const groups = courseProgress(items);
-      const total = groups.reduce((n, g) => n + g.total, 0);
-      const done = groups.reduce((n, g) => n + g.done, 0);
-      const rows = groups.map(g => {
-        const row = node("div");
-        const bar = node("progress");
-        bar.max = g.total;
-        bar.value = g.done;
-        bar.setAttribute("aria-label", g.course + "作業完成比例");
-        bar.style.setProperty("--accent", ctx.courseAccent(g.key));
-        row.append(node("span", g.course), node("b", g.done + " / " + g.total), bar);
+    const deadlines = target("deadlines");
+    if (deadlines) {
+      const pending = items.filter(i => i.row && i.status === "pending" && i.deadline);
+      const rows = pending.map((item, index) => {
+        const day = deadlineDay(item);
+        const label = dateLabel(item, today);
+        const row = task(item, label.split(" ").at(-1));
+        row.classList.add("deadline-entry");
+        if (!index || deadlineDay(pending[index - 1]) !== day) {
+          const heading = node("time");
+          const weekday = new Date(day+"T12:00Z").getUTCDay();
+          const relative = day === today ? "今天" : day === adjacentCalendarDay(today,1) ? "明天" : "週"+"日一二三四五六"[weekday];
+          heading.append(node("strong",Number(day.slice(5,7))+"/"+Number(day.slice(-2))),node("em",relative));
+          heading.dateTime = day;
+          row.prepend(heading);
+        }
+        if (day <= today) row.classList.add("due-now");
         return row;
       });
-      if (total) {
-        const summary = node("div", "", "progress-total");
-        const percent = Math.floor(done * 100 / total);
-        const ring = node("strong", percent + "%");
-        ring.style.setProperty("--completed", percent + "%");
-        const info = node("span", "已完成 " + done + " / " + total + " 份作業");
-        info.append(node("small", "不含代辦與已忽略項目"));
-        summary.append(ring, info);
-        rows.unshift(summary);
-      }
-      progress.dataset.limit = "5";
-      populate(progress, rows, "這學期尚無可統計的作業。");
+      populate(deadlines, rows, "目前沒有已設定期限的待交項目。");
     }
+    const month = target("month");
+    if (!month) return;
+    const semester = ctx.currentSemesterFilters.join(",");
+    const byDay = new Map();
+    for (const item of items) {
+      const day = deadlineDay(item);
+      if (!day) continue;
+      if (!byDay.has(day)) byDay.set(day, []);
+      byDay.get(day).push(item);
+    }
+    if (scope !== semester) {
+      scope = semester;
+      const dates = [...byDay.keys()];
+      selected = dates.some(d => d.startsWith(today.slice(0, 7))) ? today :
+        dates.find(d => d >= today) || dates.at(-1) || today;
+    }
+    function display(day, focus) {
+      selected = day;
+      const panel = node("section", "", "mini-calendar");
+      panel.dataset.month = day.slice(5,7);
+      const bar = node("div","","mini-toolbar");
+      const label = node("strong");
+      const artwork = document.querySelector("#viewCalendar .calendar-landscape");
+      if (artwork) label.append(artwork.cloneNode(true));
+      label.append(node("small",day.slice(0,4)+" 年"),node("span",Number(day.slice(5,7))+" 月"));
+      const control = (name, text, action) => {
+        const b = button(text, () => display(action(), name));
+        b.setAttribute("aria-label", name);
+        b.dataset.move = name;
+        return b;
+      };
+      bar.append(label, control("今天", "今天", () => today),
+        control("上個月", "‹", () => changeMonth(day, -1)), control("下個月", "›", () => changeMonth(day, 1)));
+      const grid = node("div", "", "mini-days");
+      for (const name of "一二三四五六日") grid.append(node("span", name));
+      const first = day.slice(0, 8) + "01";
+      const offset = (new Date(first + "T12:00Z").getUTCDay() + 6) % 7;
+      for (let i = 0; i < 42; i++) {
+        const key = adjacentCalendarDay(first, i - offset);
+        const entries = byDay.get(key) || [];
+        const cell = button(String(Number(key.slice(-2))), () => display(key, "date"));
+        cell.classList.toggle("has-items",!!entries.length);
+        cell.classList.toggle("outside", key.slice(0,7) !== day.slice(0,7));
+        cell.setAttribute("aria-label", key + "，" + entries.length + " 件");
+        cell.setAttribute("aria-pressed", String(day === key));
+        if (key === today) cell.setAttribute("aria-current","date");
+        const dots = node("i");
+        for (const item of entries.slice(0,3)) {
+          const dot = node("i");
+          dot.style.background = ctx.courseAccent(item.courseKey);
+          dots.append(dot);
+        }
+        cell.append(dots);
+        grid.append(cell);
+      }
+      const daily = byDay.get(day) || [];
+      const note = node("p", Number(day.slice(5,7)) + " 月 " + Number(day.slice(-2)) + " 日　" +
+        (daily.length ? daily.length + " 件" : "沒有到期項目"));
+      note.setAttribute("aria-live", "polite");
+      panel.append(bar, grid, note);
+      for (const item of daily) {
+        const status = { exam:"考試", quiz:"測驗", graded:"已評分", completed:"已完成", overdue:"逾期" }[item.status];
+        const time = dateLabel(item, today).split(" ").at(-1);
+        panel.append(task(item, [status, time].filter(Boolean).join(" · ")));
+      }
+      month.replaceChildren(panel);
+      if (focus) panel.querySelector(focus === "date" ? '[aria-pressed="true"]' : '[data-move="' + focus + '"]').focus({preventScroll:true});
+    }
+    display(selected);
   };
+}
+
+export function changeMonth(day, delta) {
+  const date = new Date(day.slice(0, 8) + "01T12:00Z");
+  date.setUTCMonth(date.getUTCMonth() + delta + 1, 0);
+  date.setUTCDate(Math.min(date.getUTCDate(), Number(day.slice(-2))));
+  return date.toISOString().slice(0,10);
 }

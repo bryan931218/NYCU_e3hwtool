@@ -25,7 +25,7 @@ await build({
 // several rounds of nested imports. Keep the normal development modules.
 await build({
   ...options, format: 'esm', outdir: 'js', entryNames: 'instant-[name]',
-  entryPoints: ['js/course-files.js', 'js/course-announcements.js', 'js/timetable.js'],
+  entryPoints: ['js/course-files.js', 'js/course-announcements.js', 'js/timetable.js', 'js/course-hub.js'],
 });
 
 // Keep cascade order in sync with the unbundled template, including navigation.

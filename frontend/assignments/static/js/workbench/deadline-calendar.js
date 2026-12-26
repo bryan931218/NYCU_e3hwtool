@@ -369,6 +369,7 @@ export function register(ctx) {
     if (!calendar) return;
     const month = calendar.getDate().toISOString().slice(0, 7);
     const count = ctx.deadlineAssignments.filter((item) => item.deadline?.day.startsWith(month)).length;
+    document.getElementById("viewCalendar").dataset.month = month.slice(5);
     document.getElementById("calendarMonthLabel").textContent = `${Number(month.slice(0, 4))} 年 ${Number(month.slice(5))} 月`;
     document.getElementById("calendarMonthCount").textContent = `${count} 件到期`;
     document.getElementById("calendarMonthPicker").value = month;

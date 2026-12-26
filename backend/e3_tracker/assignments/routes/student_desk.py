@@ -7,12 +7,14 @@ import re
 import time
 
 import requests
-from flask import abort, render_template, request
+from flask import abort, redirect, render_template, request, url_for
 
 from ..services.course_announcements import AnnouncementSessionExpired, news_client
 from ..services.assignment_submission import SubmissionError, perform_submission
 from ..services.collector import current_semester_key
-from ..services.desk_context import desk_context
+from ..domain.assignment_actions import effective_result
+from ..domain.course_files import course_display_name
+from ..services.desk_context import desk_context, module_id
 from ..services.file_preview import preview_ticket, with_preview
 from ..services.weekly_schedule import END, PERIODS, START, WeeklySchedule
 from ..services.student_desk import cached_module, read_student_desk, assignment_snapshot
@@ -29,6 +31,35 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
 
     def reply(http_code, **body):
         return {"ok": http_code == 200, **body}, http_code, {"Cache-Control": "private, no-store"}
+
+    @app.get("/courses")
+    @login_required
+    def course_hub():
+        user = current_user()
+        if user.get("is_guest"):
+            abort(403)
+        name = user["username"]
+        try:
+            term, courses, semesters = catalog.scope(name, request.args.get("semester") or None)
+        except ValueError:
+            if request.args.get("semester"):
+                return redirect(url_for("course_hub"))
+            term, courses, semesters = "", [], []
+        courses = effective_result({"courses": courses}, storage.personal_deadline_overrides(name),
+                                   storage.assignment_uid)["courses"]
+        entries = []
+        for course in courses:
+            tasks = []
+            for row in course.get("assignments", []):
+                mid = module_id(row.get("url"), catalog.base_url)
+                tasks.append({"module": mid, **{key: row.get(key) for key in (
+                    "title", "due_ts", "due_at", "personal_due", "completed", "grade_text")}})
+            entries.append({"id": int(course["id"]), "title": course_display_name(course["title"]),
+                            "url": f"{catalog.base_url}/course/view.php?id={int(course['id'])}", "tasks": tasks})
+        return render_template("assignments/pages/course_hub.html", course_page="hub",
+                               course_page_title="課程專區", workspace_semester=term, semesters=semesters,
+                               courses=entries, mobile_api=bool(user.get("moodle_token"))), 200, {
+                                   "Cache-Control": "private, no-store"}
 
     @app.get("/timetable")
     @login_required
@@ -146,11 +177,12 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
         if user.get("is_guest") or request.args:
             return reply(403, error="僅可查詢自己的課程。")
         payload = request.get_json(silent=True)
-        if not isinstance(payload, dict) or payload.keys() - {"semester", "panel", "course", "module"}:
+        if not isinstance(payload, dict) or payload.keys() - {"semester", "panel", "course", "module", "page"}:
             return reply(400, error="請重新選擇課程。")
         panel, semester = payload.get("panel"), payload.get("semester")
         course, mid = payload.get("course"), payload.get("module")
-        if panel not in ("grades", "quizzes", "materials", "assignment", "receipt", "weekly", "page", "quiz") or not isinstance(semester, str):
+        if panel not in ("grades", "quizzes", "materials", "assignment", "receipt", "weekly", "page", "quiz",
+                         "syllabus", "outline", "forum", "discussion", "members") or not isinstance(semester, str):
             return reply(400, error="請重新選擇學期。")
         if not storage.consume_security_limit(f"desk:{user['username']}", 60, 300):
             return reply(429, error="查詢過於頻繁，請稍後再試。")
@@ -162,9 +194,15 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
             if set(payload) != {"panel", "semester"}:
                 return reply(400, error="請重新選擇學期。")
             return reply(200, **weekly.snapshot(catalog.base_url, courses))
-        if panel != "quizzes":
+        if panel == "members":
+            mid = payload.get("page", 0)
+            if "module" in payload or type(mid) is not int or not 0 <= mid <= 1000:
+                return reply(400, error="請重新選擇頁碼。")
+        elif "page" in payload:
+            return reply(400, error="請重新選擇頁面。")
+        if panel != "quizzes" or "course" in payload:
             courses = [c for c in courses if type(course) is int and int(c["id"]) == course]
-            if panel in ("page", "quiz") and (type(mid) is not int or mid <= 0):
+            if panel in ("page", "quiz", "forum", "discussion") and (type(mid) is not int or mid <= 0):
                 return reply(404, error="請重新選擇活動。")
             if not courses or (panel in ("assignment", "receipt") and (
                     type(mid) is not int or mid <= 0 or not cached_module(courses[0], mid))):
@@ -175,7 +213,8 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
             result = read_student_desk(catalog.base_url, user, courses, panel, mid)
             for field in ("materials", "links"):
                 if field in result:
-                    result[field] = [with_preview(user, catalog.base_url, row, course) for row in result[field]]
+                    result[field] = [with_preview(user, catalog.base_url, row, course) if row.get("url") else row
+                                     for row in result[field]]
             result.pop("_warnings", None)
             result.pop("_manifest", None)
             result.pop("_group", None)

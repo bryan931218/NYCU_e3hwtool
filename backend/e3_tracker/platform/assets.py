@@ -45,7 +45,7 @@ def register_frontend_assets(app):
     packed = {"assignments/css/instant.css", "assignments/js/workbench/instant.js"}
     app.jinja_env.globals["workbench_built"] = packed <= public_files
     page_bundles = {"assignments/js/instant-" + name + ".js"
-                    for name in ("course-files", "course-announcements", "timetable")}
+                    for name in ("course-files", "course-announcements", "timetable", "course-hub")}
     app.jinja_env.globals["course_pages_built"] = page_bundles <= public_files
 
     @app.url_defaults

@@ -24,6 +24,7 @@
     </div>
     <aside class="calendar-agenda" aria-labelledby="calendarDayLabel">
         <div class="calendar-agenda-head">
+            {% include 'assignments/components/calendar-landscape.html' %}
             <div><span class="calendar-agenda-kicker" id="calendarDayWeekday"></span><h3 id="calendarDayLabel"></h3></div>
             {% if not is_admin_view %}<button type="button" class="calendar-icon-button" id="calendarAddTask" title="新增當日代辦" aria-label="新增當日代辦"><span class="calendar-icon" data-icon="plus" aria-hidden="true"></span></button>{% endif %}
         </div>

@@ -4,6 +4,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from bs4 import BeautifulSoup
 
+from ..domain.course_announcements import discussion_content, discussion_summaries
+from .course_insight_outline import outline_sources
 from ..domain.parsing import assignment_description, feedback_element, find_due_and_status_from_assign_page
 from ..domain.rich_text import feedback_format, formatted_content
 from .course_announcements import news_client, AnnouncementSessionExpired
@@ -71,19 +73,28 @@ def _quiz_record(client, course, mid, owner):
     return {"attempts": attempts, "content": intro["content"], "rich_content": intro.get("rich_content", []), "links": intro["links"]}
 
 
-def _materials(client, course):
-    rows = []
+def _materials(client, course, *, outline=False):
+    rows, sections = [], []
     kinds = {"resource": "檔案", "folder": "資料夾", "page": "網頁", "url": "連結",
              "book": "書籍", "lesson": "課程", "feedback": "回饋", "choice": "投票",
              "forum": "討論區", "workshop": "工作坊", "wiki": "共筆", "attendance": "點名"}
+    if outline:
+        kinds.update(assign="作業", quiz="測驗", label="說明")
     for index, section in enumerate(client.read_api("core_course_get_contents", courseid=course)):
         if not section.get("uservisible", True) or not section.get("visible", True):
             continue
         grouping = {"section": _text(section.get("name"))[:150], "section_index": index}
+        if outline:
+            sections.append({**grouping, "summary": _text(section.get("summary"))[:3000]})
         for module in section.get("modules", []):
             kind, mid = module.get("modname"), module.get("id")
             if (kind not in kinds or not _positive(mid) or not module.get("uservisible", True)
                     or not module.get("visible", True)):
+                continue
+            if kind == "label":
+                text = _text(module.get("description") or module.get("name"))
+                if text:
+                    rows.append({**grouping, "type": "說明", "title": text[:3000]})
                 continue
             if kind == "folder":
                 files = [entry for entry in (module.get("contents") or [])
@@ -104,7 +115,26 @@ def _materials(client, course):
                          "modified": max(dates, default=None), "title": _text(module.get("name"))[:250] or kinds[kind],
                          "type": kinds[kind], "module": mid,
                          "url": f"{client.base_url}/mod/{kind}/view.php?id={mid}"})
-    return {"materials": rows}
+    return {"materials": rows, **({"sections": sections} if outline else {})}
+
+
+def _members(client, course, page):
+    # Only return names and course roles Moodle makes available to this user.
+    size = 40
+    data = client.read_api("core_enrol_get_enrolled_users", courseid=course, **{
+        "options[0][name]": "limitfrom", "options[0][value]": page * size,
+        "options[1][name]": "limitnumber", "options[1][value]": size + 1,
+        "options[2][name]": "userfields", "options[2][value]": "id,fullname,roles",
+    })
+    if not isinstance(data, list):
+        raise ValueError("Invalid roster")
+    members = []
+    for row in data[:size]:
+        if row.get("deleted") or not row.get("fullname"):
+            continue
+        roles = [_text(r.get("name") or r.get("shortname"))[:60] for r in row.get("roles") or []]
+        members.append({"name": _text(row["fullname"])[:120], "roles": list(filter(bool, roles))})
+    return {"members": members, "more": len(data) > size}
 
 
 def cached_module(course, mid):
@@ -222,6 +252,10 @@ def read_student_desk(base, user, courses, panel, mid=None):
     if not owner and not user.get("moodle_session"):
         raise AnnouncementSessionExpired()
     course = int(courses[0]["id"])
+    if panel == "syllabus":
+        sources, failed = outline_sources(base, courses[0], [], time.monotonic() + 8)
+        return {"outline": [{"title": row["location"], "content": "\n".join(row["lines"]), "url": row["url"]}
+                            for row in sources], "unavailable": failed}
     if not owner and panel not in ("assignment", "receipt"):
         return {"requires_api": True}
     client = news_client(base, user, courses=courses, timeout=5, deadline=time.monotonic() + 12)
@@ -236,8 +270,17 @@ def read_student_desk(base, user, courses, panel, mid=None):
             url = f"{client.base_url}/mod/page/view.php?id={mid}"
             intro = assignment_description('<div id="intro">' + client.get(url) + '</div>', url)
             return {"content": intro["content"], "rich_content": intro.get("rich_content", []), "links": intro["links"]}
-        if panel == "materials":
-            return _materials(client, course)
+        if panel in ("materials", "outline"):
+            return _materials(client, course, outline=panel == "outline")
+        if panel == "members":
+            return _members(client, course, mid)
+        if panel == "forum":
+            # The client verifies the forum module belongs to the supplied course.
+            url = f"{client.base_url}/mod/forum/view.php?id={mid}"
+            return {"threads": discussion_summaries(client.get(url), client.base_url)}
+        if panel == "discussion":
+            url = f"{client.base_url}/mod/forum/discuss.php?d={mid}"
+            return discussion_content(client.get(url), client.base_url, page_url=url)
         if panel in ("assignment", "receipt"):
             return assignment_snapshot(client, course, mid, owner, receipt_only=panel == "receipt")
         raise ValueError("Unknown panel")

@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { reviewItems, reviewOutcome, deadlineNotice } from "../assignments/static/js/workbench/delivery-review.js";
-import { courseProgress, bookmarkUrl } from "../assignments/static/js/workbench/home-widgets.js";
+import { changeMonth, deadlineDay } from "../assignments/static/js/workbench/home-widgets.js";
 import { fitCourses, isStandardLayout, planLayout, readLayout, stackLayout } from "../assignments/static/js/workbench/home-layout.js";
 import { deskItems } from "../assignments/static/js/workbench/overview.js";
 
 test("new modules stay opt-in and retain customized positions and widths", () => {
-  const ids = ["banner","agenda","today","courses","messages","links","scores","progress","exams"];
+  const ids = ["banner","agenda","today","courses","messages","deadlines","scores","month","exams"];
   const layout = readLayout(ids, readLayout(ids.slice(0, 5)));
   assert.ok(isStandardLayout(layout));
   assert.deepEqual(layout.filter(t => !t.off).map(t => t.id), ids.slice(0,5));
@@ -17,12 +17,12 @@ test("new modules stay opt-in and retain customized positions and widths", () =>
   assert.deepEqual(readLayout(ids, custom), custom);
 });
 
-test("bookmark URLs support plain hostnames without accepting active schemes or credentials", () => {
-  assert.equal(bookmarkUrl(" hackmd.io/notes "), "https://hackmd.io/notes");
-  assert.equal(bookmarkUrl("https://drive.google.com/folder?a=b#id"), "https://drive.google.com/folder?a=b#id");
-  for (const input of ["", "javascript:alert(1)", "data:text/html,hello", "http://example.org", "bad url",
-    "https://account:secret@example.com", "file:///secret", "//example.com", "/foo", "a".repeat(2049)])
-    assert.equal(bookmarkUrl(input), "", input);
+test("mini calendar handles leap days and saved layouts skip retired widgets", () => {
+  assert.equal(changeMonth("2024-01-31", 1), "2024-02-29");
+  assert.equal(changeMonth("2026-03-31", -1), "2026-02-28");
+  assert.equal(changeMonth("2026-12-02", 1), "2027-01-02");
+  const tiles = readLayout(["agenda","month","deadlines"], [{id:"links"}, {id:"progress"}, {id:"agenda",span:4}]);
+  assert.deepEqual(tiles.map(t => [t.id,t.off]), [["agenda",false],["month",true],["deadlines",true]]);
 });
 
 test("live checks require explicit submission, with draft, group, session and unknown cases", () => {
@@ -39,7 +39,7 @@ test("live checks require explicit submission, with draft, group, session and un
   assert.match(deadlineNotice({groups:{mail:[{evidence:true,conditional:true}]}}),/班別/);
 });
 
-test("review and progress honor the agenda's semester, ignored rows, midnight, missing deadlines and drafts", () => {
+test("review and calendar honor the agenda's semester, ignored rows, midnight, missing deadlines and drafts", () => {
   const term = "115-1", today = "2026-12-21";
   const row = (id, due, status, changes={}) => ({
     dataset:{uid:String(id),course:"資料結構",courseId:"101",semester:term,primaryStatus:status,hasDue:due?"1":"0",
@@ -53,17 +53,20 @@ test("review and progress honor the agenda's semester, ignored rows, midnight, m
   const items = deskItems(rows,[term],new Set(["9"]),[],[],Date.parse(today)/1000);
   assert.deepEqual(reviewItems(items,term,today,false).map(i=>i.uid),["5","3","1"]);
   assert.equal(reviewItems(items,term,today,true).length,6);
-  assert.deepEqual(courseProgress(items),[{key:"e3:101",course:"資料結構",total:7,done:2}]);
+  assert.equal(deadlineDay(items.find(i => i.uid === "3")), "2026-12-27");
+  assert.equal(deadlineDay(items.find(i => i.uid === "4")), "2026-12-28");
+  assert.equal(deadlineDay(items.find(i => i.uid === "5")), "");
+  assert.equal(deadlineDay({deadline:{day:"2026-12-28", time:"00:00"}, status:"quiz", dueTs:0}), "2026-12-28");
 });
 
 test("the same desktop lanes survive optional widgets, empty lists and semester changes", () => {
-  const items = readLayout(["banner","agenda","today","courses","messages","exams","scores","progress"]);
+  const items = readLayout(["banner","agenda","today","courses","messages","exams","scores","month"]);
   items[6].off = items[7].off = false;
   items[7].span = 6;
   const plan = planLayout(items);
   assert.deepEqual(plan.map(c => [c.id, c.col, c.span]), [
     ["banner",1,6], ["agenda",1,4], ["today",5,2], ["courses",5,2], ["messages",1,4],
-    ["scores",1,6], ["progress",1,6],
+    ["scores",1,6], ["month",1,6],
   ]);
   assert.equal(items[6].span, 3);
   assert.equal(planLayout(items, false)[5].span, 3);
