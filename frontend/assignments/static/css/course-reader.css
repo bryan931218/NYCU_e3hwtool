@@ -1,5 +1,10 @@
-#workspaceRelease { color:var(--muted); padding:15px 13px; font:12px system-ui; }
-@media(min-width:861px) { [data-rail="compact"] #workspaceRelease { display:none; } }
+#workspaceRelease { display:flex; align-items:center; gap:9px; flex:none; color:var(--muted); text-decoration:none; padding:12px; border-radius:12px; font:600 13px system-ui; }
+#workspaceRelease b { font-size:12px; color:var(--primary); background:var(--page-tint); padding:3px 7px; border-radius:7px; margin-left:auto; }
+#workspaceRelease:hover,#workspaceRelease[aria-current] { color:var(--primary); background:var(--page-tint); }
+@media(min-width:861px) {
+  [data-rail="compact"] #workspaceRelease { justify-content:center; padding-inline:0; }
+  [data-rail="compact"] #workspaceRelease :is(span,b) { display:none; }
+}
 .workspace-update { position:fixed; bottom:calc(84px + env(safe-area-inset-bottom)); right:16px; z-index:40; background:var(--primary); color:var(--card); padding:12px 18px; border:0; border-radius:16px; cursor:pointer; }
 dialog.course-reader {
   display:flex; flex-direction:column; width:min(700px,100% - 24px); height:min(740px,90dvh);

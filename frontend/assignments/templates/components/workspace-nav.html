@@ -39,7 +39,12 @@
     {{ destination('notifications', '通知', settings_url or url_for('notification_settings_page', semester=term), 'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 2 4 0', '設定', true) }}
     {% endif %}
     </nav>
-    {% if workspace_release %}<small id="workspaceRelease" data-release="{{ workspace_release }}">版本 {{ workspace_release[:7] }}</small>{% endif %}
+    <a id="workspaceRelease" data-release="{{ workspace_release }}" data-course-semester-link
+       href="{{ url_for('release_history', semester=term) }}" title="版本紀錄 v{{ workspace_version }}"
+       aria-label="版本紀錄 v{{ workspace_version }}"{% if current == 'releases' %} aria-current="page"{% endif %}>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7m7-11v6l3 2"/></svg>
+        <span>版本紀錄</span><b>v{{ workspace_version }}</b>
+    </a>
     <svg class="rail-landscape" aria-hidden="true" viewBox="0 0 220 126" fill="none">
         <circle cx="158" cy="41" r="21" fill="#ffbc69" opacity=".65"/>
         <path d="M0 84 59 47 109 76 135 61 153 69 220 29v97H0" fill="currentColor" opacity=".10"/>

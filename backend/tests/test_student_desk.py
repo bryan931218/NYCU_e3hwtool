@@ -436,6 +436,16 @@ class StudentDeskTests(unittest.TestCase):
         self.assertEqual(self.client.post("/preferences", json={"viewMode": "calendar"}).json["preferences"]["view_mode"], "calendar")
         self.assertEqual(self.client.post("/preferences", json={"viewMode": "overview"}).json["preferences"]["view_mode"], "overview")
 
+    def test_release_history_matches_sidebar(self):
+        home = BeautifulSoup(self.client.get("/").data, "html.parser")
+        link = home.select_one("a#workspaceRelease")
+        response = self.client.get(link["href"])
+        self.assertEqual(response.status_code, 200)
+        page = BeautifulSoup(response.data, "html.parser")
+        self.assertEqual(page.select_one(".release-meta strong").text, link.b.text)
+        self.assertGreaterEqual(len(page.find(id="v2.0.0").select(".release-shot")), 4)
+        self.api.assert_not_called()
+
     def test_course_hub_private_snapshot(self):
         result = self.client.get("/courses?semester=115-1&course=10")
         self.assertEqual(result.status_code, 200)

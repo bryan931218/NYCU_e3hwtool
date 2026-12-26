@@ -1,0 +1,39 @@
+{% extends "assignments/pages/course_workspace.html" %}
+{% block page_assets %}
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/releases.css') }}">
+<script type="module" nonce="{{ csp_nonce() }}" src="{{ url_for('frontend_asset', filename='assignments/js/releases.js') }}"></script>
+{% endblock %}
+{% block page_content %}
+<div class="release-feed">
+{% for entry in releases %}
+<article id="v{{ entry.version }}">
+    <div class="release-meta">
+        <strong>v{{ entry.version }}</strong>
+        <time datetime="{{ entry.date }}">{{ entry.date|replace('-', '/') }}</time>
+        {% if loop.first %}<span>目前版本</span>{% endif %}
+    </div>
+    <div class="release-story">
+        <h2>{{ entry.title }}</h2>
+        <p>{{ entry.summary }}</p>
+        {% if entry.changes|selectattr('image')|list %}<small>畫面使用示範資料，點圖可放大。</small>{% endif %}
+        {% for change in entry.changes %}
+        <section>
+            <div><h3>{{ change.title }}</h3><p>{{ change.text }}</p></div>
+            {% if change.image %}
+            {% set src = url_for('frontend_asset', filename='assignments/releases/' ~ entry.version ~ '/' ~ change.image) %}
+            <a class="release-shot" href="{{ src }}" aria-haspopup="dialog" aria-label="放大查看{{ change.title }}">
+                <img loading="lazy" src="{{ src }}" alt="{{ change.title }}">
+                <span aria-hidden="true">⤢</span>
+            </a>
+            {% endif %}
+        </section>
+        {% endfor %}
+    </div>
+</article>
+{% endfor %}
+</div>
+<dialog id="releaseViewer" aria-labelledby="releaseCaption">
+    <form method="dialog"><strong id="releaseCaption"></strong><button aria-label="關閉" autofocus>×</button></form>
+    <div><img alt=""></div>
+</dialog>
+{% endblock %}

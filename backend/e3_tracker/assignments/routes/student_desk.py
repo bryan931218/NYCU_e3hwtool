@@ -9,6 +9,7 @@ import time
 import requests
 from flask import abort, redirect, render_template, request, url_for
 
+from ..releases import RELEASES
 from ..services.course_announcements import AnnouncementSessionExpired, news_client
 from ..services.assignment_submission import SubmissionError, perform_submission
 from ..services.collector import current_semester_key
@@ -31,6 +32,16 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
 
     def reply(http_code, **body):
         return {"ok": http_code == 200, **body}, http_code, {"Cache-Control": "private, no-store"}
+
+    app.jinja_env.globals["workspace_version"] = RELEASES[0]["version"]
+
+    @app.get("/releases")
+    @login_required
+    def release_history():
+        return render_template("assignments/pages/releases.html", course_page="releases",
+                               course_page_title="版本紀錄", releases=RELEASES,
+                               workspace_semester=request.args.get("semester", "")), 200, {
+                                   "Cache-Control": "private, no-store"}
 
     @app.get("/courses")
     @login_required

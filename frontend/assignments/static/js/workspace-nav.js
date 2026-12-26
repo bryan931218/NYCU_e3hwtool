@@ -160,7 +160,7 @@ if (admin) {
 }
 
 const version = document.getElementById("workspaceRelease");
-if (version) {
+if (version?.dataset.release) {
   let last = Date.now();
   async function checkVersion() {
     if (document.hidden || Date.now() - last < 180000 || version.dataset.updated) return;
