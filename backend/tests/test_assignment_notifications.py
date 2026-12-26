@@ -355,6 +355,21 @@ class NotificationTests(unittest.TestCase):
         self.assertIn('id="notifyGraded"', html)
         self.assertIn("作業被評分時", html)
 
+    def test_sidebar_setting_is_independent_of_channels_and_legacy_clients(self):
+        url = "/api/notifications/settings"
+        self.assertTrue(self.storage.show_unread_counts("student"))
+        self.assertEqual(self.client.post(url, json=self.prefs).status_code, 200)
+        with patch.object(self.service, "baseline_course_messages") as baseline:
+            response = self.client.post(url, json={"show_unread_counts": False})
+            baseline.assert_not_called()
+        self.assertEqual(response.json["preferences"], {**self.prefs, "show_unread_counts": False})
+        self.assertFalse(self.storage.show_unread_counts("student"))
+        self.assertTrue(self.storage.show_unread_counts("another"))
+        self.assertEqual(self.client.post(url, json={"show_unread_counts": "true"}).status_code, 400)
+        legacy = {k: v for k, v in self.prefs.items() if k != "show_unread_counts"}
+        self.assertFalse(self.client.post(url, json=legacy).json["preferences"]["show_unread_counts"])
+        self.assertFalse(self.client.get("/api/course-messages/unread").json["show_unread_counts"])
+
     def test_notification_settings_copy_is_concise_and_keeps_switches_and_error_notice(self):
         from bs4 import BeautifulSoup
         page = BeautifulSoup(self.client.get("/settings/notifications").get_data(as_text=True), "html.parser")

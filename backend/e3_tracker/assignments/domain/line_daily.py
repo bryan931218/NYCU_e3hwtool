@@ -8,6 +8,8 @@ from .notifications import active_assignments, notification_text
 
 WEEK = '一二三四五六日'
 DAILY_KEYS = ('line_daily', 'daily_time', 'daily_quiet')
+# Changes to the brief or the sidebar never change assignment delivery schedules.
+NO_RESCHEDULE_KEYS = (*DAILY_KEYS, 'show_unread_counts')
 
 
 def window(prefs, now):

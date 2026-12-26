@@ -1,4 +1,4 @@
-import { createUnreadUpdater, updateUnreadIndicator } from '../course-message-unread.js';
+import { createUnreadUpdater, renderSidebarCounts } from '../course-message-unread.js';
 
 export function register(ctx) {
   const entry = document.querySelector('.workspace-messages');
@@ -6,8 +6,7 @@ export function register(ctx) {
   if (!entry?.dataset.unreadUrl) return;
   const semester = () => ctx.currentSemesterFilters?.[0] || '';
   const refresh = createUnreadUpdater(entry.dataset.unreadUrl, semester, counts => {
-    updateUnreadIndicator(entry, counts.unseen?.announcements || 0, '課程公告');
-    updateUnreadIndicator(document.querySelector('[data-message-kind="mail"]'), counts.unseen?.mail || 0, '課程信件');
+    renderSidebarCounts(counts);
     ctx.renderDeskInbox?.(counts);
   });
   let previous;

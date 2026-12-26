@@ -3,7 +3,7 @@ import { decorateResource, messagePhoto } from "./course-resources.js";
 import { localAssignment } from "./desk-find.js";
 import { initialize as initializeCoursePicker } from './workbench/course-filter.js';
 import { createCourseColorRegistry } from './workbench/course-colors.js';
-import { createUnreadUpdater, updateUnreadIndicator } from './course-message-unread.js';
+import { createUnreadUpdater, renderSidebarCounts } from './course-message-unread.js';
 import { animateContentChange } from './content-motion.js';
 import { renderDeadlineReview } from './deadline-review.js';
 
@@ -51,10 +51,7 @@ function initialize(config) {
   const colors = createCourseColorRegistry();
   const state = { items: [], courses: [], running: false, active: '', loadError: '', requested: config.itemKey || '', attempted: new Set(), generation: 0, errors: new Map(), pending: new Set() };
   const translations = new Map();
-  const tabs = [...document.querySelectorAll('[data-message-kind]')];
-  const refreshUnread = createUnreadUpdater(config.unreadUrl, () => semester.value, counts => {
-    for (const tab of tabs) updateUnreadIndicator(tab, counts.unseen?.[tab.dataset.messageKind] || 0, tab.dataset.messageKind === 'mail' ? '課程信件' : '課程公告');
-  });
+  const refreshUnread = createUnreadUpdater(config.unreadUrl, () => semester.value, renderSidebarCounts);
   const ctx = { courseFilter: course, courseAccent: colors.colorFor, coursePickerCourses: () => state.courses.map(item => ({
     dataset: { courseId: String(item.id), courseTitle: String(item.id) },
   })) };
@@ -448,7 +445,7 @@ function initialize(config) {
     translations.clear();
     state.loadError = ''; state.requested = ''; byId('newsUpdated').textContent = '';
     workspace.dataset.reading = 'false';
-    for (const tab of tabs) updateUnreadIndicator(tab, 0, tab.dataset.messageKind === 'mail' ? '課程信件' : '課程公告');
+    renderSidebarCounts({});
     message(`讀取${noun}中…`);
     clearTimeout(pollTimer); syncCourses(); render(); void load();
   });

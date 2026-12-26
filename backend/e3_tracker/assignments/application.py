@@ -897,7 +897,7 @@ def register_assignment_site(
     register_course_announcement_routes(app, storage, current_user, login_required,
         course_files.navigation_catalog, course_mail, record_activity, kind='mail', translation=message_translation)
     register_course_message_entry(app, login_required, current_user, course_files.navigation_catalog,
-        notification_service.course_message_services)
+        notification_service.course_message_services, storage.show_unread_counts)
     register_student_desk(app, storage, current_user, login_required, course_files)
     register_course_file_routes(app, storage, current_user, login_required, course_files, record_activity)
     app.jinja_env.globals["workspace_release"] = (os.getenv("RAILWAY_GIT_COMMIT_SHA") or "")[:12]

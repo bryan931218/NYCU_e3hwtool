@@ -1,3 +1,4 @@
+import { renderSidebarCounts } from "./course-message-unread.js";
 import { createPushDiagnostics } from "./browser-notifications.js";
 
 const config = JSON.parse(document.getElementById("notification-config").textContent);
@@ -39,6 +40,31 @@ async function api(path, method = "GET", body) {
   return data;
 }
 
+const nav = byId("workspaceNav");
+let lastCounts;
+function previewSidebar() {
+  if (!lastCounts) return;
+  const preview = {...lastCounts, show_unread_counts:byId("showUnreadCounts").checked};
+  renderSidebarCounts(preview);
+  renderSidebarCounts(preview, byId("railPreview"));
+}
+nav.addEventListener("sidebar-counts", event => {
+  lastCounts = event.detail;
+  previewSidebar();
+});
+function updateTriggers() {
+  const enabled = form.querySelectorAll(".triggers [role=switch]:checked").length;
+  byId("activeTriggers").textContent = "已開啟 " + enabled + " 項";
+}
+let remindersEdited = false;
+function unsaved(event) {
+  if (event?.target !== byId("showUnreadCounts")) remindersEdited = true;
+  updateTriggers();
+  message("尚未儲存");
+}
+form.addEventListener("input", unsaved);
+byId("showUnreadCounts").addEventListener("change", previewSidebar);
+
 function addDay(value) {
   const container = byId("dayInputs");
   const count = container.children.length;
@@ -57,13 +83,14 @@ function addDay(value) {
   remove.type = "button"; remove.textContent = "×"; remove.title = "移除此提醒";
   remove.setAttribute("aria-label", "移除此提醒");
   remove.addEventListener("click", () => {
-    if (container.children.length > 1) row.remove();
+    if (container.children.length > 1) { row.remove(); unsaved(); }
     updateDayControls();
   });
   row.append(input, unit, remove); container.append(row); updateDayControls();
 }
 
 function updateDayControls() {
+  byId("reminderDays").hidden = !byId("notifyDue").checked;
   byId("reminderDays").disabled = !byId("notifyDue").checked;
   byId("addDay").disabled = !byId("notifyDue").checked || byId("dayInputs").children.length >= 5;
   byId("dayInputs").querySelectorAll("button").forEach((button) => {
@@ -115,6 +142,8 @@ function updateDaily() {
 }
 
 function applyPreferences(prefs) {
+  byId("showUnreadCounts").checked = prefs.show_unread_counts !== false;
+  previewSidebar();
   byId("notifyNew").checked = prefs.new_assignment;
   byId("notifyGraded").checked = !!prefs.assignment_graded;
   byId("notifyAnnouncement").checked = !!prefs.new_announcement;
@@ -128,6 +157,7 @@ function applyPreferences(prefs) {
   byId("dailyQuiet").checked = !!prefs.daily_quiet;
   byId("dailyTime").value = prefs.daily_time || "08:00";
   byId("dayInputs").replaceChildren(); prefs.days_before.forEach(addDay);
+  updateTriggers();
   updateDayControls();
 }
 
@@ -183,11 +213,13 @@ byId("dailyPreview").addEventListener("click", () => action(byId("dailyPreview")
 }));
 byId("notifyDue").addEventListener("change", updateDayControls);
 byId("notifyLine").addEventListener("change", renderChannels);
-byId("addDay").addEventListener("click", () => addDay());
+byId("addDay").addEventListener("click", () => { addDay(); unsaved(); });
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   await action(byId("saveNotifications"), async () => {
-    state = await api("settings", "POST", {
+    const sidebarOnly = !remindersEdited && byId("showUnreadCounts").checked !== state.preferences.show_unread_counts;
+    state = await api("settings", "POST", sidebarOnly ? {show_unread_counts:byId("showUnreadCounts").checked} : {
+      show_unread_counts: byId("showUnreadCounts").checked,
       new_assignment: byId("notifyNew").checked, due_reminder: byId("notifyDue").checked,
       assignment_graded: byId("notifyGraded").checked,
       new_announcement: byId("notifyAnnouncement").checked, new_mail: byId("notifyMail").checked,
@@ -198,13 +230,16 @@ form.addEventListener("submit", async (event) => {
       }).filter(([key,value]) => value !== state.preferences[key])),
       deadline_changes: byId("notifyDeadlineChanges").checked,
       browser_enabled: byId("notifyBrowser").checked, line_enabled: byId("notifyLine").checked,
-      days_before: [...byId("dayInputs").querySelectorAll("input")].map((input) => Number(input.value)),
+      days_before: byId("notifyDue").checked
+        ? [...byId("dayInputs").querySelectorAll("input")].map(input => Number(input.value))
+        : state.preferences.days_before,
     });
     applyPreferences(state.preferences);
-    for (const channel of ["line", "browser"]) {
+    remindersEdited = false;
+    if (!sidebarOnly) for (const channel of ["line", "browser"]) {
       if (state.preferences[`${channel}_enabled`]) window.e3Analytics?.track("notification_enable", { channel });
     }
-    message(state.preferences.browser_enabled || state.preferences.line_enabled ? "通知設定已儲存" : "設定已儲存，尚未開啟通知方式");
+    message("設定已儲存");
   });
 });
 byId("enableBrowser").addEventListener("click", () => action(byId("enableBrowser"), async () => {
@@ -223,6 +258,7 @@ byId("enableBrowser").addEventListener("click", () => action(byId("enableBrowser
   state = await api("browser", "POST", subscription.toJSON());
   window.e3Analytics?.track("browser_subscribe");
   await hashSubscription();
+  remindersEdited = true;
   byId("notifyBrowser").checked = true; message("此裝置已啟用，請儲存通知設定");
 }));
 byId("disableBrowser").addEventListener("click", () => action(byId("disableBrowser"), async () => {
@@ -246,7 +282,7 @@ byId("linkLine").addEventListener("click", () => action(byId("linkLine"), async 
     if (document.hidden) return;
     try {
       state = await api("settings"); renderChannels();
-      if (state.line_linked) { window.e3Analytics?.track("line_link_success"); byId("notifyLine").checked = true; message("LINE 已綁定，請儲存通知設定"); }
+      if (state.line_linked) { window.e3Analytics?.track("line_link_success"); byId("notifyLine").checked = true; renderChannels(); message("LINE 已綁定，請儲存通知設定"); }
     } catch { /* Keep the pending link available during brief connection failures. */ }
   }, 5000);
 }));

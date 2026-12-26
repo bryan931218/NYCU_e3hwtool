@@ -14,6 +14,7 @@ NOTIFICATION_ACTION_LABELS = {
 
 def notification_setting_changes(before, after):
     labels = {
+        "show_unread_counts": "側欄未讀數量",
         "browser_enabled": "瀏覽器通知",
         "line_enabled": "LINE 通知",
         "line_daily": "LINE 日報",

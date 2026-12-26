@@ -97,7 +97,6 @@ export function courseShortcuts(ctx, root, live) {
       localStorage.setItem(key, JSON.stringify({ pins, slots, hidden, ...changes }));
       restore();
       render();
-      ctx.packHome?.();
       return true;
     } catch {
       const error = "此裝置無法儲存，請允許瀏覽器使用本機儲存空間。";
@@ -251,14 +250,7 @@ export function courseShortcuts(ctx, root, live) {
   function renderCourses(ts) {
     const rows = courseOrder([...cards.keys()], pins, currentTerm ? slots : [], ts);
     const count = Math.max(3, rows.filter(row => row.slot || row.pinned).length);
-    // Measure up to four more courses for spare desktop space. Keep at least
-    // one behind the expand action so it always has something to reveal.
-    const limit = expanded ? rows.length : Math.max(count, Math.min(count + 4, rows.length - 1));
-    list.replaceChildren(...rows.slice(0, limit).map((item, i) => {
-      const row = courseRow(item);
-      if (!expanded && i >= count) row.classList.add("course-spare");
-      return row;
-    }));
+    list.replaceChildren(...rows.slice(0,expanded ? rows.length : count).map(item => courseRow(item)));
     if (!rows.length) list.append(node("p", "這學期尚未同步到課程。"));
     if (rows.length > count) {
       const more = button(expanded ? "收合課程 ↑" : "查看全部 " + rows.length + " 門課程 ↓", () => {

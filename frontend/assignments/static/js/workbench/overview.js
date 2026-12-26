@@ -320,13 +320,15 @@ export function initialize(ctx) {
     shown = eligible.filter(item => !day || deadlineDay(item) === day);
     updateReset();
     const list = byId("deskItems");
+    const more = byId("deskMore");
     list.replaceChildren(...shown.slice(0, limit).map(rowFor));
     if (!shown.length) {
       const empty = { next: "目前沒有待處理的作業或考試", late: "沒有逾期作業", done: "尚無已完成的作業" };
       list.append(node("p", query ? "找不到符合的項目" : day ? "這天沒有符合條件的項目" : empty[group]));
     }
-    const more = byId("deskMore");
     more.hidden = shown.length <= pageSize;
+    if (more.hidden) list.after(more);
+    else list.append(more);
     more.textContent = limit < shown.length ? "查看其餘 " + (shown.length - limit) + " 件 ↓" : "收合 ↑";
     more.setAttribute("aria-expanded", String(limit > pageSize));
   }
@@ -380,6 +382,5 @@ export function initialize(ctx) {
     renderAgenda();
     if (!agendaOnly) renderCourses(term);
     renderWidgets(items, today, now);
-    ctx.packHome?.();
   };
 }

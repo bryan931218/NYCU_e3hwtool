@@ -140,16 +140,7 @@
 :is(#weekGrid,#dailySlots) .lesson-countdown:not([hidden]) { display:block; color:var(--primary); font-weight:680; font-size:12px; }
 #weekGrid .timetable-entry { border-radius:11px; }
 #weekGrid .timetable-entry:hover { box-shadow:inset 0 0 0 1px var(--accent); }
-.notification-page #notificationForm { display:grid; gap:18px; align-items:start; }
-.notification-page #notificationForm > section { margin:0; min-width:0; }
-#notificationForm h2 { color:var(--fg); border-bottom:1px solid var(--rule); padding-bottom:15px; margin-bottom:0; font-size:18px; }
-#notificationForm .setting-row strong { font-size:15px; font-weight:620; }
-#notificationForm .setting-row { min-height:62px; }
-#notificationForm .settings-footer { padding-top:0; }
-#notificationForm .save-button { border-radius:12px; min-width:136px; }
 @media (min-width:1110px) {
-  .notification-page #notificationForm { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  #notificationForm :is(.sync-note,.settings-footer) { grid-column:1/-1; }
   .insight-utility:not(.insight-utility-ready):has(.insight-setup:not([open])) { grid-template-columns:1fr auto; align-items:center; }
   .insight-setup-welcome:not([open]) > summary { padding:9px 15px; font-size:14px; }
   .insight-setup-welcome:not([open]) > summary small { display:none; }

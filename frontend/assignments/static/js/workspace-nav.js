@@ -1,4 +1,4 @@
-import { createUnreadUpdater, updateUnreadIndicator } from "./course-message-unread.js";
+import { createUnreadUpdater, renderSidebarCounts } from "./course-message-unread.js";
 
 // Warm only public static files on intent. Private pages are always requested on navigation.
 const assets = {
@@ -22,11 +22,11 @@ if (nav?.hasAttribute("data-course-bundles")) {
 if (nav?.dataset.badges) {
   const semester = document.querySelector("[data-course-semester]");
   const update = createUnreadUpdater(nav.dataset.badges, () => semester?.value || nav.dataset.semester || "", data => {
-    for (const item of nav.querySelectorAll("[data-message-kind]")) {
-      const kind = item.dataset.messageKind;
-      updateUnreadIndicator(item, data.unseen?.[kind], kind === "mail" ? "課程信件" : "課程公告");
-    }
+    renderSidebarCounts(data);
+    nav.dispatchEvent(new CustomEvent("sidebar-counts", { detail:data }));
   });
+  document.addEventListener("course-message-read", update);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) update(); });
   semester?.addEventListener("change", () => update());
   window.addEventListener("pageshow", () => update());
 }
@@ -96,7 +96,7 @@ if (rail) {
   more.onclick = () => open.click();
   dock.append(more);
   function syncDock() {
-    const unread = link => !!link.querySelector("[data-unread-dot]:not([hidden])");
+    const unread = link => !!link.querySelector("[data-unread-dot][data-fresh]:not([hidden])");
     for (const [link, item] of shortcuts) {
       item.href = link.href;
       item.toggleAttribute("data-pending", unread(link));
@@ -106,7 +106,7 @@ if (rail) {
     more.toggleAttribute("data-current", others.some(link => link.hasAttribute("aria-current")));
   }
   syncDock();
-  new MutationObserver(syncDock).observe(nav, { subtree:true, attributes:true, attributeFilter:["href", "hidden"] });
+  new MutationObserver(syncDock).observe(nav, { subtree:true, attributes:true, attributeFilter:["href", "hidden", "data-fresh"] });
   document.body.append(dock);
   mobile.addEventListener("change", closeDrawer);
   window.addEventListener("pagehide", closeDrawer);

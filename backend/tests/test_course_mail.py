@@ -245,7 +245,7 @@ class MailAccountTests(unittest.TestCase):
         summary = self.client.get('/api/course-messages/unread?semester=115-1')
         self.assertEqual(summary.status_code, 200)
         self.assertIn('no-store', summary.headers['Cache-Control'])
-        self.assertEqual(summary.json, {'ok':True, 'semester':'115-1', 'announcements':1, 'mail':1, 'total':2,
+        self.assertEqual(summary.json, {'ok':True, 'show_unread_counts':True, 'semester':'115-1', 'announcements':1, 'mail':1, 'total':2,
                                        'unseen': {'announcements':1, 'mail':1, 'total':2}})
         self.storage.update_course_announcement('112550103','115-1','42:7',read=True)
         self.assertEqual(self.client.get('/api/course-messages/unread').json['total'], 1)

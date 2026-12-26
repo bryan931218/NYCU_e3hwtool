@@ -2,14 +2,27 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createUnreadUpdater, updateUnreadIndicator } from '../assignments/static/js/course-message-unread.js';
 
-test('unread indicator is red only for positive counts and has an accessible label', () => {
-  const dot = {hidden:true};
+test('unread numbers survive a visit, fresh dots and full accessible counts are independent', () => {
+  const dot = {hidden:true, toggleAttribute(key,value){this[key]=value;}};
   const attrs = {};
   const link = {querySelector:()=>dot, setAttribute:(key,value)=>{attrs[key]=value;}};
   updateUnreadIndicator(link, 2, '課程訊息');
   assert.equal(dot.hidden,false);
+  assert.equal(attrs['aria-label'],'課程訊息，2 則未讀');
+  assert.equal(dot.textContent,'2');
+  assert.equal(dot['data-fresh'],true);
+  updateUnreadIndicator(link,120,'課程訊息',0);
+  assert.equal(dot.hidden,false);
+  assert.equal(dot.textContent,'99+');
+  assert.equal(dot['data-fresh'],false);
+  assert.equal(link.title,'課程訊息，120 則未讀');
+  updateUnreadIndicator(link,2,'課程訊息',0,false);
+  assert.equal(dot.hidden,true);
+  assert.equal(dot.textContent,'');
+  updateUnreadIndicator(link,2,'課程訊息',1,false);
+  assert.equal(dot.hidden,false);
+  assert.equal(dot.textContent,'');
   assert.equal(attrs['aria-label'],'課程訊息，有新訊息');
-  assert.equal(link.title,'課程訊息：2 則新訊息');
   for(const count of [0, -1, undefined, NaN]) {
     updateUnreadIndicator(link,count,'課程訊息');
     assert.equal(dot.hidden,true);

@@ -10,6 +10,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from e3_tracker.platform.constants import TAIPEI_TZ
 
 DEFAULT_NOTIFICATION_PREFERENCES = {
+    "show_unread_counts": True,
     "new_assignment": False,
     "assignment_graded": False,
     "new_announcement": False,

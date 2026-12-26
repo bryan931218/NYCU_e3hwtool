@@ -1,10 +1,24 @@
-export function updateUnreadIndicator(link, count, label) {
-  const dot = link?.querySelector('[data-unread-dot]');
-  if (!dot) return;
-  const unread = Number.isFinite(count) && count > 0;
-  dot.hidden = !unread;
-  link.setAttribute('aria-label', unread ? `${label}，有新訊息` : label);
-  link.title = unread ? `${label}：${count} 則新訊息` : label;
+// Visiting the inbox clears the "new" highlight. Only reading an item reduces its count.
+export function updateUnreadIndicator(link, count, label, unseen = count, showCount = true) {
+  const badge = link?.querySelector('[data-unread-dot]');
+  if (!badge) return;
+  const total = Number.isSafeInteger(count) && count > 0 ? count : 0;
+  const fresh = Number.isFinite(unseen) && unseen > 0;
+  const numbered = showCount && total > 0;
+  badge.hidden = !numbered && !fresh;
+  badge.textContent = numbered ? (total > 99 ? '99+' : String(total)) : '';
+  badge.toggleAttribute('data-fresh', fresh);
+  const detail = numbered ? total + ' 則未讀' : fresh ? '有新訊息' : '';
+  link.setAttribute('aria-label', detail ? label + '，' + detail : label);
+  link.title = detail ? label + '，' + detail : label;
+}
+
+export function renderSidebarCounts(data, root = document.getElementById("workspaceNav")) {
+  for (const link of root?.querySelectorAll('[data-message-kind]') || []) {
+    const kind = link.dataset.messageKind;
+    updateUnreadIndicator(link, data[kind], kind === 'mail' ? '課程信件' : '課程公告',
+      data.unseen?.[kind] ?? data[kind], data.show_unread_counts !== false);
+  }
 }
 
 export function createUnreadUpdater(endpoint, getSemester, render, request = fetch) {

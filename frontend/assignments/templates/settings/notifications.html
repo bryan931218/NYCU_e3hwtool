@@ -9,49 +9,66 @@
 <title>通知設定 | E3作業追蹤系統</title>
 <script nonce="{{ csp_nonce() }}" src="{{ url_for('frontend_asset', filename='shared/js/theme-init.js') }}"></script>
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='shared/css/tokens.css') }}">
-<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/notifications.css') }}">
 <script nonce="{{ csp_nonce() }}" type="application/json" id="notification-config">{{ notification_config|tojson }}</script>
 <script nonce="{{ csp_nonce() }}" type="module" src="{{ url_for('frontend_asset', filename='assignments/js/notifications.js') }}"></script>
 {% include 'assignments/components/nav-assets.html' %}
+<link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/notifications.css') }}">
 </head>
 <body class="notification-page">
 <header class="workspace-bar">
     <a class="nav-brand" href="{{ url_for('index', semester=workspace_semester or none) }}"><span class="desk-logo">E3</span>作業追蹤系統</a>
     {% with course_page='notifications' %}{% include 'assignments/components/workspace-nav.html' %}{% endwith %}
-        <button type="button" class="text-button" id="notificationTheme" aria-label="切換主題" title="切換主題"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.9 13a9 9 0 1 1-9.9-9.9A7 7 0 0 0 20.9 13Z"/></svg></button>
+    <button type="button" class="text-button" id="notificationTheme" aria-label="切換主題" title="切換主題"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.9 13a9 9 0 1 1-9.9-9.9A7 7 0 0 0 20.9 13Z"/></svg></button>
 </header>
 <main class="notification-shell">
-    <header class="page-mast">
-        <h1><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 2 4 0"/></svg>通知設定</h1>
-        {% include 'assignments/components/campus-strip.html' %}
+    <header class="settings-top">
+        <h1>通知設定</h1>
+        <div class="settings-actions">
+            <p id="notificationMessage" role="status" aria-live="polite"></p>
+            {% if plan_return_url %}<a class="outline-button" href="{{ plan_return_url }}">返回作業提醒</a>{% endif %}
+            <button class="save-button" type="submit" form="notificationForm" id="saveNotifications">儲存設定</button>
+        </div>
     </header>
+    <p class="sync-note" id="syncNote" role="status" aria-live="polite" hidden></p>
     <form id="notificationForm">
-        <section aria-labelledby="triggerHeading">
-            <h2 id="triggerHeading">提醒條件</h2>
+        <div class="settings-stack">
+        <div class="settings-panel badge-settings">
+            <label class="setting-row" for="showUnreadCounts">
+                <span><strong>側欄未讀數量</strong><small>關閉後，只有新公告或新信件會顯示紅點。</small></span>
+                <input type="checkbox" role="switch" id="showUnreadCounts" name="show_unread_counts">
+            </label>
+            <div id="railPreview" aria-label="側欄顯示預覽">
+                <span data-message-kind="announcements"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10v4h6l11 5V5L9 10H3m2 4 2 6h3l-2-6"/></svg>公告<i data-unread-dot aria-hidden="true" hidden></i></span>
+                <span data-message-kind="mail"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 6l9 7 9-7"/></svg>信件<i data-unread-dot aria-hidden="true" hidden></i></span>
+            </div>
+        </div>
+        <section class="settings-panel triggers" aria-labelledby="triggerHeading">
+            <h2 id="triggerHeading"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 2 4 0"/></svg>提醒條件<small id="activeTriggers"></small></h2>
             <label class="setting-row"><span><strong>新作業出現時</strong></span><input type="checkbox" role="switch" id="notifyNew" name="new_assignment"></label>
             <label class="setting-row"><span><strong>作業被評分時</strong></span><input type="checkbox" role="switch" id="notifyGraded" name="assignment_graded"></label>
             <label class="setting-row"><span><strong>新課程公告</strong></span><input type="checkbox" role="switch" id="notifyAnnouncement" name="new_announcement"></label>
             <label class="setting-row"><span><strong>新課程信件</strong></span><input type="checkbox" role="switch" id="notifyMail" name="new_mail"></label>
             <label class="setting-row"><span><strong>可能有作業期限異動</strong><small>公告與信件提到新日期時提醒</small></span><input type="checkbox" role="switch" id="notifyDeadlineChanges" name="deadline_changes"></label>
-            <label class="setting-row"><span><strong>作業到期前提醒</strong></span><input type="checkbox" role="switch" id="notifyDue" name="due_reminder"></label>
-            <fieldset class="reminder-days" id="reminderDays">
+            <label class="setting-row"><span><strong>作業到期前提醒</strong></span><input type="checkbox" role="switch" id="notifyDue" aria-controls="reminderDays" name="due_reminder"></label>
+            <fieldset class="reminder-days" id="reminderDays" hidden>
                 <legend>到期前幾天</legend>
                 <div class="day-input-row"><div id="dayInputs"></div><button class="outline-button" id="addDay" type="button" aria-label="新增提醒時間" title="新增提醒時間"><span aria-hidden="true">＋</span></button></div>
-                <small>1–30 天，最多 5 個提醒時間</small>
+                <small>可設定 1–30 天，最多 5 次</small>
             </fieldset>
         </section>
-        <section aria-labelledby="channelHeading">
-            <h2 id="channelHeading">通知方式</h2>
-            <div class="channel-row">
-                <label class="setting-row"><span><strong>瀏覽器通知</strong><small id="browserStatus">讀取中…</small></span><input type="checkbox" role="switch" id="notifyBrowser" name="browser_enabled"></label>
-                <div class="channel-actions"><button class="outline-button" id="enableBrowser" type="button">啟用此裝置</button><button class="outline-button" id="testBrowser" type="button" disabled>測試推播</button><button class="text-button" id="disableBrowser" type="button" hidden>移除此裝置</button></div>
-                <p id="browserDiagnostic" class="browser-diagnostic" role="status" aria-live="polite" hidden></p>
-            </div>
-            <div class="channel-row" id="lineNotifications" tabindex="-1">
+        </div>
+        <div class="settings-stack">
+            <div class="channel-row settings-panel line-settings" id="lineNotifications" tabindex="-1">
+                <label class="setting-row"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3c5.1 0 9.5 3.4 9.5 7.8 0 4.2-4.1 7.5-10.2 10.2l.6-3C6 18 2.5 14.8 2.5 10.8S6.9 3 12 3Z"/><path d="M8 11h.2m3.7 0h.2m3.7 0h.2" stroke-width="2.5"/></svg><span><strong>LINE 通知</strong><small id="lineStatus">讀取中…</small></span><input type="checkbox" role="switch" id="notifyLine" name="line_enabled"></label>
+                <div class="channel-actions"><button class="outline-button" id="linkLine" type="button">綁定 LINE</button><button class="outline-button" id="testLine" type="button" disabled>測試通知</button><button class="text-button" id="unlinkLine" type="button" hidden>解除綁定</button></div>
+                <div id="lineLinkPanel" class="line-link-panel" hidden>
+                    <a class="outline-button" id="lineFriend" href="#" target="_blank" rel="noopener noreferrer">加入官方帳號</a>
+                    <label for="lineCode">傳送以下綁定碼給官方帳號（10 分鐘內有效）</label>
+                    <div class="code-row"><input id="lineCode" readonly><button class="outline-button" type="button" id="copyCode">複製</button></div>
+                </div>
                 {% if line_assistant_available %}
                 <small>綁定後，在 LINE 私訊「E3 助理」即可試用作業查詢與提醒。助理可單獨關閉。</small>
                 {% endif %}
-                <label class="setting-row"><span><strong>LINE</strong><small id="lineStatus">讀取中…</small></span><input type="checkbox" role="switch" id="notifyLine" name="line_enabled"></label>
                 <label class="setting-row"><span><strong>系統公告</strong><small>透過 LINE 接收本站的新公告</small></span><input type="checkbox" role="switch" id="notifySiteAnnouncement" name="site_announcement"></label>
                 <div id="lineDaily" class="daily-settings">
                     <label class="setting-row"><strong>LINE 日報</strong><input type="checkbox" role="switch" id="notifyDaily" name="line_daily"></label>
@@ -63,20 +80,13 @@
                     <label class="setting-row" id="dailyQuietRow" hidden><span><strong>沒重點就不傳</strong><small>只在今明後天有項目到期，或近 24 小時有逾期項目、未讀公告時傳送</small></span><input type="checkbox" role="switch" id="dailyQuiet" name="daily_quiet"></label>
                     <div id="dailyCard" class="daily-card" hidden aria-live="polite"></div>
                 </div>
-                <div class="channel-actions"><button class="outline-button" id="linkLine" type="button">綁定 LINE</button><button class="outline-button" id="testLine" type="button" disabled>測試通知</button><button class="text-button" id="unlinkLine" type="button" hidden>解除綁定</button></div>
-                <div id="lineLinkPanel" class="line-link-panel" hidden>
-                    <a class="outline-button" id="lineFriend" href="#" target="_blank" rel="noopener noreferrer">加入官方帳號</a>
-                    <label for="lineCode">傳送以下綁定碼給官方帳號（10 分鐘內有效）</label>
-                    <div class="code-row"><input id="lineCode" readonly><button class="outline-button" type="button" id="copyCode">複製</button></div>
-                </div>
             </div>
-        </section>
-        <p class="sync-note" id="syncNote" role="status" aria-live="polite" hidden></p>
-        <footer class="settings-footer">
-            <button class="save-button" type="submit" id="saveNotifications">儲存設定</button>
-            {% if plan_return_url %}<a class="outline-button" href="{{ plan_return_url }}">返回作業提醒</a>{% endif %}
-            <p id="notificationMessage" role="status" aria-live="polite"></p>
-        </footer>
+            <div class="channel-row settings-panel browser-settings">
+                <label class="setting-row"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4 0v-4M3 8h18"/></svg><span><strong>瀏覽器通知</strong><small id="browserStatus">讀取中…</small></span><input type="checkbox" role="switch" id="notifyBrowser" name="browser_enabled"></label>
+                <div class="channel-actions"><button class="outline-button" id="enableBrowser" type="button">啟用此裝置</button><button class="outline-button" id="testBrowser" type="button" disabled>測試推播</button><button class="text-button" id="disableBrowser" type="button" hidden>移除此裝置</button></div>
+                <p id="browserDiagnostic" class="browser-diagnostic" role="status" aria-live="polite" hidden></p>
+            </div>
+        </div>
     </form>
 </main>
 </body>

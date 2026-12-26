@@ -5,7 +5,7 @@ import { formattedText } from "./rich-text.js";
 import { decorateResource, icon, messagePhoto } from "./course-resources.js";
 
 import { shelfView, courseTitle, taskGroups, nextLabel } from "./course-shelf.js";
-import { updateUnreadIndicator } from "./course-message-unread.js";
+import { renderSidebarCounts } from "./course-message-unread.js";
 
 const byId = id => document.getElementById(id);
 const stamp = value => {
@@ -124,10 +124,7 @@ function start(hub) {
         c.news = data.by_course[c.id] || {};
         c.unread = (c.news.announcements?.unread || 0)+(c.news.mail?.unread || 0);
       }
-      for (const item of document.querySelectorAll("#workspaceNav [data-message-kind]")) {
-        const kind = item.dataset.messageKind;
-        updateUnreadIndicator(item,data.unseen?.[kind],kind==="mail" ? "課程信件" : "課程公告");
-      }
+      renderSidebarCounts(data);
       newsState = "ready";
     } catch {
       if (revision !== newsRevision) return;
@@ -137,6 +134,7 @@ function start(hub) {
     if (current === "home") drawNews();
   }
   window.addEventListener("pageshow",updateNews);
+  document.addEventListener("visibilitychange",()=>{ if (!document.hidden) updateNews(); });
 
   function documentBody(box, data) {
     const content = formattedText(data.rich_content || data.rich_feedback, data.links, semester);

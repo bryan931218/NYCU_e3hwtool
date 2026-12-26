@@ -144,11 +144,13 @@ export function initWidgets(ctx, root, inspect, dateLabel) {
         (daily.length ? daily.length + " 件" : "沒有到期項目"));
       note.setAttribute("aria-live", "polite");
       panel.append(bar, grid, note);
+      const events = node("div", "", "mini-events");
       for (const item of daily) {
         const status = { exam:"考試", quiz:"測驗", graded:"已評分", completed:"已完成", overdue:"逾期" }[item.status];
         const time = dateLabel(item, today).split(" ").at(-1);
-        panel.append(task(item, [status, time].filter(Boolean).join(" · ")));
+        events.append(task(item, [status, time].filter(Boolean).join(" · ")));
       }
+      if (daily.length) panel.append(events);
       month.replaceChildren(panel);
       if (focus) panel.querySelector(focus === "date" ? '[aria-pressed="true"]' : '[data-move="' + focus + '"]').focus({preventScroll:true});
     }

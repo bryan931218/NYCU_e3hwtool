@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 from e3_tracker.platform.persistence.core_schema import announcements_table, users_table, web_sessions_table
 from e3_tracker.platform.guest_privacy import is_guest_identity
 from e3_tracker.platform.moodle_credentials import unpack_moodle_credential
-from e3_tracker.assignments.domain.line_daily import DAILY_KEYS, window
+from e3_tracker.assignments.domain.line_daily import DAILY_KEYS, NO_RESCHEDULE_KEYS, window
 from e3_tracker.assignments.domain.notifications import (
     DEFAULT_NOTIFICATION_PREFERENCES,
     active_assignments,
@@ -73,6 +73,14 @@ class NotificationStorage:
             else None
         )
 
+    def show_unread_counts(self, username):
+        # A single narrow read for the navigation, without bindings or push devices.
+        with self._engine.connect() as conn:
+            raw = conn.execute(select(settings.c.preferences).join(
+                users_table, users_table.c.id == settings.c.user_id,
+            ).where(users_table.c.username == username, users_table.c.is_guest == 0)).scalar()
+        return json.loads(raw or '{}').get('show_unread_counts', True) is True
+
     def notification_preferences(self, username):
         with self._lock, self._engine.connect() as conn:
             uid = self._notification_user(conn, username)
@@ -105,15 +113,17 @@ class NotificationStorage:
             "sync_error": row["sync_error"] if row else None,
         }
 
-    def save_notification_preferences(self, username, preferences):
+    def save_notification_preferences(self, username, preferences, *, sidebar_only=False):
         with self._lock, self._engine.begin() as conn:
             uid = self._ensure_user(conn, username)
             previous = self._locked_preferences(conn,uid)
+            if sidebar_only:
+                preferences = validate_preferences({**previous, "show_unread_counts": preferences["show_unread_counts"]})
             prefs = self._with_daily_start(previous,preferences)
-            daily_only = previous and all(previous.get(k,default)==prefs.get(k,default)
-                                          for k,default in DEFAULT_NOTIFICATION_PREFERENCES.items()
-                                          if k not in DAILY_KEYS)
-            if daily_only:
+            preserve_jobs = all(previous.get(k, default) == prefs.get(k, default)
+                                for k, default in DEFAULT_NOTIFICATION_PREFERENCES.items()
+                                if k not in NO_RESCHEDULE_KEYS)
+            if previous and preserve_jobs:
                 conn.execute(update(settings).where(settings.c.user_id==uid).values(preferences=json.dumps(prefs)))
                 return
             values = {"preferences": json.dumps(prefs), "sync_after": 0}
@@ -123,6 +133,8 @@ class NotificationStorage:
                 conn.execute(
                     insert(settings).values(user_id=uid, initialized=0, **values)
                 )
+            if preserve_jobs:
+                return
             conn.execute(
                 update(jobs)
                 .where(jobs.c.user_id == uid, jobs.c.state == "pending", ~jobs.c.event_key.like('plan:%'),

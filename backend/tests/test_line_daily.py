@@ -227,6 +227,10 @@ class DailyTests(unittest.TestCase):
         self.assertEqual(self.job_rows()[0]['state'],'pending')
         self.client.post(SETTINGS,json={'line_enabled':True,'due_reminder':True,'days_before':[1],'line_daily':True})
         self.assertEqual(self.job_rows()[0]['state'],'pending')
+        pending = self.job_rows()
+        response = self.client.post(SETTINGS, json={'show_unread_counts': False})
+        self.assertTrue(response.json['preferences']['line_daily'])
+        self.assertEqual(self.job_rows(), pending)
         from e3_tracker.assignments.services.line_daily import build_report
         report=build_report(self.service,'student',self.tick)
         self.assertTrue(report['highlights'][0]['personal'])

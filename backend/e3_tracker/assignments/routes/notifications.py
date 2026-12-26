@@ -24,7 +24,7 @@ from e3_tracker.assignments.routes.custom_todo_notifications import (
 )
 from e3_tracker.assignments.routes.assignment_actions import register_assignment_action_routes
 from e3_tracker.assignments.services.line_reminder_menu import LineReminderMenu
-from e3_tracker.assignments.domain.line_daily import DAILY_KEYS
+from e3_tracker.assignments.domain.line_daily import NO_RESCHEDULE_KEYS
 from e3_tracker.assignments.services.line_daily import LineDaily, build_report
 from e3_tracker.assignments.services.line_file_menu import LineFileMenu
 from e3_tracker.assignments.services.line_assistant import LineAssistant
@@ -117,9 +117,17 @@ def register_notification_routes(app, storage, current_user, login_required, ser
             try:
                 previous = storage.notification_preferences(username)
                 data = request.get_json(silent=True)
+                if isinstance(data, dict) and data.keys() == {"show_unread_counts"}:
+                    # Changing the sidebar is independent of channel availability.
+                    prefs = validate_preferences({**previous["preferences"], **data})
+                    storage.save_notification_preferences(username, data, sidebar_only=True)
+                    changes = notification_setting_changes(previous["preferences"], prefs)
+                    if changes:
+                        activity(username, "notification_settings_updated", changes)
+                    return status(username)
                 if isinstance(data, dict):
                     # Older open settings tabs must not silently reset new preferences.
-                    data = {**{key: previous['preferences'][key] for key in ('new_announcement', 'site_announcement', 'new_mail', 'deadline_changes', 'assignment_graded', *DAILY_KEYS)}, **data}
+                    data = {**{key: previous['preferences'][key] for key in ('new_announcement', 'site_announcement', 'new_mail', 'deadline_changes', 'assignment_graded', *NO_RESCHEDULE_KEYS)}, **data}
                 prefs = validate_preferences(data)
                 if prefs["browser_enabled"] and not service.browser_ready:
                     raise ValueError("瀏覽器推播服務尚未啟用")
@@ -133,7 +141,7 @@ def register_notification_routes(app, storage, current_user, login_required, ser
                 changes = notification_setting_changes(previous["preferences"], prefs)
                 if changes:
                     activity(username, "notification_settings_updated", changes)
-                if all(prefs[k]==previous['preferences'][k] for k in prefs if k not in DAILY_KEYS):
+                if all(prefs[k]==previous['preferences'][k] for k in prefs if k not in NO_RESCHEDULE_KEYS):
                     return status(username)
                 cache = storage.load_user_cache(username) or {}
                 if cache.get("result"):

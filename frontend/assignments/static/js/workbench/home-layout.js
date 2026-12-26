@@ -4,8 +4,8 @@ const tiles = {
   banner: ["今日摘要", 6],
   agenda: ["作業與考試", 4],
   today: ["今日課表", 2],
+  messages: ["課程訊息", 4],
   courses: ["我的課程", 2],
-  messages: ["公告與信件", 4],
   exams: ["近期考試", 3, "考試日期與測驗截止"],
   deadlines: ["到期日", 3, "依日期查看待交作業與代辦"],
   scores: ["作業成績", 3, "已評分作業與評語"],
@@ -15,7 +15,7 @@ const widths = new Map([[2, "1/3 寬"], [3, "半寬"], [4, "2/3 寬"], [6, "全�
 
 // Upgrade only the original unmodified template. Keep custom sizes and order.
 export function isStandardLayout(items, messageSpan = tiles.messages[1]) {
-  const order = Object.keys(tiles);
+  const order = ["banner","agenda","today","courses","messages"];
   if (items.some(t => tiles[t.id][2] && !t.off)) return false;
   const basic = items.filter(t => !tiles[t.id][2]);
   return basic.every(({ id, span, off }, i) => !off && (i === 0 || order.indexOf(basic[i - 1].id) < order.indexOf(id))
@@ -47,48 +47,35 @@ export function planLayout(items, fill = true) {
     row.cells.push({ id, span, row: rows.length });
     row.remaining -= span;
   }
-  return rows.flatMap(({ cells, remaining }, index) => {
+  return rows.flatMap(({ cells, remaining }) => {
     if (fill && remaining) {
       // At most two cards can share an incomplete row (2+2 or 2+3).
       for (const cell of cells) cell.span = 6 / cells.length;
     }
-    const previous = rows[index - 1]?.cells;
     let col = 1;
     for (const cell of cells) {
-      // Keep complementary widths in the same lanes, even if entered in reverse.
-      const match = fill && cells.length === 2 && cell.span !== 3 &&
-        previous?.find(other => other.span === cell.span);
-      cell.col = match ? match.col : col;
+      cell.col = col;
       col += cell.span;
     }
     return cells;
   });
 }
 
-// One cursor per grid column. A wide tile must clear every column it covers.
-export function stackLayout(plan, heights, gap) {
-  const ends = Array(6).fill(0);
-  return plan.map(({ col, span }, i) => {
-    const start = Math.max(...ends.slice(col - 1, col - 1 + span));
-    const height = Math.ceil(heights[i]);
-    if (height) ends.fill(start + height + gap, col - 1, col - 1 + span);
-    return { start, height };
-  });
-}
-
-// Extra courses may consume slack, but must never push another card down.
-export function fitCourses(plan, heights, gap, index, extras) {
-  if (!extras.length) return 0;
-  const stack = stackLayout(plan, heights, gap);
-  const { col, span } = plan[index];
-  const next = plan.findIndex((cell, i) => i > index && cell.col < col + span && col < cell.col + cell.span);
-  const end = next < 0 ? Math.max(...stack.map(t => t.start + t.height)) : stack[next].start - gap;
-  let space = end - stack[index].start - heights[index];
-  for (let i = 0; i < extras.length; i++) {
-    space -= extras[i];
-    if (space < 0) return i;
+// Only join consecutive slots with identical edges. A different width or
+// a full-width card ends the column. Native flow owns all vertical sizing.
+export function layoutColumns(plan, compact) {
+  const columns = [];
+  const tails = new Map();
+  for (const cell of plan) {
+    let column = tails.get(cell.col);
+    if (!compact || !column || column.span !== cell.span || column.row + column.ids.length !== cell.row) {
+      column = { col:cell.col, span:cell.span, row:cell.row, ids:[] };
+      columns.push(column);
+      tails.set(cell.col,column);
+    }
+    column.ids.push(cell.id);
   }
-  return extras.length;
+  return columns;
 }
 
 function position(el, cell) {
@@ -100,7 +87,7 @@ function position(el, cell) {
 export function initLayout(ctx, root) {
   const grid = root.querySelector(".desk-grid");
   const elements = new Map(Array.from(grid.children, el => [el.dataset.tile, el]));
-  const ids = [...elements.keys()];
+  const ids = Object.keys(tiles).filter(id => elements.has(id));
   const editor = root.querySelector("#layoutEditor");
   const key = "e3:home:" + ctx.config.onboardingKey;
   const nav = root.querySelector(".desk-mobile-nav");
@@ -112,57 +99,34 @@ export function initLayout(ctx, root) {
   let current = readLayout(ids, saved?.tiles ?? saved);
   if (Array.isArray(saved) && isStandardLayout(current, 2)) current = readLayout(ids);
   let fill = saved?.fill !== false;
-  let plan;
-  function pack() {
-    if (!grid.clientWidth || getComputedStyle(grid).getPropertyValue("--desktop").trim() !== "1") return;
-    const cards = plan.map(cell => elements.get(cell.id));
-    const heights = cards.map(el => el.getBoundingClientRect().height);
-    const gap = parseFloat(getComputedStyle(grid).columnGap);
-    const index = plan.findIndex(cell => cell.id === "courses");
-    if (index >= 0) {
-      const extra = [...cards[index].querySelectorAll(".course-spare")];
-      const sizes = extra.map(row => row.getBoundingClientRect().height);
-      extra.forEach((row, i) => {
-        if (row.classList.contains("fits")) heights[index] -= sizes[i];
-      });
-      const count = fill ? fitCourses(plan, heights, gap, index, sizes) : 0;
-      extra.forEach((row, i) => {
-        row.classList.toggle("fits", i < count);
-        if (i < count) heights[index] += sizes[i];
-      });
-    }
-    stackLayout(plan, heights, gap).forEach(({ start, height }, i) => {
-      cards[i].style.setProperty("--start", start + 1);
-      cards[i].style.setProperty("--rows", Math.max(1, height));
-    });
-    grid.classList.add("packed");
-  }
+  // Legacy auto-fill only expresses a width preference. Never let a later
+  // row (for example a deadline below a short course list) jump the queue.
+  let compact = saved?.compact === true;
   function apply() {
-    plan = planLayout(current, fill);
-    grid.classList.remove("packed");
-    for (const { id, off } of current) {
+    const plan = planLayout(current, fill);
+    const fragment = document.createDocumentFragment();
+    for (const [index,{id,off}] of current.entries()) {
       const el = elements.get(id);
       el.classList.toggle("tile-off", off);
-      grid.append(el);
+      el.style.setProperty("--sequence",index);
+      if (off) fragment.append(el);
       if (anchors.has(id)) {
         const link = anchors.get(id);
-        link.classList.toggle("tile-off", off);
+        link.classList.toggle("tile-off",off);
         nav.append(link);
       }
     }
-    for (const cell of plan) position(elements.get(cell.id), cell);
+    for (const column of layoutColumns(plan, compact)) {
+      const lane = node("div","","home-lane");
+      position(lane,column);
+      if (!compact && column.span !== 6) lane.classList.add("row-aligned");
+      lane.style.setProperty("--depth",column.ids.length);
+      for (const id of column.ids) lane.append(elements.get(id));
+      fragment.append(lane);
+    }
+    grid.replaceChildren(fragment);
   }
-  // syncOverview packs after populating the cards, including after edits.
   apply();
-  if ("ResizeObserver" in window) {
-    ctx.packHome = pack;
-    let frame;
-    const resize = new ResizeObserver(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(pack);
-    });
-    for (const element of elements.values()) resize.observe(element, { box: "border-box" });
-  }
   if (!editor) return;
 
   const list = editor.querySelector("#layoutList");
@@ -170,6 +134,7 @@ export function initLayout(ctx, root) {
   const error = editor.querySelector("[role=alert]");
   const save = editor.querySelector("#layoutSave");
   const autoFill = editor.querySelector("#layoutFill");
+  const tight = editor.querySelector("#layoutCompact");
   const hint = editor.querySelector("#layoutHint");
   let draft, drag;
   function showPreview() {
@@ -181,19 +146,20 @@ export function initLayout(ctx, root) {
       return block;
     }));
     const adjusted = visible.filter(cell => draft.find(t => t.id === cell.id).span !== cell.span);
-    hint.textContent = !autoFill.checked ? "依指定寬度從左到右排列，未滿一列時保留空位。" :
-      adjusted.length ? "已自動加寬「" + adjusted.map(cell => tiles[cell.id][0]).join("」、「") + "」。關閉可保留原寬。" :
-        "相同寬度的卡片上下對齊，未滿一列時自動加寬。";
+    const changes = adjusted.map(cell => tiles[cell.id][0]).join("、");
+    const flow = tight.checked ? "同欄卡片會往上靠齊，可能高於同列其他卡片。" : "同列卡片上下對齊，按預覽順序顯示。";
+    hint.textContent = changes ? "已加寬「" + changes + "」。" + flow : flow;
     save.disabled = !visible.length;
     error.hidden = !save.disabled;
     error.textContent = "請至少保留一個區塊。";
   }
-  autoFill.onchange = showPreview;
+  tight.onchange = autoFill.onchange = showPreview;
   function move(from, to, focus) {
     if (from === to || to < 0 || to >= draft.length) return;
     draft.splice(to, 0, ...draft.splice(from, 1));
     draw();
     const row = list.children[to];
+    row.scrollIntoView({block:"nearest"});
     (row.querySelector(focus + ":enabled") || row.querySelector("input")).focus({ preventScroll: true });
   }
   function draw() {
@@ -275,25 +241,30 @@ export function initLayout(ctx, root) {
   }
   document.getElementById("arrangeHome").onclick = () => {
     autoFill.checked = fill;
+    tight.checked = compact;
     draft = current.map(item => ({ ...item }));
     draw();
     editor.showModal();
     editor.scrollTop = 0;
+    editor.querySelector(".layout-body").scrollTop = 0;
+    list.scrollTop = 0;
+    editor.querySelector(".layout-options").scrollTop = 0;
   };
   editor.addEventListener("backdrop-dismiss", event => {
-    if ((autoFill.checked !== fill || JSON.stringify(draft) !== JSON.stringify(current)) &&
+    if ((tight.checked !== compact || autoFill.checked !== fill || JSON.stringify(draft) !== JSON.stringify(current)) &&
         !window.confirm("要放棄未儲存的版面調整嗎？")) event.preventDefault();
   });
   for (const close of editor.querySelectorAll("[data-layout-close]")) close.onclick = () => editor.close();
   editor.querySelector("#layoutDates")?.addEventListener("click", () => {
     const order = ["banner", "deadlines", "month", "messages", "today", "courses", "agenda"];
     draft = readLayout(ids, order.map(id => ({ id, span: tiles[id][1] })));
+    tight.checked = false;
     autoFill.checked = true;
     draw();
   });
-  editor.querySelector("#layoutReset").onclick = () => { draft = readLayout(ids); autoFill.checked = true; draw(); };
+  editor.querySelector("#layoutReset").onclick = () => { draft = readLayout(ids); tight.checked = false; autoFill.checked = true; draw(); };
   save.onclick = () => {
-    try { localStorage.setItem(key, JSON.stringify({ tiles: draft, fill: autoFill.checked })); }
+    try { localStorage.setItem(key, JSON.stringify({ tiles: draft, fill: autoFill.checked, compact: tight.checked })); }
     catch {
       error.hidden = false;
       error.textContent = "瀏覽器無法儲存版面，請確認允許本機儲存。";
@@ -301,6 +272,7 @@ export function initLayout(ctx, root) {
     }
     current = draft;
     fill = autoFill.checked;
+    compact = tight.checked;
     apply();
     ctx.syncOverview?.();
     editor.close();

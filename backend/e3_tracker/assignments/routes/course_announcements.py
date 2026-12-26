@@ -14,7 +14,7 @@ from e3_tracker.assignments.services.course_insights import CourseAIError
 MESSAGE_KEY = re.compile(r'[1-9][0-9]{0,9}:[1-9][0-9]{0,9}')
 
 
-def register_course_message_entry(app, login_required, current_user, catalog, sources):
+def register_course_message_entry(app, login_required, current_user, catalog, sources, show_unread_counts):
     def scope(user, requested):
         result = catalog(user['username'])
         semester = requested or (result.get('selected_semesters') or [''])[0]
@@ -38,7 +38,7 @@ def register_course_message_entry(app, login_required, current_user, catalog, so
                        if item['course_id'] in courses] if courses else [] for kind, source in sources.items()}
         counts = {kind: sum(not item.get('read_at') for item in entries) for kind, entries in items.items()}
         unseen = {kind: sum(not item.get('seen_at', item.get('read_at', 0)) for item in entries) for kind, entries in items.items()}
-        extra = {}
+        extra = {'show_unread_counts': show_unread_counts(user['username'])}
         if request.args.get('preview') == 'hub':
             # Bounded summaries for the course cards, with no bodies, attachments or read side effects.
             grouped = {}

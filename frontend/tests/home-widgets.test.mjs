@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { reviewItems, reviewOutcome, deadlineNotice } from "../assignments/static/js/workbench/delivery-review.js";
 import { changeMonth, deadlineDay } from "../assignments/static/js/workbench/home-widgets.js";
-import { fitCourses, isStandardLayout, planLayout, readLayout, stackLayout } from "../assignments/static/js/workbench/home-layout.js";
+import { isStandardLayout, planLayout, readLayout, layoutColumns } from "../assignments/static/js/workbench/home-layout.js";
 import { deskItems } from "../assignments/static/js/workbench/overview.js";
 
 test("new modules stay opt-in and retain customized positions and widths", () => {
@@ -59,29 +59,36 @@ test("review and calendar honor the agenda's semester, ignored rows, midnight, m
   assert.equal(deadlineDay({deadline:{day:"2026-12-28", time:"00:00"}, status:"quiz", dueTs:0}), "2026-12-28");
 });
 
-test("the same desktop lanes survive optional widgets, empty lists and semester changes", () => {
+test("saved left and right slots never swap to match other rows", () => {
   const items = readLayout(["banner","agenda","today","courses","messages","exams","scores","month"]);
   items[6].off = items[7].off = false;
   items[7].span = 6;
   const plan = planLayout(items);
   assert.deepEqual(plan.map(c => [c.id, c.col, c.span]), [
-    ["banner",1,6], ["agenda",1,4], ["today",5,2], ["courses",5,2], ["messages",1,4],
+    ["banner",1,6], ["agenda",1,4], ["today",5,2], ["courses",1,2], ["messages",3,4],
     ["scores",1,6], ["month",1,6],
   ]);
   assert.equal(items[6].span, 3);
   assert.equal(planLayout(items, false)[5].span, 3);
-  const tall = [140,580,100,300,320,150,240];
-  const short = [140,180,100,400,100,120,120];
-  for (const sizes of [tall, short]) {
-    const [,agenda,today,courses,messages,scores,progress] = stackLayout(plan, sizes, 18);
-    assert.equal(agenda.start, today.start);
-    assert.equal(courses.start, today.start + today.height + 18);
-    assert.equal(messages.start, agenda.start + agenda.height + 18);
-    assert.equal(scores.start, Math.max(messages.start + messages.height, courses.start + courses.height) + 18);
-    assert.equal(progress.start, scores.start + scores.height + 18);
-  }
-  assert.equal(fitCourses(plan, tall, 18, 3, [180,195,130]), 2);
-  assert.equal(fitCourses(plan, short, 18, 3, [80]), 0);
+  assert.deepEqual(layoutColumns(plan, true).map(c=>c.ids), [
+    ["banner"], ["agenda"], ["today"], ["courses"], ["messages"], ["scores","month"]
+  ]);
+  [items[3],items[4]] = [items[4],items[3]];
+  assert.deepEqual(layoutColumns(planLayout(items),true).map(c=>c.ids), [
+    ["banner"], ["agenda","messages"], ["today","courses"], ["scores","month"]
+  ]);
+});
+
+test("a short course list cannot pull deadlines into the calendar row by default", () => {
+  const saved = [["month",4],["courses",2],["agenda",2],["messages",2],["deadlines",2],["today",3],["scores",2]];
+  const plan = planLayout(saved.map(([id,span])=>({id,span})));
+  assert.deepEqual(plan.map(c => [c.id,c.row,c.col,c.span]), [
+    ["month",1,1,4], ["courses",1,5,2],
+    ["agenda",2,1,2], ["messages",2,3,2], ["deadlines",2,5,2],
+    ["today",3,1,3], ["scores",3,4,3],
+  ]);
+  assert.deepEqual(layoutColumns(plan).map(c=>c.ids),saved.map(([id])=>[id]));
+  assert.deepEqual(layoutColumns(plan,true).find(c=>c.ids[0]==="courses").ids,["courses","deadlines"]);
 });
 
 test("all four-card width combinations keep order and never intersect or overflow", () => {
@@ -89,7 +96,13 @@ test("all four-card width combinations keep order and never intersect or overflo
     const items = Array.from({length:4}, (_, id) => ({ id, span:[2,3,4,6][(mask >> (id*2)) & 3] }));
     for (const fill of [true,false]) {
       const plan = planLayout(items, fill);
-      const positions = stackLayout(plan, [450.5,120,230.2,90], 18);
+      for (const compact of [true, false]) {
+        const lanes = layoutColumns(plan,compact);
+        const restored = lanes.flatMap(({col,span,row,ids}) =>
+          ids.map((id,i)=>({id,col,span,row:row+i})));
+        if (!compact) assert.equal(lanes.length,items.length);
+        assert.deepEqual(restored.sort((a,b)=>a.id-b.id),plan);
+      }
       const rows = new Map();
       for (const [i, cell] of plan.entries()) {
         assert.equal(cell.id, i);
@@ -99,10 +112,7 @@ test("all four-card width combinations keep order and never intersect or overflo
         const occupied = rows.get(cell.row) || 0;
         assert.equal(bits & occupied, 0);
         rows.set(cell.row, bits | occupied);
-        for (const [j, prior] of plan.slice(0,i).entries()) {
-          if (prior.col + prior.span <= cell.col || cell.col + cell.span <= prior.col) continue;
-          assert.ok(positions[i].start >= positions[j].start + positions[j].height + 18);
-        }
+        if (i && cell.row === plan[i-1].row) assert.ok(plan[i-1].col < cell.col);
       }
       if (fill) assert.ok([...rows.values()].every(bits => bits === 63));
     }
