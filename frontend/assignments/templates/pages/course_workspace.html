@@ -21,6 +21,7 @@
     <button type="button" class="icon-button course-workspace-theme" data-course-theme aria-label="切換主題" title="切換主題"><span aria-hidden="true"></span></button>
 </header>
 <main class="course-workspace-shell" {% block page_attributes %}{% endblock %}>
+    {% block page_header %}
     <header class="course-workspace-header page-mast">
         {% set symbols = {
             'files': 'M3 19V5h7l2 3h9v11zm0-8h18',
@@ -32,6 +33,7 @@
         <h1><svg aria-hidden="true" viewBox="0 0 24 24"><path d="{{ symbols.get(message_kind if course_page == 'messages' else course_page, symbols.overview) }}"/></svg>{{ course_page_title }}{% block title_count %}{% endblock %}</h1>
         {% include 'assignments/components/campus-strip.html' %}
     </header>
+    {% endblock %}
     {% block page_content %}{% endblock %}
 </main>
 </body>

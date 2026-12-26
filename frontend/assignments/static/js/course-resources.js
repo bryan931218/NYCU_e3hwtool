@@ -4,6 +4,10 @@ export function recentlyUpdated(timestamp, now = Date.now() / 1000) {
 }
 
 const paths = {
+  home: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  bookmark: "M6 3h12v18l-6-4-6 4z",
+  clock: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2",
+  down: "m6 9 6 6 6-6",
   members: "M15 21v-2a6 6 0 0 0-12 0v2m10-14a4 4 0 1 1-8 0 4 4 0 0 1 8 0zm4-4a4 4 0 0 1 0 8m1 3q4 1 4 7",
   list: "M4 5h1m4 0h11M4 12h1m4 0h11M4 19h1m4 0h11",
   star: "m12 2 3 6.5 7 1-5 5 1.2 7-6.2-3.4L5.8 21.5l1.2-7-5-5 7-1z",

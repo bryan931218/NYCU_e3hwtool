@@ -185,7 +185,7 @@ if (version?.dataset.release) {
 
 document.addEventListener("click", event => {
   if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  const anchor = event.target.closest("dialog a[href], .course-jumps a[href], #deskInbox a[href], #hubBody .hub-message");
+  const anchor = event.target.closest("dialog a[href], .course-jumps a[href], #deskInbox a[href], #courseHub a[href]");
   if (!anchor || anchor.target || anchor.hasAttribute("download")) return;
   const url = new URL(anchor.href);
   if (url.origin !== location.origin || url.hash === "#preview") return;

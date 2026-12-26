@@ -124,6 +124,23 @@ class MailAccountTests(unittest.TestCase):
         self.assertEqual(result.json['translation']['title'], '專題提醒')
         self.assertEqual(translate.call_args.args[2]['body'], 'Project submissions close at 11:59 p.m.')
 
+    def test_course_card_summaries_are_bounded_private_and_do_not_mark_read(self):
+        entries = [dict(NEWS, key=f'42:{i}', id=str(i), updated_ts=NEWS['updated_ts'] + i)
+                   for i in (4, 5, 1, 3, 2)]
+        news_tests.NewsAccountTests.seed(self, items=entries)
+        self.seed_mail()
+        path = '/api/course-messages/unread?semester=115-1&preview=hub'
+        result = self.client.get(path)
+        self.assertIn('no-store', result.headers['Cache-Control'])
+        summary = result.json['by_course']['42']
+        self.assertEqual([row['key'] for row in summary['announcements']['items']], ['42:5', '42:4', '42:3'])
+        self.assertEqual(summary['announcements']['unread'], 5)
+        self.assertEqual(summary['mail']['unread'], 1)
+        self.assertEqual(set(summary['mail']['items'][0]), {'key', 'title', 'author', 'updated_ts', 'read_at'})
+        self.assertEqual(self.client.get(path).json['total'], 6)
+        self.login('another-user')
+        self.assertEqual(self.client.get(path).json['by_course'], {})
+
     def test_separate_pages_lists_content_and_read_markers_even_when_ids_collide(self):
         news_tests.NewsAccountTests.seed(self)
         self.seed_mail()

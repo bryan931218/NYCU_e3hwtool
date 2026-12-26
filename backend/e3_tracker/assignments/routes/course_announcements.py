@@ -39,7 +39,18 @@ def register_course_message_entry(app, login_required, current_user, catalog, so
         counts = {kind: sum(not item.get('read_at') for item in entries) for kind, entries in items.items()}
         unseen = {kind: sum(not item.get('seen_at', item.get('read_at', 0)) for item in entries) for kind, entries in items.items()}
         extra = {}
-        if request.args.get('preview') == '1':
+        if request.args.get('preview') == 'hub':
+            # Bounded summaries for the course cards, with no bodies, attachments or read side effects.
+            grouped = {}
+            for kind, entries in items.items():
+                for item in sorted(entries, key=lambda row: row.get('updated_ts') or 0, reverse=True):
+                    course = grouped.setdefault(item['course_id'], {})
+                    summary = course.setdefault(kind, {'unread': 0, 'items': []})
+                    summary['unread'] += int(not item.get('read_at'))
+                    if len(summary['items']) < 3:
+                        summary['items'].append({k: item.get(k) for k in ('key', 'title', 'author', 'updated_ts', 'read_at')})
+            extra['by_course'] = grouped
+        elif request.args.get('preview') == '1':
             fields = ('key', 'course_title', 'title', 'updated_ts', 'read_at')
             extra['preview'] = {
                 kind: [{key: item.get(key) for key in fields} for item in

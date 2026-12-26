@@ -452,12 +452,42 @@ class StudentDeskTests(unittest.TestCase):
         self.assertIn("no-store", result.headers["Cache-Control"])
         self.assertNotIn(b"synthetic-test-token", result.data)
         soup = BeautifulSoup(result.data, "html.parser")
-        self.assertEqual(len(soup.select("#hubNav button")), 10)
+        self.assertEqual([tab["data-section"] for tab in soup.select("#hubNav button")], [
+            "home", "tasks", "materials", "announcements", "mail", "grades",
+            "outline", "syllabus", "quizzes", "forums", "members"])
+        self.assertIsNotNone(soup.select_one("#courseShelf #courseCards"))
+        self.assertIsNotNone(soup.select_one("#courseHub .hub-surface[hidden]"))
+        self.assertIsNone(soup.select_one("#courseShelf img, #hubCover"))
+        self.assertRegex(soup.select_one("#courseHub")["data-account"], "^[a-f0-9]{24}$")
         courses = json.loads(soup.select_one("#hubData").string)
         self.assertEqual(courses[0]["tasks"][0]["module"], 100)
         self.api.assert_not_called()
         self.storage.save_web_session("desk", "student", is_guest=True)
         self.assertEqual(self.client.get("/courses").status_code, 403)
+
+    def test_course_cards_preserve_ignored_tasks_and_course_number(self):
+        uid = self.storage.assignment_uid(10, TASK["title"], TASK["url"])
+        self.storage.save_user_preferences("student", {"ignored_assignment_uids": [uid]})
+        self.storage.save_user_cache("student", {"ts": time.time(), "excel_data": "", "result": {
+            "courses": [dict(COURSE, title="1151.535650.資料結構 Data Structures")],
+            "all_assignments": [TASK], "selected_semesters": ["115-1"], "errors": []}})
+        page = BeautifulSoup(self.client.get("/courses?semester=115-1").data, "html.parser")
+        course = json.loads(page.select_one("#hubData").string)[0]
+        self.assertEqual((course["code"], course["title"]), ("535650", "資料結構 Data Structures"))
+        self.assertTrue(course["tasks"][0]["ignored"])
+        self.api.assert_not_called()
+
+    def test_material_bookmarks_are_stable_across_preview_tickets(self):
+        self.api.return_value = [{"name": "第一週", "modules": [
+            {"id": 100, "modname": "resource", "name": "講義"},
+            {"id": 101, "modname": "resource", "name": "講義"}]}]
+        first = self.read("outline", course=10).json["materials"]
+        second = self.read("outline", course=10).json["materials"]
+        self.assertRegex(first[0]["ref"], "^[a-f0-9]{24}$")
+        self.assertEqual(first[0]["ref"], second[0]["ref"])
+        self.assertNotEqual(first[0]["ref"], first[1]["ref"])
+        self.storage.save_web_session("desk", "student", moodle_session="session-only")
+        self.assertTrue(self.read("outline", course=10).json["requires_api"])
 
     def test_hub_checks_membership_and_minimizes_roster(self):
         for panel in ("members", "outline", "syllabus", "quizzes", "forum", "discussion"):

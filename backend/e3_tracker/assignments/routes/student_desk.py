@@ -58,18 +58,23 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
             term, courses, semesters = "", [], []
         courses = effective_result({"courses": courses}, storage.personal_deadline_overrides(name),
                                    storage.assignment_uid)["courses"]
+        ignored = set(storage.load_user_preferences(name).get("ignored_assignment_uids", []))
         entries = []
         for course in courses:
             tasks = []
             for row in course.get("assignments", []):
                 mid = module_id(row.get("url"), catalog.base_url)
-                tasks.append({"module": mid, **{key: row.get(key) for key in (
+                uid = storage.assignment_uid(course["id"], row.get("title", ""), row.get("url"))
+                tasks.append({"module": mid, "ignored": uid in ignored, **{key: row.get(key) for key in (
                     "title", "due_ts", "due_at", "personal_due", "completed", "grade_text")}})
+            code = re.match(r"^\s*(?:[【\[]\d{2,3}[上下暑](?:學期)?[】\]]\s*|"
+                            r"\d{3}(?:[12X]|[-_](?:[12]|summer))[.\s]+)?(\d{6})(?!\d)", course["title"], re.I)
             entries.append({"id": int(course["id"]), "title": course_display_name(course["title"]),
+                            "code": code[1] if code else "",
                             "url": f"{catalog.base_url}/course/view.php?id={int(course['id'])}", "tasks": tasks})
         return render_template("assignments/pages/course_hub.html", course_page="hub",
                                course_page_title="課程專區", workspace_semester=term, semesters=semesters,
-                               courses=entries, mobile_api=bool(user.get("moodle_token"))), 200, {
+                               onboarding_key=desk_storage_key(app, name), courses=entries, mobile_api=bool(user.get("moodle_token"))), 200, {
                                    "Cache-Control": "private, no-store"}
 
     @app.get("/timetable")
@@ -226,6 +231,11 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
                 if field in result:
                     result[field] = [with_preview(user, catalog.base_url, row, course) if row.get("url") else row
                                      for row in result[field]]
+            if panel == "outline":
+                # Store only opaque, stable references on this device, never preview tickets or URLs.
+                for item in result.get("materials", ()):
+                    if item.get("url"):
+                        item["ref"] = hashlib.sha256(item["url"].encode()).hexdigest()[:24]
             result.pop("_warnings", None)
             result.pop("_manifest", None)
             result.pop("_group", None)

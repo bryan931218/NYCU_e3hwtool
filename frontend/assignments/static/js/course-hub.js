@@ -4,6 +4,9 @@ import { taipeiDeadline } from "./workbench/deadline-calendar.js";
 import { formattedText } from "./rich-text.js";
 import { decorateResource, icon, messagePhoto } from "./course-resources.js";
 
+import { shelfView, courseTitle, taskGroups, nextLabel } from "./course-shelf.js";
+import { updateUnreadIndicator } from "./course-message-unread.js";
+
 const byId = id => document.getElementById(id);
 const stamp = value => {
   const d = taipeiDeadline(value);
@@ -19,6 +22,40 @@ function start(hub) {
   const body = byId("hubBody"), reload = byId("hubRefresh");
   const tabs = [...byId("hubNav").querySelectorAll("button")];
   const colors = createCourseColorRegistry();
+  colors.ensure(courses.map(c=>"e3:"+c.id));
+  courses.forEach(c=>{ c.color = colors.colorFor("e3:"+c.id); c.unread = 0; });
+  const shelf = byId("courseShelf"), surface = hub.querySelector(".hub-surface");
+  const more = byId("hubMore"), returnLink = byId("returnShelf");
+  const menuLabel = more.querySelector("summary");
+  const baseTitle = document.title;
+  const files = byId("hubFiles");
+  files.prepend(icon("clip"));
+  returnLink.prepend(icon("right"));
+  const plainClick = e => !e.defaultPrevented && e.button===0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+  let shelfScroll = 0;
+  const gallery = shelfView(hub,courses,semester,(e,id)=>{
+    if (!plainClick(e)) return;
+    e.preventDefault();
+    shelfScroll = scrollY;
+    history.replaceState({scroll:shelfScroll,card:id},"");
+    history.pushState(null,"",e.currentTarget.href);
+    render();
+    window.scrollTo(0,0);
+    byId("hubName").focus({preventScroll:true});
+  });
+  returnLink.onclick = e=>{
+    if (!plainClick(e)) return;
+    e.preventDefault();
+    const id = course.id;
+    history.pushState({scroll:shelfScroll,card:id},"",returnLink.href);
+    render();
+    focusShelf(history.state);
+  };
+  document.addEventListener("click",e=>{ if (!more.contains(e.target)) more.open=false; });
+  document.addEventListener("keydown",e=>{
+    if (e.key === "Escape" && more.open) { more.open=false; menuLabel.focus(); }
+  });
+  more.addEventListener("focusout",e=>{ if (e.relatedTarget && !more.contains(e.relatedTarget)) more.open=false; });
   const cache = new Map();
   let course, current, request;
   const homeTask = mid => "/?semester=" + encodeURIComponent(semester) + "#assignment-" + mid;
@@ -29,10 +66,12 @@ function start(hub) {
     if (page) url.searchParams.set("page",page);
     if (url.href !== location.href) history.pushState(null, "",url);
     render();
+    const top = byId("hubNav").getBoundingClientRect().top;
+    if (top < 0) byId("hubNav").scrollIntoView({block:"start"});
   };
   byId("hubTerm").onchange = event => {
     const url = new URL(location.href);
-    url.search = new URLSearchParams({semester:event.target.value,section:current});
+    url.search = new URLSearchParams({semester:event.target.value});
     location.assign(url);
   };
   picker.onchange = () => conduct(current);
@@ -44,28 +83,60 @@ function start(hub) {
     tab.prepend(icon(tab.dataset.glyph));
     tab.onclick = () => conduct(tab.dataset.section);
   }
-  window.addEventListener("popstate", () => render());
+  function focusShelf(state) {
+    const card = hub.querySelector('[data-open-course="'+CSS.escape(state.card)+'"]');
+    const target = card || byId("findCourse");
+    target.focus({preventScroll:true});
+    window.scrollTo(0,card ? state.scroll || 0 : 0);
+    target.scrollIntoView({block:"nearest"});
+  }
+  window.addEventListener("popstate", event=>{
+    render();
+    if (!course && event.state?.card) focusShelf(event.state);
+  });
 
   function heading() {
-    byId("hubName").textContent = course.title;
-    hub.style.setProperty("--course",colors.colorFor("e3:"+course.id));
-    const files = byId("hubFiles");
+    byId("hubName").replaceChildren(courseTitle(course.title));
+    hub.style.setProperty("--course",course.color);
     const url = new URL(files.href);
     url.searchParams.set("course",course.id);
     files.href = url;
-    const remaining = course.tasks.filter(t => !t.completed && !t.grade_text && (!t.due_ts || t.due_ts > Date.now()/1000));
-    const next = remaining.filter(t => t.due_ts).sort((a,b)=>a.due_ts-b.due_ts)[0];
     const summary = byId("hubSummary");
-    const count = button("作業 " + course.tasks.length + " 件", () => conduct("tasks"));
-    count.prepend(icon("quiz"));
-    summary.replaceChildren(count);
-    if (next) {
-      const soon = button("下次截止　" + stamp(next.due_ts).slice(5) + " · " + next.title, () => conduct("tasks"));
-      summary.append(soon);
-    }
-    const e3 = external("E3 課程", course.url);
-    summary.append(e3);
+    summary.replaceChildren(node("span",course.code || semester,"tile-code"));
+    const meetings = gallery.meetings(course);
+    if (meetings.length) summary.append(node("span",meetings.join("　")));
+    const attachments = link("附件",files.href);
+    attachments.prepend(icon("clip"));
+    summary.append(attachments,external("E3 原頁",course.url));
   }
+
+  let newsRevision = 0, newsState = "loading";
+  async function updateNews() {
+    const revision = ++newsRevision;
+    try {
+      const url = new URL(hub.dataset.summary,location.href);
+      url.searchParams.set("semester",semester);
+      const response = await fetch(url,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
+      const data = await response.json();
+      if (!response.ok || !data.ok || data.semester !== semester || !data.by_course) throw Error();
+      if (revision !== newsRevision) return;
+      for (const c of courses) {
+        c.news = data.by_course[c.id] || {};
+        c.unread = (c.news.announcements?.unread || 0)+(c.news.mail?.unread || 0);
+      }
+      for (const item of document.querySelectorAll("#workspaceNav [data-message-kind]")) {
+        const kind = item.dataset.messageKind;
+        updateUnreadIndicator(item,data.unseen?.[kind],kind==="mail" ? "課程信件" : "課程公告");
+      }
+      newsState = "ready";
+    } catch {
+      if (revision !== newsRevision) return;
+      newsState = "failed";
+    }
+    gallery.newsChanged(newsState);
+    if (current === "home") drawNews();
+  }
+  window.addEventListener("pageshow",updateNews);
 
   function documentBody(box, data) {
     const content = formattedText(data.rich_content || data.rich_feedback, data.links, semester);
@@ -100,7 +171,7 @@ function start(hub) {
   }
 
   function taskRow(t) {
-    const state = t.grade_text ? "已評分" : t.completed ? "已繳交" : t.due_ts && t.due_ts < Date.now()/1000 ? "逾期" : "待處理";
+    const state = t.ignored ? "已忽略" : t.grade_text ? "已評分" : t.completed ? "已繳交" : t.due_ts && t.due_ts <= Date.now()/1000 ? "逾期" : "待處理";
     const when = stamp(t.due_ts) || t.due_at || "無期限";
     const meta = [state, (t.personal_due ? "個人期限 " : "") + when, t.grade_text].filter(Boolean).join("　·　");
     const data = {...t,type:"作業"};
@@ -147,7 +218,7 @@ function start(hub) {
     });
   }
 
-  function material(item) {
+  function resource(item) {
     if (item.type === "說明") return node("p",item.title,"hub-text");
     if (item.type === "討論區") return forumRow(item);
     if (item.type === "作業") {
@@ -160,6 +231,178 @@ function start(hub) {
     return row(link("",item.url,true,item.preview),item,meta);
   }
 
+  const isReading = m => ["檔案","資料夾","網頁","書籍","連結","課程"].includes(m.type);
+  const shelfKey = () => ["e3:reading",hub.dataset.account,semester,course.id].join(":");
+  function readingState() {
+    let data;
+    try { data = JSON.parse(localStorage.getItem(shelfKey())); } catch {}
+    return {saved:new Set(Array.isArray(data?.saved) ? data.saved : []),last:data?.last};
+  }
+  function remember(item, save) {
+    const {saved,last} = readingState();
+    if (save) {
+      if (saved.has(item.ref)) saved.delete(item.ref); else saved.add(item.ref);
+    }
+    try {
+      localStorage.setItem(shelfKey(),JSON.stringify({saved:[...saved],last:save ? last : item.ref}));
+      byId("hubAlert").textContent = "";
+    } catch {
+      if (save) byId("hubAlert").textContent = "無法儲存收藏，請確認瀏覽器允許本站儲存資料。";
+      return;
+    }
+    if (!save) return;
+    for (const toggle of body.querySelectorAll("[data-save-ref]")) {
+      if (toggle.dataset.saveRef === item.ref) setMark(toggle,item,saved);
+    }
+    const list = body.querySelector(".saved-items");
+    if (list) {
+      const moving = list.contains(document.activeElement);
+      drawSaved(list,cache.get(course.id+"/outline/0").materials);
+      if (moving) {
+        const replacement = [...body.querySelectorAll("[data-save-ref]")].find(b=>b.dataset.saveRef === item.ref);
+        (replacement || byId("hubName")).focus({preventScroll:true});
+      }
+    }
+  }
+  function setMark(toggle,item,saved) {
+    const on = saved.has(item.ref);
+    toggle.title = (on ? "取消收藏 " : "收藏教材 ")+item.title;
+    toggle.setAttribute("aria-pressed",String(on));
+    toggle.setAttribute("aria-label",toggle.title);
+  }
+  function material(item) {
+    const el = resource(item);
+    if (!item.ref || !isReading(item)) return el;
+    const wrap = node("div","","hub-reading-row");
+    const toggle = button("",()=>remember(item,true),"save-reading");
+    toggle.append(icon("bookmark"));
+    toggle.dataset.saveRef = item.ref;
+    setMark(toggle,item,readingState().saved);
+    const trigger = el.querySelector("summary") || el;
+    trigger.addEventListener("click",()=>{
+      if (trigger === el || !el.open) remember(item,false);
+    });
+    wrap.append(el,toggle);
+    return wrap;
+  }
+
+  function drawSaved(list,items) {
+    const {saved,last} = readingState();
+    const readable = items.filter(isReading);
+    const pinned = readable.filter(i=>saved.has(i.ref));
+    const previous = last && readable.find(i=>i.ref === last);
+    const existing = new Map([...list.querySelectorAll("[data-save-ref]")].map(b=>[b.dataset.saveRef,b.parentElement]));
+    const entry = i => existing.get(i.ref) || material(i);
+    list.replaceChildren();
+    if (previous) list.append(node("h4","上次開啟"),entry(previous));
+    const other = pinned.filter(i=>i!==previous);
+    if (other.length) {
+      const visible = current === "home" ? other.slice(0,3) : other;
+      list.append(node("h4","收藏教材"),...visible.map(entry));
+      if (other.length > visible.length) list.append(button("查看全部收藏（"+pinned.length+"）",()=>conduct("materials"),"hub-action"));
+    }
+    if (current === "home") {
+      const recent = readable.filter(i=>i!==previous && !saved.has(i.ref)).sort((a,b)=>(b.modified||0)-(a.modified||0));
+      if (recent.length) list.append(node("h4",recent[0].modified ? "最近更新" : "課堂教材"),...recent.slice(0,3).map(entry));
+      if (!readable.length) list.append(hint("目前沒有可顯示的教材。"),link("查看課程附件",files.href));
+    } else if (!pinned.length && readable.some(i=>i.ref)) {
+      list.append(hint("點教材右側的書籤，收藏後就能在這門課的重點頁快速開啟。"));
+    }
+    list.hidden = !list.childElementCount;
+  }
+
+  function homeBlock(title,glyph,section,action) {
+    const block = node("section","","hub-block");
+    block.dataset.block = section;
+    const head = node("div","","block-title");
+    const name = node("h3",title);
+    name.prepend(icon(glyph));
+    const go = button(action,()=>conduct(section));
+    go.append(icon("right"));
+    head.append(name,go);
+    block.append(head);
+    return block;
+  }
+
+  function drawNews() {
+    for (const [kind,label] of [["announcements","公告"],["mail","郵件"]]) {
+      const list = byId("recent-"+kind);
+      if (!list) continue;
+      const items = course.news?.[kind]?.items || [];
+      list.replaceChildren(...items.map(i=>messageRow(i,kind)));
+      if (newsState === "failed") list.append(hint("暫時無法取得最新訊息。"),button("重試",updateNews,"hub-action"));
+      else if (!items.length) list.append(hint(newsState === "loading" ? "讀取中…" : "目前沒有已同步的"+label+"。"));
+    }
+  }
+
+  function overview(controller) {
+    const {pending,late,done} = taskGroups(course.tasks);
+    const tasks = homeBlock("近期作業","quiz","tasks","全部作業");
+    if (pending.length || late.length) {
+      const priority = [...pending,...late].slice(0,3);
+      for (const t of priority) {
+        const overdue = late.includes(t);
+        const item = t.module ? link("",homeTask(t.module)) : node("div");
+        item.className = "upcoming-task";
+        const when = node("strong",nextLabel(t.due_ts));
+        if (t.personal_due) when.prepend(node("small","個人期限 "));
+        const status = node("span",overdue ? "已逾期" : "待交");
+        const name = node("span");
+        name.append(when,node("b",t.title));
+        item.classList.toggle("urgent",overdue || !!t.due_ts && t.due_ts <= Date.now()/1000+86400);
+        item.append(name,status);
+        if (t.module) item.append(icon("right"));
+        tasks.append(item);
+      }
+      if (pending.length+late.length > priority.length) tasks.append(button("還有 "+(pending.length+late.length-priority.length)+" 件未交作業",()=>conduct("tasks"),"hub-action"));
+    } else {
+      tasks.append(hint(done.length ? "已完成 "+done.length+" 件作業，目前沒有其他待交項目。" : "目前沒有待交的作業。"));
+      if (done.length) tasks.append(taskRow(done[0]));
+    }
+    const reading = homeBlock("常用教材","bookmark","materials","全部教材");
+    const materials = node("div");
+    reading.append(materials);
+    const left = node("div","","hub-stack"), right = node("div","","hub-stack");
+    left.append(tasks);
+    right.append(reading);
+    for (const [kind,label,glyph] of [["announcements","最新公告","news"],["mail","課程郵件","mail"]]) {
+      const block = homeBlock(label,glyph,kind,"查看全部");
+      const list = node("div");
+      list.id = "recent-"+kind;
+      block.append(list);
+      left.append(block);
+    }
+    const actions = node("div","","course-actions");
+    for (const item of more.querySelectorAll("[data-section]")) {
+      const jump = button(item.textContent,()=>conduct(item.dataset.section));
+      jump.prepend(icon(item.dataset.glyph));
+      actions.append(jump);
+    }
+    right.append(actions);
+    body.replaceChildren(left,right);
+    drawNews();
+    if (hub.dataset.mobile !== "1") {
+      materials.append(hint("使用 E3 帳號密碼登入後即可讀取教材。"),link("開啟已同步附件",files.href));
+      return;
+    }
+    const cacheKey = course.id+"/outline/0";
+    async function showReadings() {
+      materials.replaceChildren(hint("正在整理教材…"));
+      try {
+        const data = cache.get(cacheKey) || await api("outline");
+        if (controller.signal.aborted) return;
+        if (!data.materials) throw Error("請重新登入 E3 以讀取教材。");
+        cache.set(cacheKey,data);
+        const list = node("div","","saved-items");
+        drawSaved(list,data.materials);
+        materials.replaceChildren(list);
+      } catch (e) {
+        if (!controller.signal.aborted) materials.replaceChildren(hint(e.message),button("重試",showReadings,"hub-action"),link("課程附件",files.href));
+      }
+    }
+    showReadings();
+  }
+
   function chapters(target, data, onlyMaterials) {
     const search = node("input");
     search.type = "search";
@@ -169,7 +412,7 @@ function start(hub) {
     const groups = new Map();
     for (const section of data.sections) groups.set(section.section_index,{...section,items:[]});
     for (const item of data.materials) {
-      if (onlyMaterials && !["檔案","資料夾","網頁","書籍","連結","課程"].includes(item.type)) continue;
+      if (onlyMaterials && !isReading(item)) continue;
       groups.get(item.section_index)?.items.push(item);
     }
     function draw() {
@@ -228,22 +471,24 @@ function start(hub) {
       setTimeout(() => { if (!controller.signal.aborted) render(false,true); },3500);
     } else if (data.error) target.append(hint(data.error));
     const entries = data.items.filter(i=>Number(i.course_id) === course.id);
-    for (const item of entries) {
-      const url = new URL("/courses/messages",location.origin);
-      url.search = new URLSearchParams({semester,course:course.id,tab:kind,item:item.key});
-      const open = link("",url);
-      open.className = "hub-message";
-      open.dataset.unread = String(!item.read_at);
-      target.append(row(open,{...item,type:kind === "mail" ? "信件" : "公告"},[item.author,stamp(item.updated_ts)].filter(Boolean).join(" · ")));
-    }
+    for (const item of entries) target.append(messageRow(item,kind));
     if (!entries.length && !data.running) target.append(hint("這門課沒有已同步的"+(kind==="mail"?"信件":"公告")+"。"));
+    if (!data.running && !polling) updateNews();
+  }
+
+  function messageRow(item,kind) {
+    const url = new URL("/courses/messages",location.origin);
+    url.search = new URLSearchParams({semester,course:course.id,tab:kind,item:item.key});
+    const open = link("",url);
+    open.className = "hub-message";
+    open.dataset.unread = String(!item.read_at);
+    return row(open,{...item,type:kind === "mail" ? "信件" : "公告"},[item.author,stamp(item.updated_ts)].filter(Boolean).join(" · "));
   }
 
   async function content(target, key, page, refresh, controller, polling) {
     if (key === "tasks") {
-      const pending = course.tasks.filter(t=>!t.completed && !t.grade_text);
-      const done = course.tasks.filter(t=>t.completed || t.grade_text);
-      for (const [title,rows] of [["尚未繳交",pending],["已繳交或評分",done]]) {
+      const {pending,late,done,ignored} = taskGroups(course.tasks);
+      for (const [title,rows] of [["待交",pending],["已逾期",late],["已繳交或評分",done],["已忽略",ignored]]) {
         if (!rows.length) continue;
         target.append(node("h4",title+"　"+rows.length),...rows.map(taskRow));
       }
@@ -310,7 +555,14 @@ function start(hub) {
         target.append(nav);
       }
     } else if (key === "forums") target.append(...data.materials.filter(m=>m.type === "討論區").map(forumRow));
-    else if (key === "outline" || key === "materials") chapters(target,data,key === "materials");
+    else if (key === "outline" || key === "materials") {
+      if (key === "materials") {
+        const bookmarks = node("div","","saved-items");
+        target.append(bookmarks);
+        drawSaved(bookmarks,data.materials);
+      }
+      chapters(target,data,key === "materials");
+    }
     else if (key === "quizzes") target.append(...data.quizzes.filter(q=>q.course_id === course.id).map(quizRow));
     else if (key === "grades") {
       for (const item of data.grades) {
@@ -328,14 +580,35 @@ function start(hub) {
     request?.abort();
     const controller = request = new AbortController();
     const params = new URL(location.href).searchParams;
-    course = courses.find(c=>String(c.id) === params.get("course")) || courses[0];
+    more.open = false;
+    byId("hubAlert").textContent = "";
+    course = courses.find(c=>String(c.id) === params.get("course"));
+    shelf.hidden = !!course;
+    surface.hidden = !course;
+    document.title = course ? course.title+" · "+baseTitle : baseTitle;
+    if (!course) {
+      current = "";
+      body.replaceChildren();
+      body.removeAttribute("aria-busy");
+      gallery.draw();
+      return;
+    }
     picker.value = course.id;
     const tab = tabs.find(b=>b.dataset.section === params.get("section")) || tabs[0];
     current = tab.dataset.section;
     const page = current === "members" && /^\d{1,3}$/.test(params.get("page")) ? Number(params.get("page")) : 0;
     for (const entry of tabs) entry.setAttribute("aria-pressed",String(entry === tab));
+    surface.dataset.view = current;
+    const extra = more.contains(tab);
+    menuLabel.replaceChildren(node("span",extra ? tab.textContent : "更多"),icon("down"));
+    menuLabel.classList.toggle("active",extra);
     byId("hubHeading").textContent = tab.textContent;
     heading();
+    if (current === "home") {
+      body.removeAttribute("aria-busy");
+      overview(controller);
+      return;
+    }
     if (!polling) body.replaceChildren(hint("讀取"+tab.textContent+"…"));
     body.setAttribute("aria-busy","true");
     reload.textContent = ["mail","announcements"].includes(current) ? "同步訊息" : "重新整理";
@@ -353,9 +626,11 @@ function start(hub) {
     }
   }
   document.addEventListener("course-message-read", () => {
+    updateNews();
     if (current === "mail" || current === "announcements") render(false,true);
   });
   render();
+  if (document.readyState === "complete") updateNews();
 }
 const root = byId("courseHub");
 if (root) start(root);
