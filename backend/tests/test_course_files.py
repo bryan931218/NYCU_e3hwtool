@@ -143,12 +143,37 @@ class FileAccountTests(unittest.TestCase):
             self.assertIn('no-store', response.headers['Cache-Control'])
             self.assertEqual(response.headers['Content-Disposition'], 'attachment')
             self.assertEqual(response.data, b'%PDF-test')
+            self.assertTrue(response.headers['X-Reading-Ref'].endswith(
+                ':115-1:42:' + result['items'][0]['ref']))
             self.assertEqual(fetch.call_args.kwargs['verified_direct'], PDF['url'])
             self.login('different')
             self.assertEqual(self.client.post(path, json={'ticket': ticket}).status_code, 403)
             self.login('visitor', guest=True)
             self.assertEqual(self.client.post(path, json={'ticket': ticket}).status_code, 403)
             fetch.assert_called_once()
+
+    def test_reading_resolves_only_this_accounts_index_and_selected_semester(self):
+        from e3_tracker.assignments.services.file_preview import reading_ref
+        self.seed()
+        path = '/api/course-files/reading'
+        item = self.client.get('/api/course-files?semester=115-1').json['items'][0]
+        ref = item['ref']
+        self.assertEqual(ref, reading_ref(BASE, PDF['url'] + '?forcedownload=1'))
+        request = {'semester': '115-1', 'refs': ['42:' + ref, '42:' + ref, '43:' + ref]}
+        result = self.client.post(path, json=request)
+        self.assertEqual(result.status_code, 200)
+        self.assertIn('no-store', result.headers['Cache-Control'])
+        rows = result.json['items']
+        self.assertEqual([row['ref'] for row in rows], [ref])
+        self.assertTrue(rows[0]['preview'])
+        for data in ([], {**request, 'username': 'other'}, {**request, 'refs': ['42:' + PDF['url']]},
+                     {**request, 'refs': [[]]}, {**request, 'refs': ['42:' + ref] * 101}):
+            self.assertEqual(self.client.post(path, json=data).status_code, 400)
+        self.assertEqual(self.client.post(path, json={**request, 'semester': '114-2'}).status_code, 404)
+        self.login('other')
+        self.assertEqual(self.client.post(path, json=request).json['items'], [])
+        self.login('guest', guest=True)
+        self.assertEqual(self.client.post(path, json=request).status_code, 403)
 
     def test_document_viewer_separates_paginated_preview_from_original(self):
         self.seed()

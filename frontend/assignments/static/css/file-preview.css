@@ -44,7 +44,7 @@ dialog.file-viewer.document-reader {
 }
 .file-viewer.document-reader header {
   position:relative; z-index:2; flex:none; padding:9px 16px; display:grid; gap:8px;
-  grid-template-columns:auto minmax(0,1fr) auto repeat(4,auto);
+  grid-template-columns:auto minmax(0,1fr) auto repeat(var(--actions,4),auto);
   background:var(--bar); box-shadow:0 2px 9px #0003; border:0;
 }
 .file-viewer.document-reader header strong {
@@ -110,10 +110,10 @@ dialog.file-viewer.document-reader {
 }
 body > .reader-print { display:none; }
 @media(max-width:960px) {
-  .file-viewer.document-reader header { grid-template-columns:auto minmax(0,1fr) auto repeat(4,auto); }
+  .file-viewer.document-reader header { grid-template-columns:auto minmax(0,1fr) auto repeat(var(--actions,4),auto); }
 }
 @media(max-width:920px) {
-  .file-viewer.document-reader header { grid-template-columns:auto minmax(0,1fr) repeat(4,auto); gap:4px; padding:6px 8px; }
+  .file-viewer.document-reader header { grid-template-columns:auto minmax(0,1fr) repeat(var(--actions,4),auto); gap:4px; padding:6px 8px; }
   .file-viewer.document-reader .viewer-tools { grid-row:2; grid-column:1/-1; order:0; width:100%; justify-content:center; gap:2px; font-size:13px; }
   .file-viewer.document-reader header .viewer-tools button { width:32px; }
   .reader-rail { position:absolute; inset:0 auto 0 0; box-shadow:4px 0 18px #0004; }
@@ -161,3 +161,22 @@ e3-photo > button:hover { border-color:var(--primary); }
 e3-photo img { display:block; grid-column:1/-1; width:100%; height:auto; max-height:min(60vh,560px); object-fit:contain; background:var(--bg); }
 e3-photo button > span { padding:12px 0 12px 14px; font-size:14px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 e3-photo button > small { padding-right:14px; color:var(--primary); font-size:13px; }
+
+/* The viewer and each collection use the same bookmark control. */
+button.reading-mark, .file-viewer header button.reading-mark {
+  display:grid; place-items:center; width:34px; height:34px; padding:0; border-radius:10px;
+  color:var(--muted); background:transparent; border:0; flex:none; cursor:pointer;
+}
+button.reading-mark svg { width:19px; height:19px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linejoin:round; }
+button.reading-mark[aria-pressed=true] svg { fill:currentColor; }
+button.reading-mark:hover,button.reading-mark[aria-pressed=true],.file-viewer header button.reading-mark[aria-pressed=true] {
+  color:var(--primary); background:color-mix(in srgb,var(--primary) 9%,transparent);
+}
+.file-viewer.document-reader header:has(.reading-mark) { --actions:5; }
+.file-viewer.document-reader header .reading-mark { color:white; }
+.file-viewer.document-reader header .reading-mark[aria-pressed=true] { color:#ffcf77; background:#ffcf771c; }
+@media(max-width:480px) {
+  .file-viewer header:has(.reading-mark) { gap:4px; }
+  .file-viewer:not(.document-reader) header:has(.reading-mark) strong { flex-basis:100%; }
+  .file-viewer:not(.document-reader) header .reading-mark { margin-left:auto; }
+}

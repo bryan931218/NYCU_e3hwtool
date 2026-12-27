@@ -42,6 +42,13 @@ def preview_url(value, base, submission=False):
         return None
 
 
+def reading_ref(base, url):
+    # Match a file from a message, its download link and its course entry.
+    # Keep the original outline hash for pages and other non-preview links.
+    canonical = (preview_url(url, base) or url) if "/pluginfile.php/" in url else url
+    return hashlib.sha256(canonical.encode()).hexdigest()[:24]
+
+
 def preview_ticket(user, base, course_id, value, *, submission=False):
     url = preview_url(value, base, submission)
     if not url or not str(course_id).isdigit() or not session.get('session_token') or user.get('is_guest'):

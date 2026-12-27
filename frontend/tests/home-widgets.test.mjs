@@ -6,7 +6,7 @@ import { isStandardLayout, planLayout, readLayout, layoutColumns } from "../assi
 import { deskItems } from "../assignments/static/js/workbench/overview.js";
 
 test("new modules stay opt-in and retain customized positions and widths", () => {
-  const ids = ["banner","agenda","today","courses","messages","deadlines","scores","month","exams"];
+  const ids = ["banner","agenda","today","courses","messages","deadlines","scores","month","exams","recent","saved"];
   const layout = readLayout(ids, readLayout(ids.slice(0, 5)));
   assert.ok(isStandardLayout(layout));
   assert.deepEqual(layout.filter(t => !t.off).map(t => t.id), ids.slice(0,5));

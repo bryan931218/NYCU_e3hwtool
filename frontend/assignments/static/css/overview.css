@@ -444,3 +444,6 @@ html:has(#deskDetail[open]) { overflow:hidden; }
 .send-audit.review-needed strong { color:var(--warn-fg); }
 .send-audit summary { cursor:pointer; color:var(--primary); }
 .send-audit pre { font-size:13px; max-height:170px; overflow:auto; white-space:pre-wrap; }
+
+.material-line { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; padding-right:10px; }
+.material-line:has(details[open]) .reading-mark { align-self:start; margin-top:14px; }

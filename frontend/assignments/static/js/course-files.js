@@ -1,3 +1,4 @@
+import { bookmark, changeReading, readingState, showMark, shelfKey, watchReading } from "./reading-store.js";
 import { recentlyUpdated, resourceMark, icon as resourceIcon } from "./course-resources.js";
 import { localAssignment } from "./desk-find.js";
 import { initialize as initializeCoursePicker } from './workbench/course-filter.js';
@@ -119,11 +120,19 @@ function initialize(config) {
     for (const button of byId('filesCourses').children) button.setAttribute('aria-pressed', String(button.dataset.course === course.value));
     ctx.syncCoursePicker?.();
   };
+  const marks = new Map();
+  watchReading((updated, action) => {
+    if (action === "open") return;
+    for (const [el, {key, ref, title}] of marks) {
+      if (!updated || updated === key) showMark(el, title, readingState(key).saved.has(ref));
+    }
+  });
   const render = () => {
     const visible = filterFiles(state.items, {course: course.value, source: source.value, type: type.value, query: search.value, recent: recentOnly, sort: sort.value});
     recent.setAttribute("aria-pressed", String(recentOnly));
     const signature = JSON.stringify([visible.slice(0, state.limit), state.courses, source.value, recentOnly]);
     if (signature !== rendered) {
+      marks.clear();
       const fragment = document.createDocumentFragment();
       for (const group of groupFiles(visible.slice(0, state.limit), state.courses)) {
         const section = el('details', 'files-group');
@@ -171,7 +180,20 @@ function initialize(config) {
             updated.textContent = fileDate.format(date);
             updated.title = "來源更新日期";
           }
-          row.append(badge, main, updated, open); rows.append(row);
+          const actions = el("div", "file-actions");
+          if (item.ref && config.account) {
+            const key = shelfKey(config.account, semester.value, item.course_id);
+            const toggle = bookmark(key, item.ref, title, msg => status(msg, true));
+            marks.set(toggle, {key, ref:item.ref, title});
+            actions.append(toggle);
+            if (!item.preview) {
+              for (const entry of [link, open]) {
+                if (entry.href) entry.addEventListener("click", () => changeReading(key, item.ref, "open"));
+              }
+            }
+          }
+          actions.append(open);
+          row.append(badge, main, updated, actions); rows.append(row);
         }
         section.append(heading, rows); fragment.append(section);
       }

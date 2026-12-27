@@ -11,6 +11,13 @@
     {% elif key == 'messages' %}
     <path d="M4 16 20 4l16 12v17H4Z" fill="#669ccc"/><rect x="9" y="7" width="22" height="22" rx="3" fill="#fff9ed"/><path d="M14 13h12m-12 5h7"/><path d="m4 16 16 10 16-10v17H4Z" fill="#99cafd"/><path d="m5 32 13-9q2-1 4 0l13 9" fill="#bce4fb"/>
     <circle cx="32" cy="9" r="5" fill="#ff8064"/>
+    {% elif key == 'recent' %}
+    <path d="M8 4h17l7 7v23H8Z" fill="#ccede8"/><path d="M25 4v8h7M13 12h7M13 18h12"/>
+    <circle cx="25" cy="25" r="11" fill="#fef7df"/><path d="M25 19v6l4 2"/><path d="m15 16 1 4 4-2" fill="#68c4b4"/>
+    {% elif key == 'saved' %}
+    <path d="M6 12V8q0-3 3-3h11l4 5h9q3 0 3 3v18H6Z" fill="#ed965d"/>
+    <path d="M9 10h22v17H9Z" fill="#fffbea"/><path d="M4 15h32v16q0 3-3 3H7q-3 0-3-3Z" fill="#ffcd70"/>
+    <path d="M21 15h9v13l-4.5-3-4.5 3Z" fill="#ff897a"/>
     {% elif key == 'deadlines' %}
     <ellipse cx="14" cy="34" rx="10" ry="3" fill="#85cbb0"/><path d="M12 33V6" stroke-width="3"/><path d="M13 6c9-7 14 5 23 0l-4 9 3 7c-8 5-15-7-22 0Z" fill="#ff946e"/><circle cx="12" cy="5" r="2.5" fill="#ffd56b"/>
     {% elif key == 'month' %}
@@ -94,14 +101,17 @@
         </section>
         {% endif %}
         {% if user and not guest_mode and not is_admin_view %}
-        {% for key, name in [('exams','近期考試'),('deadlines','到期日'),('scores','作業成績'),('month','迷你日曆')] %}
+        {% for key, name in [('recent','近期存取'),('saved','我的收藏'),('exams','近期考試'),('deadlines','到期日'),('scores','作業成績'),('month','迷你日曆')] %}
         <section class="desk-panel extra-panel tile-off" data-tile="{{ key }}" aria-label="{{ name }}">
             <div class="desk-heading">
                 <h2>{{ tile_art(key) }}{{ name }}</h2>
-                {% if key == 'month' %}<button type="button" class="widget-switch" data-full-view="calendar">完整日曆 →</button>
+                {% if key == 'recent' %}<button type="button" class="reading-all" hidden>清除紀錄</button>
+                {% elif key == 'saved' %}<a class="reading-all" data-course-semester-link href="{{ url_for('course_files_page',semester=selected_semester) }}">附件收納 →</a>
+                {% elif key == 'month' %}<button type="button" class="widget-switch" data-full-view="calendar">完整日曆 →</button>
                 {% elif key == 'deadlines' %}<button type="button" class="widget-switch" data-full-view="due">全部作業 →</button>{% endif %}
             </div>
-            <div class="extra-content"></div>
+            {% if key in ('recent','saved') %}<div class="reading-list"></div>
+            {% else %}<div class="extra-content"></div>{% endif %}
         </section>
         {% endfor %}
         {% endif %}

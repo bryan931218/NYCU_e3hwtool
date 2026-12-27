@@ -16,7 +16,7 @@ from ..services.collector import current_semester_key
 from ..domain.assignment_actions import effective_result
 from ..domain.course_files import course_display_name
 from ..services.desk_context import desk_context, module_id
-from ..services.file_preview import preview_ticket, with_preview
+from ..services.file_preview import preview_ticket, reading_ref, with_preview
 from ..services.weekly_schedule import END, PERIODS, START, WeeklySchedule
 from ..services.student_desk import cached_module, read_student_desk, assignment_snapshot
 
@@ -231,11 +231,11 @@ def register_student_desk(app, storage, current_user, login_required, catalog):
                 if field in result:
                     result[field] = [with_preview(user, catalog.base_url, row, course) if row.get("url") else row
                                      for row in result[field]]
-            if panel == "outline":
+            if panel in ("outline", "materials", "assignment"):
                 # Store only opaque, stable references on this device, never preview tickets or URLs.
-                for item in result.get("materials", ()):
+                for item in result.get("links" if panel == "assignment" else "materials", ()):
                     if item.get("url"):
-                        item["ref"] = hashlib.sha256(item["url"].encode()).hexdigest()[:24]
+                        item["ref"] = reading_ref(catalog.base_url, item["url"])
             result.pop("_warnings", None)
             result.pop("_manifest", None)
             result.pop("_group", None)

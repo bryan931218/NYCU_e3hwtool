@@ -536,7 +536,7 @@ class StudentDeskTests(unittest.TestCase):
         self.assertIsNotNone(home.select_one("#arrangeHome"))
         self.assertEqual(len(home.select(".desk-grid > [data-tile]:not(.tile-off)")), 5)
         self.assertEqual({node["data-tile"] for node in home.select(".desk-grid > .tile-off")},
-                         {"exams", "scores", "deadlines", "month"})
+                         {"exams", "scores", "deadlines", "month", "recent", "saved"})
         self.assertIsNone(home.select_one("#openReview,#deliveryReview,#detailZip,#zipTemplate"))
         self.assertIsNotNone(home.find(id="submissionTemplate").find(class_="send-audit"))
         self.assertIsNone(home.select_one("#deskWeekly"))

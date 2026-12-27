@@ -1,3 +1,4 @@
+import { shelfKey, readingState, changeReading, watchReading, showMark } from "./reading-store.js";
 import { node, button, link, readDesk } from "./workbench/student-desk.js";
 import { createCourseColorRegistry } from "./workbench/course-colors.js";
 import { taipeiDeadline } from "./workbench/deadline-calendar.js";
@@ -237,44 +238,30 @@ function start(hub) {
   }
 
   const isReading = m => ["檔案","資料夾","網頁","書籍","連結","課程"].includes(m.type);
-  const shelfKey = () => ["e3:reading",hub.dataset.account,semester,course.id].join(":");
-  function readingState() {
-    let data;
-    try { data = JSON.parse(localStorage.getItem(shelfKey())); } catch {}
-    return {saved:new Set(Array.isArray(data?.saved) ? data.saved : []),last:data?.last};
-  }
+  const keyForCourse = () => shelfKey(hub.dataset.account,semester,course.id);
   function remember(item, save) {
-    const {saved,last} = readingState();
-    if (save) {
-      if (saved.has(item.ref)) saved.delete(item.ref); else saved.add(item.ref);
-    }
-    try {
-      localStorage.setItem(shelfKey(),JSON.stringify({saved:[...saved],last:save ? last : item.ref}));
-      byId("hubAlert").textContent = "";
-    } catch {
-      if (save) byId("hubAlert").textContent = "無法儲存收藏，請確認瀏覽器允許本站儲存資料。";
-      return;
-    }
-    if (!save) return;
+    const ok = changeReading(keyForCourse(), item.ref, save ? "save" : "open");
+    if (save) byId("hubAlert").textContent = ok ? "" : "無法儲存收藏，請允許瀏覽器儲存本站資料。";
+  }
+  watchReading((key, change) => {
+    if (!course || (key && key !== keyForCourse())) return;
+    const items = cache.get(course.id+"/outline/0")?.materials;
+    if (!items) return;
+    const {saved} = readingState(keyForCourse());
+    const titles = new Map(items.map(i => [i.ref,i.title]));
     for (const toggle of body.querySelectorAll("[data-save-ref]")) {
-      if (toggle.dataset.saveRef === item.ref) setMark(toggle,item,saved);
+      const ref = toggle.dataset.saveRef;
+      showMark(toggle,titles.get(ref),saved.has(ref));
     }
     const list = body.querySelector(".saved-items");
-    if (list) {
-      const moving = list.contains(document.activeElement);
-      drawSaved(list,cache.get(course.id+"/outline/0").materials);
-      if (moving) {
-        const replacement = [...body.querySelectorAll("[data-save-ref]")].find(b=>b.dataset.saveRef === item.ref);
-        (replacement || byId("hubName")).focus({preventScroll:true});
-      }
+    if (!list || change === "open") return;
+    const moving = list.contains(document.activeElement) && document.activeElement.dataset.saveRef;
+    drawSaved(list,items);
+    if (moving) {
+      const replacement = [...body.querySelectorAll("[data-save-ref]")].find(b=>b.dataset.saveRef === moving);
+      (replacement || byId("hubName")).focus({preventScroll:true});
     }
-  }
-  function setMark(toggle,item,saved) {
-    const on = saved.has(item.ref);
-    toggle.title = (on ? "取消收藏 " : "收藏教材 ")+item.title;
-    toggle.setAttribute("aria-pressed",String(on));
-    toggle.setAttribute("aria-label",toggle.title);
-  }
+  });
   function material(item) {
     const el = resource(item);
     if (!item.ref || !isReading(item)) return el;
@@ -282,10 +269,10 @@ function start(hub) {
     const toggle = button("",()=>remember(item,true),"save-reading");
     toggle.append(icon("bookmark"));
     toggle.dataset.saveRef = item.ref;
-    setMark(toggle,item,readingState().saved);
+    showMark(toggle,item.title,readingState(keyForCourse()).saved.has(item.ref));
     const trigger = el.querySelector("summary") || el;
     trigger.addEventListener("click",()=>{
-      if (trigger === el || !el.open) remember(item,false);
+      if (!item.preview && (trigger === el || !el.open)) remember(item,false);
     });
     wrap.append(el,toggle);
     return wrap;
@@ -293,7 +280,10 @@ function start(hub) {
 
   function drawSaved(list,items) {
     const readable = items.filter(isReading);
-    const {previous,pinned,recent} = readingGroups(readable,readingState(),current === "home");
+    const state = readingState(keyForCourse());
+    const refs = new Set(readable.map(item => item.ref));
+    state.last = [...state.recent.keys()].find(ref => refs.has(ref));
+    const {previous,pinned,recent} = readingGroups(readable,state,current === "home");
     const existing = new Map([...list.querySelectorAll("[data-save-ref]")].map(b=>[b.dataset.saveRef,b.parentElement]));
     const entry = i => existing.get(i.ref) || material(i);
     list.replaceChildren();

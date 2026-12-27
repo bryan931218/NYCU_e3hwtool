@@ -1,3 +1,4 @@
+import { shelfKey, changeReading, readingState, showMark, watchReading, bookmark } from "../reading-store.js";
 import { formattedText } from "../rich-text.js";
 import { decorateResource, icon, materialGroups, recentlyUpdated } from "../course-resources.js";
 import { lookup, resultLink, localAssignment } from "../desk-find.js";
@@ -237,7 +238,7 @@ export function initStudentDesk(ctx, root) {
 
   function renderActivity(box, data) {
     if (data.content) box.append(formattedText(data.rich_content, data.links, term()) || node("p", data.content));
-    for (const entry of data.links) box.append(resourceLink(entry));
+    for (const entry of data.links || []) box.append(resourceLink(entry));
     if (data.attempts) {
       const states = { finished: "已交卷", inprogress: "作答中", overdue: "逾時", abandoned: "已結束，未交卷" };
       box.append(node("h3", "作答紀錄"));
@@ -249,6 +250,10 @@ export function initStudentDesk(ctx, root) {
     }
   }
 
+  function rememberMaterial(course, item) {
+    if (item.ref) changeReading(shelfKey(ctx.config.onboardingKey, term(), course), item.ref, "open");
+  }
+
   function activity(item, course, panel, meta) {
     const details = node("details", "", "desk-activity");
     const box = node("div");
@@ -257,7 +262,10 @@ export function initStudentDesk(ctx, root) {
     details.append(summary, box, open);
     details.ontoggle = () => {
       if (details.open && !box.childElementCount)
-        fill(box, { panel, course, module: item.module || item.id }, data => renderActivity(box, data));
+        fill(box, { panel, course, module: item.module || item.id }, data => {
+          renderActivity(box, data);
+          if (panel === "page") rememberMaterial(course, item);
+        });
     };
     return details;
   }
@@ -273,6 +281,7 @@ export function initStudentDesk(ctx, root) {
       related.hidden = sync.hidden = true;
     }
     const box = byId("detailLive");
+    delete box.dataset.readingAssignment;
     byId("detailLinks").querySelectorAll(".submit-task").forEach(el => el.remove());
     box.hidden = true;
     box.replaceChildren();
@@ -305,6 +314,7 @@ export function initStudentDesk(ctx, root) {
     try {
       const data = await request({ panel: "assignment", course, module }, controller.signal, item.row.dataset.semester);
       if (controller.signal.aborted) return;
+      box.dataset.readingAssignment = module;
       snapshot.hidden = true;
       const team = !!data.personal;
       const groupStatus = data.status.replace(/^小組\s*·\s*/, "");
@@ -483,7 +493,16 @@ export function initStudentDesk(ctx, root) {
 
   const courseData = byId("courseDeskData");
   const tabs = dialog.querySelectorAll("[data-panel]");
+  watchReading((updated, action) => {
+    if (!dialog.open || !selected || action === "open") return;
+    const key = shelfKey(ctx.config.onboardingKey, term(), selected.dataset.courseId);
+    if (updated && updated !== key) return;
+    const {saved} = readingState(key);
+    for (const toggle of courseData.querySelectorAll("[data-material-ref]"))
+      showMark(toggle,toggle.dataset.materialName,saved.has(toggle.dataset.materialRef));
+  });
   function showMaterials(items, course) {
+    const key = shelfKey(ctx.config.onboardingKey, term(), course);
     const tools = node("section", "", "materials-tools");
     const input = node("input");
     input.type = "search";
@@ -529,8 +548,21 @@ export function initStudentDesk(ctx, root) {
         for (const item of group.items) {
           const meta = [item.folder, item.filename !== item.title && item.filename,
             item.type !== "檔案" && item.type, item.modified && stamp(item.modified) + " 更新"].filter(Boolean).join(" · ");
-          if (item.type === "網頁" && item.module) section.append(activity(item, course, "page", meta));
-          else section.append(decorateResource(link(item.title, item.url, true, item.preview), item, meta));
+          const page = item.type === "網頁" && item.module;
+          const entry = page ? activity(item, course, "page", meta)
+            : decorateResource(link(item.title, item.url, true, item.preview), item, meta);
+          if (!item.ref || !["檔案","資料夾","網頁","書籍","連結","課程"].includes(item.type)) {
+            section.append(entry);
+            continue;
+          }
+          if (!item.preview && entry.href)
+            entry.addEventListener("click", () => rememberMaterial(course, item));
+          const line = node("div","","material-line");
+          const toggle = bookmark(key, item.ref, item.title, message => ctx.showToast(message,"warning"));
+          toggle.dataset.materialRef = item.ref;
+          toggle.dataset.materialName = item.title;
+          line.append(entry, toggle);
+          section.append(line);
         }
         list.append(section);
       }
@@ -606,7 +638,7 @@ export function initStudentDesk(ctx, root) {
     });
   }
 
-  function openCourse(card, panel = "grades") {
+  function openCourse(card, panel = "grades", page) {
     selected = card;
     byId("courseDeskName").textContent = courseName(card.dataset.courseTitle);
     byId("courseDeskName").title = card.dataset.courseTitle;
@@ -622,7 +654,15 @@ export function initStudentDesk(ctx, root) {
       bar.append(original);
     }
     dialog.showModal();
-    showPanel(panel);
+    if (!page) return showPanel(panel);
+    for (const entry of tabs) entry.setAttribute("aria-pressed", String(entry.dataset.panel === panel));
+    const course = Number(card.dataset.courseId);
+    courseData.scrollTop = 0;
+    fill(courseData, {panel:"page", course, module:page.module}, data => {
+      courseData.append(node("h3",page.title));
+      renderActivity(courseData,data);
+      rememberMaterial(course, page);
+    });
   }
 
   dialog.querySelector("button").addEventListener("click", () => dialog.close());

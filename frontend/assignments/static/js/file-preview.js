@@ -1,3 +1,4 @@
+import { bookmark, changeReading, readingState, showMark, shelfKey, watchReading } from "./reading-store.js";
 // One modal for files opened from the library, messages, search or an assignment.
 const element = (tag, text, cls) => {
   const el = document.createElement(tag);
@@ -6,7 +7,7 @@ const element = (tag, text, cls) => {
   return el;
 };
 
-async function showFile(response, body, tools, download, heading, signal) {
+async function showFile(response, body, tools, download, heading, signal, assignment) {
   const name = decodeURIComponent(response.headers.get("X-File-Name") || "attachment");
   const ext = name.split(".").pop().toLowerCase();
   const paginated = response.headers.get("X-Preview-Format") === "pdf";
@@ -23,6 +24,17 @@ async function showFile(response, body, tools, download, heading, signal) {
     return url;
   };
   download.href = objectUrl(file);
+  const identity = response.headers.get("X-Reading-Ref");
+  if (identity) {
+    const [account, term, course, ref] = identity.split(":");
+    const key = shelfKey(account, term, course);
+    changeReading(key, ref, "open", assignment);
+    const toggle = bookmark(key, ref, name, message => window.alert(message));
+    tools.after(toggle);
+    watchReading(updated => {
+      if (!updated || updated === key) showMark(toggle, name, readingState(key).saved.has(ref));
+    }, signal);
+  }
   download.download = name;
   download.hidden = false;
   const unsupported = () => body.replaceChildren(element("p", "無法預覽這份檔案，可下載原檔查看。"));
@@ -56,6 +68,9 @@ async function showFile(response, body, tools, download, heading, signal) {
 }
 
 async function openPreview(source) {
+  const entry = source.closest(".reading-entry");
+  const list = entry?.parentElement;
+  const assignment = Number(source.closest("[data-reading-assignment]")?.dataset.readingAssignment);
   const controller = new AbortController();
   const { signal } = controller;
   const dialog = element("dialog", "", "file-viewer");
@@ -113,6 +128,11 @@ async function openPreview(source) {
     controller.abort();
     dialog.remove();
     if (source.isConnected) source.focus({ preventScroll: true });
+    else if (list?.isConnected) {
+      // A successful open can move this row to the top while the dialog is open.
+      const row = [...list.children].find(el => el.dataset.reading === entry.dataset.reading);
+      (row?.querySelector(".reading-open") || list.querySelector("a, button"))?.focus({preventScroll:true});
+    }
   }, { once: true });
   dialog.showModal();
   try {
@@ -125,7 +145,7 @@ async function openPreview(source) {
     } else if (!response.ok) {
       loading.textContent = (await response.json()).error || "暫時無法讀取附件。";
     } else if (response.headers.get("X-File-Name")) {
-      await showFile(response, body, tools, download, heading, signal);
+      await showFile(response, body, tools, download, heading, signal, assignment);
     } else loading.textContent = "無法取得檔案，請重新整理後重試。";
   } catch {
     if (!signal.aborted) loading.textContent = "目前無法讀取檔案，請檢查連線後再試。";

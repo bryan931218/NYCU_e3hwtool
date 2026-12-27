@@ -1,3 +1,4 @@
+import { initHomeReading } from "./home-reading.js";
 import { adjacentCalendarDay, calendarAssignments, courseName, quizDeadlines, taipeiDeadline, withCourseSchedule } from "./deadline-calendar.js";
 import { initStudentDesk, node, button, link } from "./student-desk.js";
 import { icon } from "../course-resources.js";
@@ -78,6 +79,7 @@ export function initialize(ctx) {
   const detail = byId("deskDetail");
   const pageSize = 5;
   let items = [], shown = [], today, now, group = "next", day = "", offset = 0, limit = pageSize, term, active;
+  const renderReading = initHomeReading(ctx, root, live);
   const renderWidgets = initWidgets(ctx, root, inspect, dateLabel);
   const search = byId("deskSearch");
   const week = byId("deskWeek");
@@ -381,6 +383,7 @@ export function initialize(ctx) {
       ctx.getIgnoredAssignmentUidSet(), events, live.quizzes(), now);
     renderAgenda();
     if (!agendaOnly) renderCourses(term);
+    renderReading(term);
     renderWidgets(items, today, now);
   };
 }

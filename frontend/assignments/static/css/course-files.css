@@ -39,11 +39,12 @@
 .files-group-heading svg:last-child { color:var(--muted); }
 .files-group[open] .files-group-heading svg:last-child { transform:rotate(90deg); }
 .files-group-list { padding: 0; margin: 0; list-style: none; border-top: 1px solid var(--border); }
-.file-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto 36px; gap: 16px; align-items: center; min-height: 76px; padding: 15px 17px; border-bottom: 1px solid var(--border); transition: background-color .15s; }
+.file-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto; gap: 16px; align-items: center; min-height: 76px; padding: 15px 17px; border-bottom: 1px solid var(--border); transition: background-color .15s; }
 .file-row:last-child { border-bottom: none; }
 .file-row:hover { background: var(--card-2); }
 .file-main, .file-origins { min-width: 0; }
 .file-updated { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.file-actions { display:flex; gap:3px; align-items:center; }
 .file-open { display:grid; place-items:center; }
 .file-title { display: block; color: var(--fg); font-size: 15px; font-weight: 630; line-height: 1.6; text-decoration: none; overflow-wrap: anywhere; }
 .file-title:hover { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
@@ -73,7 +74,7 @@
   .files-mobile-course select, .files-mobile-course .course-picker-toggle { width: 100%; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; color: var(--fg); background: var(--card); }
   .files-source-tabs { gap: 0; justify-content: space-between; }
   .files-source-tabs button { min-width: 40px; font-size: 13px; }
-  .file-row { gap: 12px; grid-template-columns: 32px minmax(0, 1fr) 32px; padding: 14px 12px; }
+  .file-row { gap: 12px; grid-template-columns: 32px minmax(0, 1fr) auto; padding: 14px 12px; }
   .file-updated { display:none; }
   .file-open { width: 32px; height: 32px; }
   .files-group-heading { font-size: 14px; gap: 10px; }
