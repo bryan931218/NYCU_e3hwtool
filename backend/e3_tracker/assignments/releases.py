@@ -1,4 +1,4 @@
-"""The first published release is 2.0.0. Append records oldest first."""
+"""The first published release is 1.0.0. Append records oldest first."""
 import json
 from pathlib import Path
 
@@ -14,7 +14,7 @@ def next_version(previous, kind):
 
 def history():
     records = json.loads(Path(__file__).with_suffix(".json").read_text(encoding="utf-8"))
-    version = (1, 0, 0)
+    version = (0, 0, 0)
     for entry in records:
         version = next_version(version, entry["kind"])
         entry["version"] = ".".join(map(str, version))

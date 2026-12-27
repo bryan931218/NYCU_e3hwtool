@@ -445,10 +445,13 @@ class StudentDeskTests(unittest.TestCase):
         self.assertEqual(page.select_one(".release-meta h2").text, link.b.text)
         jumps = page.select(".release-title nav a")
         entries = page.select(".release-feed article")
-        self.assertEqual([a["href"] for a in jumps], ["#" + article["id"] for article in entries])
-        self.assertEqual(jumps[0].text, link.b.text)
+        if len(entries) > 1:
+            self.assertEqual([a["href"] for a in jumps], ["#" + article["id"] for article in entries])
+            self.assertEqual(jumps[0].text, link.b.text)
+        else:
+            self.assertIsNone(page.select_one(".release-title nav"))
         self.assertIsNotNone(page.select_one("#releaseViewer #releaseForward"))
-        self.assertGreaterEqual(len(page.find(id="v2.0.0").select(".release-shot")), 4)
+        self.assertGreaterEqual(len(page.find(id="v1.0.0").select(".release-shot")), 4)
         self.api.assert_not_called()
 
     def test_course_hub_private_snapshot(self):

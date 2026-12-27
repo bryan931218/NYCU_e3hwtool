@@ -15,6 +15,7 @@
 .release-feed h3 { margin:14px 0 20px; font-size:20px; line-height:1.45; letter-spacing:.02em; }
 .release-feed ul { display:grid; gap:14px; padding:0; margin:0; list-style:none; }
 .release-feed li { display:grid; grid-template-columns:auto minmax(0,1fr); gap:14px; align-items:baseline; color:var(--muted); font-size:15px; line-height:1.85; }
+.release-feed li > div:only-child { grid-column:1/-1; }
 .release-feed li strong { color:var(--fg); font-weight:660; }
 .release-kind { font-size:12px; font-weight:660; letter-spacing:.04em; padding:1px 9px; border-radius:7px; background:var(--page-tint); color:var(--primary); }
 .release-kind[data-kind="調整"] { color:var(--info-fg); background:var(--info-bg); }

@@ -8,11 +8,13 @@
 <div class="release-feed">
     <header class="release-title">
         <h1>版本紀錄</h1>
+        {% if releases|length > 1 %}
         <nav aria-label="跳到版本">
         {% for entry in releases %}
             <a href="#v{{ entry.version }}">v{{ entry.version }}</a>
         {% endfor %}
         </nav>
+        {% endif %}
     </header>
     {% for entry in releases %}
     <article id="v{{ entry.version }}" aria-labelledby="release-{{ entry.version }}">
@@ -25,7 +27,7 @@
         <ul>
             {% for change in entry.changes %}
             <li>
-                <span class="release-kind" data-kind="{{ change.kind|default('新增') }}">{{ change.kind|default('新增') }}</span>
+                {% if change.kind %}<span class="release-kind" data-kind="{{ change.kind }}">{{ change.kind }}</span>{% endif %}
                 <div><strong>{{ change.title }}</strong>　{{ change.text }}</div>
             </li>
             {% endfor %}

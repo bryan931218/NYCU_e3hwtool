@@ -1,6 +1,5 @@
 function showVersion() {
-  const menu = document.querySelector(".release-title nav");
-  const links = [...menu.querySelectorAll("a")];
+  const links = [...document.querySelectorAll(".release-title nav a")];
   const target = links.find(link => link.hash === location.hash) || links[0];
   for (const link of links) {
     if (link === target) link.setAttribute("aria-current", "location");

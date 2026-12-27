@@ -12,7 +12,10 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(next_version((2, 3, 4), "patch"), (2, 3, 5))
         self.assertEqual(next_version((2, 3, 4), "minor"), (2, 4, 0))
         self.assertEqual(next_version((2, 3, 4), "major"), (3, 0, 0))
-        self.assertEqual(RELEASES[-1]["version"], "2.0.0")
+        self.assertEqual(RELEASES[-1]["version"], "1.0.0")
+        self.assertEqual(next_version((1, 0, 0), "patch"), (1, 0, 1))
+        self.assertEqual(next_version((1, 0, 0), "minor"), (1, 1, 0))
+        self.assertEqual(next_version((1, 0, 0), "major"), (2, 0, 0))
 
     def test_notes_and_images(self):
         last = date.min
