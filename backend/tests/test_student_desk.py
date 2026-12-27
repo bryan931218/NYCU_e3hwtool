@@ -442,7 +442,12 @@ class StudentDeskTests(unittest.TestCase):
         response = self.client.get(link["href"])
         self.assertEqual(response.status_code, 200)
         page = BeautifulSoup(response.data, "html.parser")
-        self.assertEqual(page.select_one(".release-meta strong").text, link.b.text)
+        self.assertEqual(page.select_one(".release-meta h2").text, link.b.text)
+        jumps = page.select(".release-title nav a")
+        entries = page.select(".release-feed article")
+        self.assertEqual([a["href"] for a in jumps], ["#" + article["id"] for article in entries])
+        self.assertEqual(jumps[0].text, link.b.text)
+        self.assertIsNotNone(page.select_one("#releaseViewer #releaseForward"))
         self.assertGreaterEqual(len(page.find(id="v2.0.0").select(".release-shot")), 4)
         self.api.assert_not_called()
 

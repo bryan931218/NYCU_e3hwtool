@@ -3,37 +3,56 @@
 <link rel="stylesheet" href="{{ url_for('frontend_asset', filename='assignments/css/releases.css') }}">
 <script type="module" nonce="{{ csp_nonce() }}" src="{{ url_for('frontend_asset', filename='assignments/js/releases.js') }}"></script>
 {% endblock %}
+{% block page_header %}{% endblock %}
 {% block page_content %}
 <div class="release-feed">
-{% for entry in releases %}
-<article id="v{{ entry.version }}">
-    <div class="release-meta">
-        <strong>v{{ entry.version }}</strong>
-        <time datetime="{{ entry.date }}">{{ entry.date|replace('-', '/') }}</time>
-        {% if loop.first %}<span>目前版本</span>{% endif %}
-    </div>
-    <div class="release-story">
-        <h2>{{ entry.title }}</h2>
-        <p>{{ entry.summary }}</p>
-        {% if entry.changes|selectattr('image')|list %}<small>畫面使用示範資料，點圖可放大。</small>{% endif %}
-        {% for change in entry.changes %}
-        <section>
-            <div><h3>{{ change.title }}</h3><p>{{ change.text }}</p></div>
-            {% if change.image %}
+    <header class="release-title">
+        <h1>版本紀錄</h1>
+        <nav aria-label="跳到版本">
+        {% for entry in releases %}
+            <a href="#v{{ entry.version }}">v{{ entry.version }}</a>
+        {% endfor %}
+        </nav>
+    </header>
+    {% for entry in releases %}
+    <article id="v{{ entry.version }}" aria-labelledby="release-{{ entry.version }}">
+        <header class="release-meta">
+            <h2 id="release-{{ entry.version }}">v{{ entry.version }}</h2>
+            {% if loop.first %}<span>目前版本</span>{% endif %}
+            <time datetime="{{ entry.date }}">{{ entry.date|replace('-', '.') }}</time>
+        </header>
+        <h3>{{ entry.title }}</h3>
+        <ul>
+            {% for change in entry.changes %}
+            <li>
+                <span class="release-kind" data-kind="{{ change.kind|default('新增') }}">{{ change.kind|default('新增') }}</span>
+                <div><strong>{{ change.title }}</strong>　{{ change.text }}</div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% if entry.changes|selectattr('image')|list %}
+        <div class="release-gallery">
+            {% for change in entry.changes if change.image %}
             {% set src = url_for('frontend_asset', filename='assignments/releases/' ~ entry.version ~ '/' ~ change.image) %}
             <a class="release-shot" href="{{ src }}" aria-haspopup="dialog" aria-label="放大查看{{ change.title }}">
                 <img loading="lazy" src="{{ src }}" alt="{{ change.title }}">
-                <span aria-hidden="true">⤢</span>
+                <span>{{ change.caption|default(change.title) }}<svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg></span>
             </a>
-            {% endif %}
-        </section>
-        {% endfor %}
-    </div>
-</article>
-{% endfor %}
+            {% endfor %}
+        </div>
+        {% endif %}
+    </article>
+    {% endfor %}
 </div>
 <dialog id="releaseViewer" aria-labelledby="releaseCaption">
-    <form method="dialog"><strong id="releaseCaption"></strong><button aria-label="關閉" autofocus>×</button></form>
+    <form method="dialog">
+        <strong id="releaseCaption"></strong>
+        <button type="button" id="releaseBack" aria-label="上一張">‹</button>
+        <span id="releasePage" aria-live="polite"></span>
+        <button type="button" id="releaseForward" aria-label="下一張">›</button>
+        <button aria-label="關閉" autofocus>×</button>
+    </form>
     <div><img alt=""></div>
+    <small>畫面使用示範資料</small>
 </dialog>
 {% endblock %}

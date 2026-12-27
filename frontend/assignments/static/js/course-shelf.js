@@ -36,6 +36,19 @@ export function selectCourses(courses, filter, query, pins) {
     .sort((a,b)=>Number(pins.has(String(b.id)))-Number(pins.has(String(a.id))));
 }
 
+// The last reading also counts towards the three places on the overview.
+export function readingGroups(items, {saved,last}, overview) {
+  const previous = last && items.find(item => item.ref === last);
+  const others = items.filter(item => item !== previous && saved.has(item.ref));
+  const room = previous ? 2 : 3;
+  const pinned = overview ? others.slice(0,room) : others;
+  const recent = overview && room > pinned.length ? items
+    .filter(item => item !== previous && !saved.has(item.ref))
+    .sort((a,b) => (b.modified || 0) - (a.modified || 0))
+    .slice(0,room - pinned.length) : [];
+  return {previous,pinned,recent};
+}
+
 export function courseTitle(title) {
   const name = shortTitle(title);
   const label = node("span",name,"course-label");
@@ -92,35 +105,30 @@ export function shelfView(hub,courses,semester,visit) {
     const title = node("h2");
     title.append(courseTitle(c.title));
     copy.append(code,title);
-    const info = node("div","","tile-info");
-    const {pending,late,done} = c.groups;
-    if (pending.length) {
-      const next = pending[0];
-      const when = node("span",(next.personal_due ? "個人期限 " : "")+nextLabel(next.due_ts));
-      when.prepend(icon("clock"));
-      when.classList.toggle("urgent",!!next.due_ts && next.due_ts <= Date.now()/1000+86400);
-      info.append(when,node("b",next.title));
-      info.title = next.title;
-    } else if (late.length) {
-      info.append(node("span",nextLabel(late[0].due_ts)+" 截止","expired"),node("b",late[0].title));
-      info.title = late[0].title;
-    } else {
-      const slot = meetings(c)[0];
-      if (slot) info.append(node("span",slot));
-      else if (done.length) info.append(node("span","已完成"),node("b",done[0].title));
-      else info.append(node("span","查看教材與課程訊息"));
-    }
     const tail = node("div","","tile-foot");
-    const state = node("span",pending.length ? pending.length+" 件待交" : late.length ? "" : "無待交作業");
-    if (late.length) state.append(node("span",(pending.length ? " · " : "")+late.length+" 件逾期","expired"));
-    tail.append(state);
+    const {pending,late} = c.groups;
+    const next = pending[0];
+    const status = node("span","","tile-status");
+    if (next) {
+      status.append(icon("clock"), (next.personal_due ? "個人期限 " : "") +
+        (next.due_ts ? nextLabel(next.due_ts) : "無截止日期"));
+      status.classList.toggle("urgent",!!next.due_ts && next.due_ts <= Date.now()/1000+86400);
+      status.title = next.title;
+      status.setAttribute("aria-label",next.title+"，"+status.textContent);
+      tail.append(status, node("span",pending.length+" 件待交"));
+    } else if (!late.length) {
+      const slot = meetings(c)[0];
+      status.textContent = slot || "無待交作業";
+      status.title = status.textContent;
+      tail.append(status);
+    }
+    if (late.length) tail.append(node("span",late.length+" 件逾期","expired"));
     if (c.unread) {
       const alert = node("span",c.unread+" 則未讀","unread-count");
       alert.title = "公告 "+(c.news?.announcements?.unread||0)+" · 郵件 "+(c.news?.mail?.unread||0);
       tail.append(alert);
     }
-    tail.append(icon("right"));
-    copy.append(info,tail);
+    copy.append(tail);
     a.append(copy);
     const toggle = button("",()=>pin(c),"tile-pin");
     toggle.id = "pin-"+id;

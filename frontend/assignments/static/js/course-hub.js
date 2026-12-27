@@ -4,7 +4,7 @@ import { taipeiDeadline } from "./workbench/deadline-calendar.js";
 import { formattedText } from "./rich-text.js";
 import { decorateResource, icon, messagePhoto } from "./course-resources.js";
 
-import { shelfView, courseTitle, taskGroups, nextLabel } from "./course-shelf.js";
+import { shelfView, courseTitle, taskGroups, nextLabel, readingGroups } from "./course-shelf.js";
 import { renderSidebarCounts } from "./course-message-unread.js";
 
 const byId = id => document.getElementById(id);
@@ -30,6 +30,7 @@ function start(hub) {
   const baseTitle = document.title;
   const files = byId("hubFiles");
   files.prepend(icon("clip"));
+  let original;
   returnLink.prepend(icon("right"));
   const plainClick = e => !e.defaultPrevented && e.button===0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
   let shelfScroll = 0;
@@ -107,7 +108,13 @@ function start(hub) {
     if (meetings.length) summary.append(node("span",meetings.join("　")));
     const attachments = link("附件",files.href);
     attachments.prepend(icon("clip"));
-    summary.append(attachments,external("E3 原頁",course.url));
+    summary.append(attachments);
+    original?.remove();
+    original = external("E3 原頁",course.url);
+    if (original.href) {
+      original.prepend(icon("external"));
+      files.after(original);
+    }
   }
 
   let newsRevision = 0, newsState = "loading";
@@ -224,7 +231,7 @@ function start(hub) {
       if (t) return taskRow(t);
     }
     if (item.type === "測驗") return quizRow({...item,id:item.module});
-    const meta = [item.type,item.folder,item.filename,stamp(item.modified)].filter(Boolean).join(" · ");
+    const meta = current === "home" ? "" : [item.type,item.folder,item.filename,stamp(item.modified)].filter(Boolean).join(" · ");
     if (item.type === "網頁") return expandable(item,meta,async box => documentBody(box,await api("page",{module:item.module})));
     return row(link("",item.url,true,item.preview),item,meta);
   }
@@ -285,25 +292,17 @@ function start(hub) {
   }
 
   function drawSaved(list,items) {
-    const {saved,last} = readingState();
     const readable = items.filter(isReading);
-    const pinned = readable.filter(i=>saved.has(i.ref));
-    const previous = last && readable.find(i=>i.ref === last);
+    const {previous,pinned,recent} = readingGroups(readable,readingState(),current === "home");
     const existing = new Map([...list.querySelectorAll("[data-save-ref]")].map(b=>[b.dataset.saveRef,b.parentElement]));
     const entry = i => existing.get(i.ref) || material(i);
     list.replaceChildren();
     if (previous) list.append(node("h4","上次開啟"),entry(previous));
-    const other = pinned.filter(i=>i!==previous);
-    if (other.length) {
-      const visible = current === "home" ? other.slice(0,3) : other;
-      list.append(node("h4","收藏教材"),...visible.map(entry));
-      if (other.length > visible.length) list.append(button("查看全部收藏（"+pinned.length+"）",()=>conduct("materials"),"hub-action"));
-    }
+    if (pinned.length) list.append(node("h4","收藏教材"),...pinned.map(entry));
     if (current === "home") {
-      const recent = readable.filter(i=>i!==previous && !saved.has(i.ref)).sort((a,b)=>(b.modified||0)-(a.modified||0));
-      if (recent.length) list.append(node("h4",recent[0].modified ? "最近更新" : "課堂教材"),...recent.slice(0,3).map(entry));
+      if (recent.length) list.append(node("h4",recent[0].modified ? "最近更新" : "課堂教材"),...recent.map(entry));
       if (!readable.length) list.append(hint("目前沒有可顯示的教材。"),link("查看課程附件",files.href));
-    } else if (!pinned.length && readable.some(i=>i.ref)) {
+    } else if (!pinned.length && !previous && readable.some(i=>i.ref)) {
       list.append(hint("點教材右側的書籤，收藏後就能在這門課的重點頁快速開啟。"));
     }
     list.hidden = !list.childElementCount;
@@ -322,11 +321,45 @@ function start(hub) {
     return block;
   }
 
+  function messagePreview() {
+    const panel = node("section","","hub-block");
+    panel.dataset.block = "news";
+    const head = node("div","","block-title");
+    const tabs = node("div","","news-switch");
+    tabs.setAttribute("role","group");
+    tabs.setAttribute("aria-label","課程訊息");
+    let active = "announcements";
+    const all = button("查看全部",()=>conduct(active));
+    all.append(icon("right"));
+    head.append(tabs,all);
+    panel.append(head);
+    for (const [kind,label] of [["announcements","公告"],["mail","郵件"]]) {
+      const list = node("div");
+      list.id = "recent-"+kind;
+      list.hidden = kind !== active;
+      panel.append(list);
+      const choice = button(label,()=>{
+        active = kind;
+        for (const b of tabs.children) {
+          const selected = b === choice;
+          b.setAttribute("aria-pressed",String(selected));
+          byId(b.getAttribute("aria-controls")).hidden = !selected;
+        }
+      });
+      choice.setAttribute("aria-controls",list.id);
+      choice.setAttribute("aria-pressed",String(!list.hidden));
+      choice.append(node("span"));
+      tabs.append(choice);
+    }
+    return panel;
+  }
+
   function drawNews() {
     for (const [kind,label] of [["announcements","公告"],["mail","郵件"]]) {
       const list = byId("recent-"+kind);
       if (!list) continue;
-      const items = course.news?.[kind]?.items || [];
+      const {items = [],unread} = course.news?.[kind] || {};
+      body.querySelector('[aria-controls="'+list.id+'"] span').textContent = unread || "";
       list.replaceChildren(...items.map(i=>messageRow(i,kind)));
       if (newsState === "failed") list.append(hint("暫時無法取得最新訊息。"),button("重試",updateNews,"hub-action"));
       else if (!items.length) list.append(hint(newsState === "loading" ? "讀取中…" : "目前沒有已同步的"+label+"。"));
@@ -354,29 +387,14 @@ function start(hub) {
       }
       if (pending.length+late.length > priority.length) tasks.append(button("還有 "+(pending.length+late.length-priority.length)+" 件未交作業",()=>conduct("tasks"),"hub-action"));
     } else {
-      tasks.append(hint(done.length ? "已完成 "+done.length+" 件作業，目前沒有其他待交項目。" : "目前沒有待交的作業。"));
-      if (done.length) tasks.append(taskRow(done[0]));
+      tasks.append(hint(done.length ? "已完成 "+done.length+" 件作業，目前沒有待交項目。" : "目前沒有待交的作業。"));
     }
     const reading = homeBlock("常用教材","bookmark","materials","全部教材");
     const materials = node("div");
     reading.append(materials);
     const left = node("div","","hub-stack"), right = node("div","","hub-stack");
-    left.append(tasks);
+    left.append(tasks,messagePreview());
     right.append(reading);
-    for (const [kind,label,glyph] of [["announcements","最新公告","news"],["mail","課程郵件","mail"]]) {
-      const block = homeBlock(label,glyph,kind,"查看全部");
-      const list = node("div");
-      list.id = "recent-"+kind;
-      block.append(list);
-      left.append(block);
-    }
-    const actions = node("div","","course-actions");
-    for (const item of more.querySelectorAll("[data-section]")) {
-      const jump = button(item.textContent,()=>conduct(item.dataset.section));
-      jump.prepend(icon(item.dataset.glyph));
-      actions.append(jump);
-    }
-    right.append(actions);
     body.replaceChildren(left,right);
     drawNews();
     if (hub.dataset.mobile !== "1") {
@@ -480,6 +498,13 @@ function start(hub) {
     const open = link("",url);
     open.className = "hub-message";
     open.dataset.unread = String(!item.read_at);
+    if (current === "home") {
+      const date = taipeiDeadline(item.updated_ts);
+      const title = node("strong",item.title || "無主旨");
+      open.title = title.textContent;
+      open.append(title,node("time",date ? date.day.slice(5).replace("-","/") : ""));
+      return open;
+    }
     return row(open,{...item,type:kind === "mail" ? "信件" : "公告"},[item.author,stamp(item.updated_ts)].filter(Boolean).join(" · "));
   }
 

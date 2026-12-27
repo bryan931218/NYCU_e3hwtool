@@ -1,33 +1,61 @@
-.release-feed { container:history / inline-size; max-width:1120px; margin:32px auto 80px; }
-.release-feed article { display:grid; grid-template-columns:150px minmax(0,1fr); gap:32px; margin-bottom:44px; }
-.release-meta { display:flex; align-items:flex-start; flex-direction:column; gap:8px; color:var(--muted); font-size:14px; }
-.release-meta strong { font-size:24px; font-variant-numeric:tabular-nums; color:var(--primary); }
-.release-meta span { color:var(--primary); background:var(--page-tint); border-radius:8px; padding:4px 9px; font-size:13px; font-weight:650; }
-.release-story { border-left:1px solid var(--rule); padding-left:36px; position:relative; }
-.release-story::before { content:""; width:12px; height:12px; background:var(--primary); border-radius:50%; position:absolute; left:-6.5px; top:12px; box-shadow:0 0 0 6px var(--page-tint); }
-.release-story :is(h2,h3) { margin:0; line-height:1.45; text-wrap:balance; }
-.release-story h2 { font-size:clamp(23px,3vw,30px); }
-.release-story h3 { font-size:19px; }
-.release-story p { font-size:15px; color:var(--muted); line-height:1.85; margin:9px 0 0; }
-.release-story small { color:var(--muted); display:block; margin:8px 0 22px; }
-.release-story section { display:flex; align-items:center; gap:24px; border:1px solid var(--rule); border-radius:18px; background:var(--card); box-shadow:var(--paper-shadow); padding:22px; margin-top:16px; }
-.release-shot { flex:0 0 46%; display:block; position:relative; border-radius:12px; border:1px solid var(--rule); cursor:zoom-in; overflow:hidden; }
-.release-shot:hover { border-color:var(--primary); }
-.release-shot img { display:block; width:100%; }
-.release-shot span { position:absolute; bottom:6px; right:6px; color:white; background:#1b3749df; padding:3px 8px; border-radius:7px; }
-#releaseViewer { padding:0; background:var(--card); color:var(--fg); border:1px solid var(--rule); border-radius:16px; max-width:94vw; max-height:94dvh; margin:auto; }
+/* Version notes stay in a single reading column. Images belong to each release. */
+.release-feed { max-width:890px; margin:16px auto 78px; container:history / inline-size; }
+.release-feed * { box-sizing:border-box; min-width:0; }
+.release-title,.release-meta,.release-title nav,.release-shot span,#releaseViewer form { display:flex; align-items:center; }
+.release-title { justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:28px; }
+.release-title h1 { font-size:clamp(26px,3vw,34px); margin:0; font-weight:760; letter-spacing:.03em; }
+.release-title nav { gap:5px; max-width:100%; overflow:auto; scrollbar-width:thin; }
+.release-title a { color:var(--muted); padding:7px 12px; text-decoration:none; font-weight:620; font-size:14px; border-radius:10px; }
+.release-title a:hover,.release-title a[aria-current] { color:var(--primary); background:var(--page-tint); }
+.release-feed article { border-top:1px solid var(--rule); padding:32px 0 38px; scroll-margin-top:74px; }
+.release-meta { gap:14px; font-variant-numeric:tabular-nums; }
+.release-meta h2 { font-size:26px; letter-spacing:-.03em; line-height:1.3; margin:0; }
+.release-meta span { background:var(--primary); color:var(--card); border-radius:7px; font-size:12px; padding:3px 9px; font-weight:680; }
+.release-meta time { margin-left:auto; font-size:14px; color:var(--muted); letter-spacing:.04em; }
+.release-feed h3 { margin:14px 0 20px; font-size:20px; line-height:1.45; letter-spacing:.02em; }
+.release-feed ul { display:grid; gap:14px; padding:0; margin:0; list-style:none; }
+.release-feed li { display:grid; grid-template-columns:auto minmax(0,1fr); gap:14px; align-items:baseline; color:var(--muted); font-size:15px; line-height:1.85; }
+.release-feed li strong { color:var(--fg); font-weight:660; }
+.release-kind { font-size:12px; font-weight:660; letter-spacing:.04em; padding:1px 9px; border-radius:7px; background:var(--page-tint); color:var(--primary); }
+.release-kind[data-kind="調整"] { color:var(--info-fg); background:var(--info-bg); }
+.release-kind[data-kind="修正"] { color:var(--warn-fg); background:var(--warn-bg); }
+.release-gallery { margin-top:24px; display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr)); }
+.release-shot { color:var(--fg); text-decoration:none; background:var(--card); border:1px solid var(--rule); cursor:zoom-in; border-radius:13px; overflow:hidden; }
+.release-shot img { display:block; width:100%; height:108px; object-fit:contain; background:var(--card-2); padding:8px; }
+.release-shot span { padding:9px 12px; font-weight:600; font-size:13px; gap:6px; justify-content:space-between; line-height:1.45; }
+.release-shot svg { color:var(--muted); width:15px; stroke:currentColor; stroke-width:1.7; fill:none; flex:none; }
+.release-shot:hover { border-color:var(--primary); color:var(--primary); }
+#releaseViewer { padding:0; background:var(--card); color:var(--fg); border:1px solid var(--rule); border-radius:16px; width:fit-content; max-width:94vw; max-height:94dvh; margin:auto; }
 #releaseViewer::backdrop { background:#071723bc; }
-#releaseViewer form { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:10px 18px; }
+#releaseViewer form { gap:10px; padding:10px 16px; }
+#releaseCaption { margin-right:auto; font-size:16px; }
+#releasePage { font-size:13px; color:var(--muted); white-space:nowrap; }
 #releaseViewer button { border:none; background:var(--page-tint); color:var(--primary); font-size:24px; width:36px; height:36px; border-radius:50%; cursor:pointer; flex:none; }
-#releaseViewer div { overflow:auto; max-height:78dvh; }
-#releaseViewer img { display:block; max-width:92vw; max-height:78dvh; margin:auto; }
-@container history (max-width:860px) {
-  .release-feed article { display:block; }
-  .release-meta { align-items:center; flex-direction:row; flex-wrap:wrap; gap:12px; margin-bottom:14px; }
-  .release-story { border:none; padding:0; }
-  .release-story::before { display:none; }
+#releaseViewer button:disabled { opacity:.4; cursor:default; }
+#releaseViewer div { overflow:auto; max-height:calc(94dvh - 94px); }
+#releaseViewer img { display:block; max-width:92vw; max-height:calc(94dvh - 94px); margin:auto; cursor:zoom-in; }
+#releaseViewer img.zoom { max-width:none; max-height:none; cursor:zoom-out; }
+#releaseViewer small { display:block; padding:7px 16px; color:var(--muted); text-align:center; }
+@container history (max-width:660px) {
+  .release-title { gap:10px; margin-bottom:16px; }
+  .release-title a { padding-inline:9px; }
+  .release-meta { gap:8px; }
+  .release-meta h2 { font-size:22px; }
+  .release-meta time { font-size:13px; }
+  .release-feed h3 { font-size:18px; margin:12px 0 16px; }
+  .release-feed li { gap:9px; font-size:14px; }
+  .release-kind { padding:1px 6px; }
+  .release-gallery { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:18px; }
+  .release-feed article { padding:22px 0 28px; }
+  .release-gallery:has(> :nth-child(3):last-child) { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+  .release-gallery:has(> :nth-child(3):last-child) svg { display:none; }
+  .release-gallery:has(> :nth-child(3):last-child) span { justify-content:center; padding-inline:3px; }
+  .release-shot img { height:85px; padding:4px; }
+  .release-shot span { padding:8px; font-size:12px; }
 }
-@container history (max-width:620px) {
-  .release-story section { flex-direction:column; align-items:stretch; padding:16px; gap:16px; }
+@media(max-width:650px) {
+  #releaseViewer form { padding:10px; gap:6px; }
+  #releaseCaption { font-size:14px; }
+  #releaseViewer { width:94vw; }
+  #releaseViewer img { max-width:100%; }
 }
-@media(max-width:650px) { #releaseViewer img { max-width:none; max-height:none; width:180vw; } }
