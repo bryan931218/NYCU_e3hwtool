@@ -11,6 +11,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from e3_tracker.platform.persistence.metadata import metadata
+from sqlalchemy.dialects.mysql import MEDIUMTEXT
 
 users_table = Table(
     "users",
@@ -20,6 +21,7 @@ users_table = Table(
     Column("profile_surname", String(16)),
     Column("profile_name", String(128)),
     Column("profile_metadata", Text),
+    Column("interface_preferences", Text().with_variant(MEDIUMTEXT(), "mysql", "mariadb")),
     Column("student_number", String(9)),
     Column("student_number_sync_after", Float, nullable=False, default=0),
     Column("is_guest", Integer, nullable=False, default=0),

@@ -1,6 +1,6 @@
 (function () {
   try {
-    const stored = localStorage.getItem("e3_theme");
+    const stored = (globalThis.e3Preferences || localStorage).getItem("e3_theme");
     const prefersDark =
       window.matchMedia &&
       window.matchMedia("(prefers-color-scheme: dark)").matches;

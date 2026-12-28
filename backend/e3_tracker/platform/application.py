@@ -452,6 +452,8 @@ def create_app(
     def current_stats_version() -> int:
         return traffic_tracker.version()
 
+    from e3_tracker.platform.routes.preferences import register_preferences
+    register_preferences(app, storage, current_user, is_study_request)
     register_platform_routes(
         app=app,
         canonical_host=canonical_host,

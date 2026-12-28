@@ -7,7 +7,7 @@
         <div class="layout-options">
             <h3>桌機版面</h3>
             <div id="layoutPreview" aria-hidden="true"></div>
-            <p>拖曳預覽可交換位置。手機會按清單順序排成一欄。</p>
+            <p>拖曳預覽可交換位置。手機按清單順序顯示。{% if not guest_mode %}儲存後隨帳號同步。{% endif %}</p>
             <label class="layout-fill"><input id="layoutFill" type="checkbox" aria-describedby="layoutHint">加寬卡片填滿空欄</label>
             <label class="layout-fill"><input id="layoutCompact" type="checkbox" aria-describedby="layoutHint">緊密排列（同欄往上靠）</label>
             <p id="layoutHint" aria-live="polite"></p>

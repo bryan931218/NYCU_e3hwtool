@@ -126,7 +126,7 @@ function initDensity() {
     for (const el of switches) el.setAttribute("aria-pressed", String(el.dataset.density === value));
   }
   let mode;
-  try { mode = localStorage.getItem(key); } catch {}
+  try { mode = (globalThis.e3Preferences || localStorage).getItem(key); } catch {}
   // Fit the week across a phone even after rotating or collapsing the sidebar.
   // A student's explicit density choice always takes precedence.
   let sizing;
@@ -140,7 +140,7 @@ function initDensity() {
   for (const el of switches) el.addEventListener("click", () => {
     sizing?.disconnect();
     apply(el.dataset.density);
-    try { localStorage.setItem(key, el.dataset.density); } catch {}
+    try { (globalThis.e3Preferences || localStorage).setItem(key, el.dataset.density); } catch {}
   });
 }
 

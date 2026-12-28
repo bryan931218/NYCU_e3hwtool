@@ -1,7 +1,6 @@
 """Private, same-account student actions. E3 credentials never go into a response."""
 from contextlib import closing
-import hashlib
-import hmac
+from e3_tracker.platform.services.preferences import desk_storage_key
 import threading
 import re
 import time
@@ -19,10 +18,6 @@ from ..services.desk_context import desk_context, module_id
 from ..services.file_preview import preview_ticket, reading_ref, with_preview
 from ..services.weekly_schedule import END, PERIODS, START, WeeklySchedule
 from ..services.student_desk import cached_module, read_student_desk, assignment_snapshot
-
-
-def desk_storage_key(app, username):
-    return hmac.new(str(app.secret_key).encode(), str(username).encode(), hashlib.sha256).hexdigest()[:24]
 
 
 def register_student_desk(app, storage, current_user, login_required, catalog):

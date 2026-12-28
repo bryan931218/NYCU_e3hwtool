@@ -86,7 +86,7 @@ export function courseShortcuts(ctx, root, live) {
   function restore() {
     pins = []; slots = []; hidden = [];
     try {
-      const data = JSON.parse(localStorage.getItem(key));
+      const data = JSON.parse((globalThis.e3Preferences || localStorage).getItem(key));
       if (Array.isArray(data?.hidden)) hidden = data.hidden.filter(id => typeof id === "string");
       if (Array.isArray(data?.pins)) pins = data.pins.filter(id => typeof id === "string");
       if (Array.isArray(data?.slots)) slots = data.slots.filter(validSlot);
@@ -94,12 +94,12 @@ export function courseShortcuts(ctx, root, live) {
   }
   function save(changes) {
     try {
-      localStorage.setItem(key, JSON.stringify({ pins, slots, hidden, ...changes }));
+      (globalThis.e3Preferences || localStorage).setItem(key, JSON.stringify({ pins, slots, hidden, ...changes }));
       restore();
       render();
       return true;
     } catch {
-      const error = "此裝置無法儲存，請允許瀏覽器使用本機儲存空間。";
+      const error = "無法儲存課表，請稍後再試。";
       if (dialog?.open) warn(error);
       else ctx.showToast(error, "warning");
       return false;
@@ -130,7 +130,7 @@ export function courseShortcuts(ctx, root, live) {
         restore();
         const merged = mergeMeetings(slots, meetings, hidden);
         if (JSON.stringify(merged) !== JSON.stringify(slots) && !save({ slots: merged })) {
-          status.textContent = "無法儲存課表，請允許瀏覽器儲存資料。";
+          status.textContent = "無法儲存課表，請稍後再試。";
           return;
         }
         if (dialog?.open && form.hidden) view(selectedDay);
@@ -381,7 +381,7 @@ export function courseShortcuts(ctx, root, live) {
       expanded = false;
       if (dialog?.open) dialog.close();
       key = "e3:weekly:" + local + ":" + term;
-      if (dialog) byId("slotScope").textContent = term + " · 每週重複，台北時間 · 僅儲存在此瀏覽器";
+      if (dialog) byId("slotScope").textContent = term + " · 每週重複，台北時間 · 隨帳號同步";
       restore();
     }
     render();

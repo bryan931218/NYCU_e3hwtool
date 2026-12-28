@@ -96,7 +96,7 @@ export function initLayout(ctx, root) {
   const anchors = new Map(Array.from(nav.children, a => [root.querySelector(a.hash).closest("[data-tile]").dataset.tile, a]));
   let saved;
   if (editor) {
-    try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
+    try { saved = JSON.parse((globalThis.e3Preferences || localStorage).getItem(key)); } catch {}
   }
   let current = readLayout(ids, saved?.tiles ?? saved);
   if (Array.isArray(saved) && isStandardLayout(current, 2)) current = readLayout(ids);
@@ -266,10 +266,10 @@ export function initLayout(ctx, root) {
   });
   editor.querySelector("#layoutReset").onclick = () => { draft = readLayout(ids); tight.checked = false; autoFill.checked = true; draw(); };
   save.onclick = () => {
-    try { localStorage.setItem(key, JSON.stringify({ tiles: draft, fill: autoFill.checked, compact: tight.checked })); }
+    try { (globalThis.e3Preferences || localStorage).setItem(key, JSON.stringify({ tiles: draft, fill: autoFill.checked, compact: tight.checked })); }
     catch {
       error.hidden = false;
-      error.textContent = "瀏覽器無法儲存版面，請確認允許本機儲存。";
+      error.textContent = "無法儲存版面，請稍後再試。";
       return;
     }
     current = draft;

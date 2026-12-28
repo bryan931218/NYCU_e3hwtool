@@ -9,6 +9,15 @@ export const historyLimit = 20;
 export function readingState(key) {
   let data;
   try { data = JSON.parse(localStorage.getItem(key)); } catch {}
+  if (globalThis.e3Preferences) {
+    const marks = JSON.parse(globalThis.e3Preferences.getItem(key) || "{}");
+    const times = {}, assignments = {...data?.assignments};
+    for (const [ref, [at, assignment]] of Object.entries(marks)) {
+      times[ref] = at;
+      if (assignment) assignments[ref] = assignment;
+    }
+    data = {...data, saved:Object.keys(marks), times, assignments};
+  }
   const saved = new Set(Array.isArray(data?.saved) ? data.saved.filter(valid) : []);
   const recent = new Map();
   for (const pair of Array.isArray(data?.recent) ? data.recent : []) {
@@ -33,14 +42,21 @@ export function readingState(key) {
 
 function store(key, { saved, recent, times, assignments }, change) {
   const history = [...recent].slice(0, historyLimit);
-  const keep = new Set([...saved, ...history.map(([ref]) => ref)]);
+  const account = globalThis.e3Preferences;
+  const keep = new Set([...(account ? [] : saved), ...history.map(([ref]) => ref)]);
+  try {
+    if (account) {
+      const marks = Object.fromEntries([...saved].map(ref => [ref, [times.get(ref) || 0, assignments.get(ref) || 0]]));
+      if (saved.size || change === "save") account.setItem(key, JSON.stringify(marks));
+    }
+  } catch { return false; }
   try {
     localStorage.setItem(key, JSON.stringify({
-      saved: [...saved], last: recent.keys().next().value,
-      recent: history, times: Object.fromEntries(times),
+      ...(account ? {} : {saved:[...saved], times:Object.fromEntries(times)}),
+      last: recent.keys().next().value, recent: history,
       assignments: Object.fromEntries([...assignments].filter(([ref]) => keep.has(ref))),
     }));
-  } catch { return false; }
+  } catch { if (!account || change !== "save") return false; }
   window.dispatchEvent(new CustomEvent("e3-reading", {detail: {key, change}}));
   return true;
 }
@@ -94,7 +110,7 @@ export function bookmark(key, ref, title, onFailure) {
   toggle.append(icon("bookmark"));
   showMark(toggle, title, readingState(key).saved.has(ref));
   toggle.onclick = () => {
-    if (!changeReading(key, ref, "save")) onFailure("無法儲存收藏，請允許瀏覽器儲存本站資料。");
+    if (!changeReading(key, ref, "save")) onFailure("無法儲存收藏，請稍後再試。");
     else showMark(toggle, title, readingState(key).saved.has(ref));
   };
   return toggle;

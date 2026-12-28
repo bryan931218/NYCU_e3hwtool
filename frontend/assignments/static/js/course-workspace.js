@@ -3,7 +3,7 @@ document.querySelector('[data-course-theme]').addEventListener('click', () => {
   const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
   root.dataset.theme = theme;
   root.style.colorScheme = theme;
-  try { localStorage.setItem('e3_theme', theme); } catch {}
+  try { (globalThis.e3Preferences || localStorage).setItem('e3_theme', theme); } catch {}
 });
 
 document.querySelector('[data-course-semester]')?.addEventListener('change', event => {

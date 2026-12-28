@@ -15,7 +15,7 @@ export function initialize(ctx) {
       const closeBtn = document.getElementById("announcementClose");
       const dot = toggle.querySelector(".dot");
       try {
-        const seenVersion = localStorage.getItem(storeKey);
+        const seenVersion = (globalThis.e3Preferences || localStorage).getItem(storeKey);
         if (announcementVersion && seenVersion === announcementVersion && dot) {
           dot.remove();
         }
@@ -23,7 +23,7 @@ export function initialize(ctx) {
       function markSeen() {
         try {
           if (announcementVersion) {
-            localStorage.setItem(storeKey, announcementVersion);
+            (globalThis.e3Preferences || localStorage).setItem(storeKey, announcementVersion);
           }
           if (dot) {
             dot.remove();
@@ -133,7 +133,7 @@ export function initialize(ctx) {
         });
       }
       try {
-        const seenVersion = localStorage.getItem(storeKey);
+        const seenVersion = (globalThis.e3Preferences || localStorage).getItem(storeKey);
         if (announcementVersion && seenVersion === announcementVersion && dot) {
           dot.remove();
         }

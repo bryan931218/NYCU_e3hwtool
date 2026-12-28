@@ -1,10 +1,10 @@
 export function register(ctx) {
-  ctx.applyTheme = function applyTheme(theme) {
+  ctx.applyTheme = function applyTheme(theme, save = true) {
     const target = theme === "dark" ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", target);
     document.documentElement.style.colorScheme = target;
     try {
-      localStorage.setItem("e3_theme", target);
+      if (save) (globalThis.e3Preferences || localStorage).setItem("e3_theme", target);
     } catch (err) {}
     if (ctx.themeToggle) {
       ctx.themeToggle.setAttribute(
@@ -248,7 +248,7 @@ export function initialize(ctx) {
     choices.forEach(choice => choice.addEventListener("click", () => {
       root.dataset.palette = choice.dataset.palette;
       update();
-      try { localStorage.setItem("e3_palette", selected()); } catch {}
+      try { (globalThis.e3Preferences || localStorage).setItem("e3_palette", selected()); } catch {}
     }));
   }
   if (ctx.themeToggle) {
@@ -266,7 +266,7 @@ export function initialize(ctx) {
       ? window.__initialTheme
       : document.documentElement.getAttribute("data-theme") || "light";
 
-  ctx.applyTheme(ctx.startupTheme);
+  ctx.applyTheme(ctx.startupTheme, false);
 
   document.addEventListener("DOMContentLoaded", ctx.processFlashMessages);
 }

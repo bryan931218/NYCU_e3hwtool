@@ -241,7 +241,7 @@ function start(hub) {
   const keyForCourse = () => shelfKey(hub.dataset.account,semester,course.id);
   function remember(item, save) {
     const ok = changeReading(keyForCourse(), item.ref, save ? "save" : "open");
-    if (save) byId("hubAlert").textContent = ok ? "" : "無法儲存收藏，請允許瀏覽器儲存本站資料。";
+    if (save) byId("hubAlert").textContent = ok ? "" : "無法儲存收藏，請稍後再試。";
   }
   watchReading((key, change) => {
     if (!course || (key && key !== keyForCourse())) return;

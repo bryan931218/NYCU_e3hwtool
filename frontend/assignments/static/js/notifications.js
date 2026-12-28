@@ -20,7 +20,7 @@ const pushDiagnostics = supported ? createPushDiagnostics(navigator.serviceWorke
 byId("notificationTheme").addEventListener("click", () => {
   const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   document.documentElement.dataset.theme = theme;
-  try { localStorage.setItem("e3_theme", theme); } catch { /* Theme still applies if storage is unavailable. */ }
+  try { (globalThis.e3Preferences || localStorage).setItem("e3_theme", theme); } catch { /* Theme still applies if storage is unavailable. */ }
 });
 
 function message(text, error = false) {

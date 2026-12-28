@@ -139,7 +139,7 @@
             let mode = 'focus';
             let index = 0;
             let activeCard = null;
-            try { mode = localStorage.getItem('e3RecallReviewMode') === 'list' ? 'list' : 'focus'; } catch (_) {}
+            try { mode = (window.e3Preferences || localStorage).getItem('e3RecallReviewMode') === 'list' ? 'list' : 'focus'; } catch (_) {}
             const refreshReview = () => {
                 const cards = [...list.querySelectorAll('[data-recall-card]')];
                 const matches = cards.filter((card) => !subjectSelect.value || card.dataset.reviewSubject === subjectSelect.value);
@@ -163,7 +163,7 @@
             subjectSelect.addEventListener('change', () => { index = 0; activeCard = null; refreshReview(); });
             toolbar.querySelectorAll('[data-mode]').forEach((button) => button.addEventListener('click', () => {
                 mode = button.dataset.mode;
-                try { localStorage.setItem('e3RecallReviewMode', mode); } catch (_) {}
+                try { (window.e3Preferences || localStorage).setItem('e3RecallReviewMode', mode); } catch (_) {}
                 refreshReview();
             }));
             pager.querySelector('[data-prev]').addEventListener('click', () => { index--; activeCard = null; refreshReview(); });

@@ -47,7 +47,7 @@ if (rail) {
   toggle.addEventListener("click", () => {
     const compact = root.dataset.rail !== "compact";
     root.dataset.rail = compact ? "compact" : "wide";
-    try { localStorage.setItem("e3_nav_collapsed", compact ? "1" : "0"); } catch {}
+    try { (globalThis.e3Preferences || localStorage).setItem("e3_nav_collapsed", compact ? "1" : "0"); } catch {}
     syncToggle();
   });
   function closeDrawer() {
@@ -112,10 +112,11 @@ if (rail) {
   window.addEventListener("pagehide", closeDrawer);
   window.addEventListener("pageshow", event => {
     if (!event.persisted) return;
-    try { root.dataset.rail = localStorage.getItem("e3_nav_collapsed") === "1" ? "compact" : "wide"; } catch {}
+    try { root.dataset.rail = (globalThis.e3Preferences || localStorage).getItem("e3_nav_collapsed") === "1" ? "compact" : "wide"; } catch {}
     syncToggle();
   });
   window.addEventListener("storage", event => {
+    if (globalThis.e3Preferences && event.storageArea) return;
     if (event.key === "e3_nav_collapsed") {
       root.dataset.rail = event.newValue === "1" ? "compact" : "wide";
       syncToggle();

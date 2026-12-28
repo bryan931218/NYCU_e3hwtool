@@ -25,7 +25,7 @@ export function initializeGuide(doc = document, win = window) {
     const value = doc.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     doc.documentElement.dataset.theme = value;
     doc.documentElement.style.colorScheme = value;
-    try { win.localStorage.setItem('e3_theme', value); } catch { /* The theme still works without storage. */ }
+    try { (win.e3Preferences || win.localStorage).setItem('e3_theme', value); } catch { /* The theme still works without storage. */ }
   });
   const input = doc.getElementById('extensionManagerUrl');
   const feedback = doc.getElementById('copyManagerFeedback');

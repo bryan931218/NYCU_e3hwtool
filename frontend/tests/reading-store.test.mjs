@@ -14,6 +14,21 @@ beforeEach(() => {
   globalThis.window = new EventTarget();
 });
 
+test("account bookmarks sync without sending history or requiring local storage", t => {
+  const account = new Map();
+  globalThis.e3Preferences = {getItem:key=>account.get(key), setItem:(key,value)=>account.set(key,value)};
+  t.after(() => { delete globalThis.e3Preferences; });
+  changeReading(first, ref(8), "open", 42);
+  changeReading(first, ref(1), "save");
+  assert.deepEqual(Object.keys(JSON.parse(account.get(first))), [ref(1)]);
+  assert.equal(JSON.parse(localStorage.getItem(first)).saved, undefined);
+  globalThis.localStorage = null;
+  assert.deepEqual([...readingState(first).saved], [ref(1)]);
+  assert.equal(readingState(first).recent.size, 0);
+  assert.equal(changeReading(first, ref(1), "save"), true);
+  assert.equal(account.get(first), "{}");
+});
+
 test("old outline bookmark and last opened are retained without inventing a date", () => {
   localStorage.setItem(first, JSON.stringify({saved:[ref(1),ref(2)],last:ref(1)}));
   assert.equal(shelves(courses).recent[0].at,0);

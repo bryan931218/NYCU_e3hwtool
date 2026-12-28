@@ -329,13 +329,13 @@
                 videoSummaryBody.hidden = !isOpen;
                 videoSummaryToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
                 try {
-                    window.localStorage.setItem('e3-study-plan-video-summary-open', isOpen ? '1' : '0');
+                    (window.e3Preferences || window.localStorage).setItem('e3-study-plan-video-summary-open', isOpen ? '1' : '0');
                 } catch (error) {}
             };
             if (videoSummaryToggle && videoSummaryBody) {
                 let shouldOpen = false;
                 try {
-                    shouldOpen = window.localStorage.getItem('e3-study-plan-video-summary-open') === '1';
+                    shouldOpen = (window.e3Preferences || window.localStorage).getItem('e3-study-plan-video-summary-open') === '1';
                 } catch (error) {}
                 setVideoSummaryOpen(shouldOpen);
                 videoSummaryToggle.addEventListener('click', function () {

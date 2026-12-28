@@ -179,7 +179,7 @@ document.addEventListener('click', event => {
   const theme = button.dataset.adminTheme;
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme;
-  try { localStorage.setItem('e3_theme', theme); } catch (_) {}
+  try { (globalThis.e3Preferences || localStorage).setItem('e3_theme', theme); } catch (_) {}
 });
 document.addEventListener('admin:reports-updated', mount);
 mount();

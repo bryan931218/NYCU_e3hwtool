@@ -18,7 +18,7 @@ export function mountDirectory(page, directory) {
   directory.before(message);
   let timer;
   function read() {
-    const data = JSON.parse(localStorage.getItem(key) || "{}");
+    const data = JSON.parse((globalThis.e3Preferences || localStorage).getItem(key) || "{}");
     if (!data || typeof data !== "object" || Array.isArray(data)) throw Error();
     return data;
   }
@@ -65,13 +65,13 @@ export function mountDirectory(page, directory) {
         const id = card.dataset.directoryId;
         const pins = new Set(Array.isArray(data.pins) ? data.pins : []);
         if (pins.has(id)) pins.delete(id); else pins.add(id);
-        localStorage.setItem(key, JSON.stringify({ ...data, pins:[...pins] }));
+        (globalThis.e3Preferences || localStorage).setItem(key, JSON.stringify({ ...data, pins:[...pins] }));
         message.hidden = true;
         refresh();
         pin.scrollIntoView({ block:"nearest" });
       } catch {
         message.hidden = false;
-        message.textContent = "無法儲存釘選，請確認瀏覽器允許本機儲存。";
+        message.textContent = "無法儲存釘選，請稍後再試。";
       }
     });
     const note = document.createElement("small");

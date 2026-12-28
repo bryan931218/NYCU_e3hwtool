@@ -20,6 +20,7 @@ export function register(ctx) {
   };
 
   ctx.saveDueOverrides = function saveDueOverrides() {
+    if (!ctx.IS_GUEST) return;
     try {
       localStorage.setItem(
         ctx.DUE_OVERRIDES_KEY,
@@ -488,7 +489,7 @@ export function initialize(ctx) {
 
   ctx.CUSTOM_ASSIGNMENTS_KEY = `e3_custom_assignments_${ctx.STORAGE_USER_KEY}`;
 
-  ctx.dueOverrides = ctx.loadJsonMap(ctx.DUE_OVERRIDES_KEY);
+  ctx.dueOverrides = ctx.IS_GUEST ? ctx.loadJsonMap(ctx.DUE_OVERRIDES_KEY) : {};
 
   ctx.customAssignments = ctx.loadJsonArray(ctx.CUSTOM_ASSIGNMENTS_KEY);
 }

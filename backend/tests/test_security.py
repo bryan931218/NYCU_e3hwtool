@@ -5,6 +5,7 @@ import hashlib
 import base64
 import importlib.util
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -98,6 +99,55 @@ class SecurityTests(unittest.TestCase):
         )
         with (client or self.client).session_transaction() as cookie:
             cookie["session_token"] = token
+
+    def test_account_settings_follow_same_account_and_reject_stale_tabs(self):
+        def settings(client):
+            page = BeautifulSoup(client.get("/").data, "html.parser")
+            node = page.select_one("#accountSettings")
+            return json.loads(node.string) if node else None
+
+        self.login()
+        endpoint = "/api/account-settings"
+        payload = {"scope": settings(self.client)["scope"], "changes": {"e3_palette": {"value": "iris"}}}
+        self.assertGreaterEqual(self.client.post(endpoint, json=payload).status_code, 400)
+        token = self.token(path="/")
+        self.assertEqual(self.post(endpoint, token=token, json=payload).status_code, 200)
+        self.assertEqual(self.post(endpoint+"?user=other", token=token, json=payload).status_code, 403)
+        other = self.app.test_client()
+        self.login(client=other, token="second-device")
+        self.assertEqual(settings(other)["values"]["e3_palette"], "iris")
+        self.login(client=other, token="different-account", username="second")
+        self.assertNotIn("e3_palette", settings(other)["values"])
+        self.assertEqual(self.post(endpoint, client=other, token=self.token(other, "/"), json=payload).status_code, 403)
+        self.login(client=other, token="guest-device", username="guest", guest=True)
+        self.assertIsNone(settings(other))
+        self.assertEqual(self.post(endpoint, client=other, token=self.token(other, "/"), json=payload).status_code, 403)
+
+    def test_settings_import_and_concurrent_edits(self):
+        from e3_tracker.platform.services.preferences import desk_storage_key
+        self.login()
+        token = self.token(path="/")
+        scope = desk_storage_key(self.app, "student")
+
+        def save(changes, status=200):
+            result = self.post("/api/account-settings", token=token, json={"scope": scope, "changes": changes})
+            self.assertEqual(result.status_code, status)
+            return self.storage.interface_preferences("student")
+
+        key, shelf = "weekly:115-1", "saved:115-1:22"
+        a, b = "a" * 24, "b" * 24
+        slot = dict(course="22", day=1, start="10:00", end="11:00", room="A")
+        first = {key: {"value": {"slots": [slot], "pins": ["22"]}}, shelf: {"value": {a: [5, 0]}}}
+        save(first)
+        save(first)  # A retry after a lost acknowledgement is safe.
+        state = save({key: {"value": {"pins": ["23"]}}, shelf: {"value": {b: [6, 1]}}})
+        self.assertEqual(state[key], {"slots": [slot], "pins": ["22", "23"]})
+        self.assertEqual(set(state[shelf]), {a, b})
+        self.assertEqual(save({key: {"value": {"pins": []}, "import": True}}), state)
+        self.assertEqual(save({"density": {"value": "normal"}, key: {"value": {"slots": [dict(slot, room="B")]}}}, 409), state)
+        self.assertEqual(save({"session": {"value": "invalid"}}, 400), state)
+        self.assertEqual(save({shelf: {"value": {"bad": [0, 0]}}}, 400), state)
+        self.assertEqual(save({shelf: {"before": {a: [5, 0]}, "value": {}}})[shelf], {b: [6, 1]})
 
     def test_extension_installer_is_admin_only_with_public_privacy_and_no_public_entry(self):
         paths = ('/e3-auto-navigation', '/e3-auto-navigation/download',

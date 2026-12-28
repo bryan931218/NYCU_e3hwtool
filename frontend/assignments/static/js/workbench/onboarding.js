@@ -74,7 +74,7 @@ export function initialize(ctx) {
   const back = document.getElementById("tourBack");
   const next = document.getElementById("tourNext");
   let storage;
-  try { storage = window.localStorage; } catch {}
+  try { storage = window.e3Preferences || window.localStorage; } catch {}
   let pending = !tourSeen(ctx.USER_PREFERENCES, storage, ctx.config.onboardingKey);
   let steps = [], index = 0, frame = 0, timer = 0;
   let originalFocus = null, originalScroll = 0;

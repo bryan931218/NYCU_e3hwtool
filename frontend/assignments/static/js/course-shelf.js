@@ -63,7 +63,7 @@ export function shelfView(hub,courses,semester,visit) {
   const key = "e3:weekly:" + hub.dataset.account + ":" + semester;
   let filter = "all", pins, slots, newsState = "loading";
   function preferences() {
-    const saved = JSON.parse(localStorage.getItem(key)) || {};
+    const saved = JSON.parse((globalThis.e3Preferences || localStorage).getItem(key)) || {};
     if (typeof saved !== "object" || Array.isArray(saved)) throw Error();
     return saved;
   }
@@ -79,12 +79,12 @@ export function shelfView(hub,courses,semester,visit) {
       const saved = preferences();
       const next = new Set(Array.isArray(saved.pins) ? saved.pins : []);
       if (next.has(id)) next.delete(id); else next.add(id);
-      localStorage.setItem(key,JSON.stringify({...saved,pins:[...next]}));
+      (globalThis.e3Preferences || localStorage).setItem(key,JSON.stringify({...saved,pins:[...next]}));
       pins = next;
       draw();
       (byId("pin-"+id) || byId("shelfFilters").querySelector("[aria-pressed=true]")).focus();
     } catch {
-      byId("hubAlert").textContent = "此瀏覽器無法儲存釘選。";
+      byId("hubAlert").textContent = "無法儲存釘選，請稍後再試。";
     }
   }
   function meetings(c) {

@@ -15,9 +15,10 @@
   buttons.forEach(button => button.addEventListener('click', () => {
     const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
     update(theme);
-    try { localStorage.setItem('e3_theme', theme); } catch { /* The current page can still switch themes. */ }
+    try { (globalThis.e3Preferences || localStorage).setItem('e3_theme', theme); } catch { /* The current page can still switch themes. */ }
   }));
   window.addEventListener('storage', event => {
+    if (globalThis.e3Preferences && event.storageArea) return;
     if (event.key === 'e3_theme') update(event.newValue === 'dark' ? 'dark' : 'light');
   });
 })();

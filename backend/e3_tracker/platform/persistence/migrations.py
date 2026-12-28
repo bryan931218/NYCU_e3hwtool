@@ -211,6 +211,11 @@ def _course_insight_queue(conn):
     })
 
 
+def _interface_preferences(conn):
+    kind = "MEDIUMTEXT" if conn.dialect.name in {"mysql", "mariadb"} else "TEXT"
+    _add_columns(conn, "users", {"interface_preferences": kind})
+
+
 MIGRATIONS = (
     ("0001_core_schema", _core_schema),
     ("0002_feature_schema", _feature_schema),
@@ -236,6 +241,7 @@ MIGRATIONS = (
     ("0022_course_semester_catalog", _course_semester_catalog),
     ("0023_course_insight_queue", _course_insight_queue),
     ("0024_line_assistant", _line_assistant),
+    ("0025_interface_preferences", _interface_preferences),
 )
 
 

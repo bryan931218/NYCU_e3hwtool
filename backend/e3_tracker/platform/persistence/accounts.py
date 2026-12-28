@@ -26,6 +26,26 @@ from e3_tracker.platform.persistence.core_schema import (
 
 
 class AccountsStorage:
+    def interface_preferences(self, username):
+        with self._lock, self._engine.connect() as conn:
+            raw = conn.scalar(select(users_table.c.interface_preferences).where(users_table.c.username == username))
+        return json.loads(raw or "{}")
+
+    def update_interface_preferences(self, username, apply):
+        # Serialize patches to the same account, including updates from other workers.
+        with self._lock, self._engine.begin() as conn:
+            user_id = self._ensure_user(conn, username)
+            owner = users_table.c.id == user_id
+            raw = conn.scalar(select(users_table.c.interface_preferences).where(owner).with_for_update())
+            settings = json.loads(raw or "{}")
+            result = apply(settings)
+            encoded = json.dumps(settings, ensure_ascii=False, separators=(",", ":"))
+            if len(encoded.encode()) > 256 * 1024:
+                raise ValueError("Settings limit")
+            if encoded != raw:
+                conn.execute(update(users_table).where(owner).values(interface_preferences=encoded))
+            return result
+
     @staticmethod
     def _missing_identity():
         return or_(users_table.c.profile_name.is_(None), users_table.c.profile_name == "",
